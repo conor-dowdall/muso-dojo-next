@@ -34,7 +34,8 @@ export interface PracticeBandReadoutModel {
   identityAccessibleLabel?: string;
   identityLabel?: string;
   positionAccessibleLabel?: string;
-  positionLabel?: "Bar" | "Part" | "§";
+  /** An empty label shows the bare "02 of 05" counter. */
+  positionLabel?: "Bar" | "Part" | "§" | "";
 }
 
 function createPartReadout({
@@ -350,6 +351,12 @@ export function PracticeBandReadout({
   const positionLabel = readout.positionLabel ?? "Bar";
   const positionAccessibleLabel =
     readout.positionAccessibleLabel ?? positionLabel;
+  const positionStyle =
+    positionLabel === "§"
+      ? "symbol"
+      : positionLabel === ""
+        ? "unlabelled"
+        : undefined;
   const accessibleLabel = `${positionAccessibleLabel} ${readout.barAccessibleLabel} of ${readout.barTotalAccessibleLabel}. ${readout.identityAccessibleLabel}.`;
   const partNumberWidth = Math.max(
     readout.barNumberLabel.length,
@@ -358,7 +365,7 @@ export function PracticeBandReadout({
   const readoutStyle: PracticeBandReadoutStyle = {
     "--practice-band-compact-position-width": `${partNumberWidth * 2 + 2.15}ch`,
     "--practice-band-part-number-width": `${partNumberWidth}ch`,
-    "--practice-band-position-width": `${partNumberWidth * 2 + 5.7}ch`,
+    "--practice-band-position-width": `${partNumberWidth * 2 + (positionLabel ? 5.7 : 2.15)}ch`,
   };
 
   return (
@@ -373,9 +380,11 @@ export function PracticeBandReadout({
       <span
         aria-hidden="true"
         className={styles.partPosition}
-        data-position-style={positionLabel === "§" ? "symbol" : undefined}
+        data-position-style={positionStyle}
       >
-        <span className={styles.partLabel}>{positionLabel}</span>
+        {positionLabel ? (
+          <span className={styles.partLabel}>{positionLabel}</span>
+        ) : null}
         <span className={styles.partCounter}>
           <span className={styles.partNumber}>{readout.barNumberLabel}</span>
           <span className={styles.partOf}>of</span>

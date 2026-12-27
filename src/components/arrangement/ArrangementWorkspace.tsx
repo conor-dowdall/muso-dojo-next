@@ -184,9 +184,11 @@ export function ArrangementChartSourceNotice({
 export function ArrangementWorkspace({
   arrangementId,
   onOpenLibrary,
+  onUseUnifiedInterface,
 }: {
   arrangementId: string;
   onOpenLibrary: (returnFocusTo?: HTMLElement | null) => void;
+  onUseUnifiedInterface: () => void;
 }) {
   const arrangement = useAppStore((state) => state.arrangements[arrangementId]);
   const sessions = useAppStore((state) => state.sessions);
@@ -413,6 +415,10 @@ export function ArrangementWorkspace({
         <ArrangementHeader
           arrangementId={arrangementId}
           canAddSection={defaultSession !== undefined}
+          interfaceSwitch={{
+            label: "New Interface",
+            onSwitch: onUseUnifiedInterface,
+          }}
           transport={transport}
           viewMode={resolvedViewMode}
           onAddSection={() => addDefaultSection(false)}

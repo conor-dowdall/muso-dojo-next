@@ -19,6 +19,7 @@ export function NumericStepper({
   min,
   onChange,
   value,
+  valueWidth = "standard",
 }: {
   "aria-label": string;
   canDecrease?: boolean;
@@ -29,13 +30,20 @@ export function NumericStepper({
   min: number;
   onChange: (value: number) => void;
   value: number;
+  /** Use compact only for values of a few characters, such as "×2". */
+  valueWidth?: "compact" | "standard";
 }) {
   const decreaseDisabled = disabled || value <= min || canDecrease === false;
   const increaseDisabled = disabled || value >= max || canIncrease === false;
   const valueLabel = formatValue(value);
 
   return (
-    <div aria-label={ariaLabel} className={styles.stepper} role="group">
+    <div
+      aria-label={ariaLabel}
+      className={styles.stepper}
+      data-value-width={valueWidth}
+      role="group"
+    >
       <IconButton
         aria-label={`Decrease ${ariaLabel.toLowerCase()}`}
         className={styles.adjustmentButton}

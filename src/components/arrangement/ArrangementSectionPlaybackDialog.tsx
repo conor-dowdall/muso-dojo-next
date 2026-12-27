@@ -30,12 +30,14 @@ export function ArrangementSectionPlaybackDialog({
   isOpen,
   onClose,
   sectionNumber,
+  title = `Playback for Section ${sectionNumber}`,
 }: {
   arrangementId: string;
   entryId: string;
   isOpen: boolean;
   onClose: () => void;
   sectionNumber: string;
+  title?: string;
 }) {
   const [tempoOpen, setTempoOpen] = useState(false);
   const [overrideSettingsOpen, setOverrideSettingsOpen] = useState(false);
@@ -80,7 +82,7 @@ export function ArrangementSectionPlaybackDialog({
       icon={<Disc3 />}
       isOpen={isOpen}
       size="standard"
-      title={`Playback for Section ${sectionNumber}`}
+      title={title}
       onClose={() => {
         setTempoOpen(false);
         setOverrideSettingsOpen(false);
