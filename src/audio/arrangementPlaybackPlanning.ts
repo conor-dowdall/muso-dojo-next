@@ -1,12 +1,12 @@
 import {
   type ArrangementConfig,
-  type ArrangementEndingConfig,
   type ArrangementSectionConfig,
 } from "@/types/arrangement";
-import { getRhythmRecipeBarBeatCount } from "@/data/rhythmPresets";
-import { getArrangementEndingMidi } from "@/utils/arrangement/arrangementEnding";
-import { resolvePartBackingBand } from "@/utils/music-part/resolvePartBackingBand";
-import { getRhythmSelectionRecipe } from "@/utils/rhythm/rhythmConfig";
+import {
+  getArrangementEndingMidi,
+  resolveArrangementEnding,
+  type ResolvedArrangementEnding,
+} from "@/utils/arrangement/arrangementEnding";
 import {
   createPartSequencePlaybackPlan,
   createPartSequenceStepResetSignature,
@@ -139,7 +139,7 @@ function createEndingStep({
   index,
 }: {
   arrangement: ArrangementConfig;
-  ending: ArrangementEndingConfig;
+  ending: ResolvedArrangementEnding;
   finalSection: ArrangementSectionConfig;
   index: number;
 }): PartSequenceStepPlan {
@@ -147,14 +147,10 @@ function createEndingStep({
   const finalEntry = arrangement.entries[finalEntryIndex]!;
   const finalPart = finalSection.parts.at(-1)!;
   const tempoBpm = finalEntry.tempoOverrideBpm ?? arrangement.tempoBpm;
-  const resolvedBand = resolvePartBackingBand(
-    finalPart,
-    finalSection.backingBand,
-  );
-  const finalRhythmRecipe = getRhythmSelectionRecipe(
-    resolvedBand.rhythm.selection,
-  );
-  const durationBeats = getRhythmRecipeBarBeatCount(finalRhythmRecipe);
+  // The sequence counts in beats, so the length is converted at the tempo it
+  // will be played at. The fade is the last part of the length, not an extra.
+  const durationBeats =
+    (ending.lengthSeconds - ARRANGEMENT_ENDING_FADE_SECONDS) * (tempoBpm / 60);
   const stepId = getArrangementEndingStepId(arrangement.id);
   const endingRequest = {
     crashVelocity: ARRANGEMENT_ENDING_CRASH_VELOCITY,
@@ -236,13 +232,14 @@ export function createArrangementPlaybackRequest(
     }
   });
   const loopPartCount = steps.length;
-  if (arrangement.ending) {
+  const ending = resolveArrangementEnding(arrangement);
+  if (ending) {
     const finalEntry = arrangement.entries.at(-1)!;
     const finalSection = sectionById.get(finalEntry.sectionId)!;
     steps.push(
       createEndingStep({
         arrangement,
-        ending: arrangement.ending,
+        ending,
         finalSection,
         index: steps.length,
       }),

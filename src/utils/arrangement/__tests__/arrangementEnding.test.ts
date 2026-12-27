@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { type ArrangementConfig } from "@/types/arrangement";
-import { createArrangementEndingSeed } from "@/utils/arrangement/arrangementEnding";
+import {
+  getArrangementOpeningVoice,
+  normalizeArrangementEndingConfig,
+  releaseCopiedArrangementEnding,
+  resolveArrangementEnding,
+} from "@/utils/arrangement/arrangementEnding";
 import { createDefaultSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
 
-describe("createArrangementEndingSeed", () => {
-  it("uses the first Part tonal centre and effective backing-note voice once", () => {
+describe("getArrangementOpeningVoice", () => {
+  it("uses the first Part tonal centre and effective backing-note voice", () => {
     const arrangement: ArrangementConfig = {
       id: "arrangement",
       name: "Song",
@@ -58,7 +63,7 @@ describe("createArrangementEndingSeed", () => {
       ],
     };
 
-    expect(createArrangementEndingSeed(arrangement)).toEqual({
+    expect(getArrangementOpeningVoice(arrangement)).toEqual({
       audioPresetId: "piano",
       octaveOffset: 1,
       rootNote: "C",
@@ -76,10 +81,91 @@ describe("createArrangementEndingSeed", () => {
       sections: [],
     } satisfies ArrangementConfig;
 
-    expect(createArrangementEndingSeed(arrangement)).toEqual({
+    expect(getArrangementOpeningVoice(arrangement)).toEqual({
       audioPresetId: "acoustic-bass",
       octaveOffset: -1,
       rootNote: "C",
     });
+  });
+});
+
+function createSong(rootNote: "C" | "D"): ArrangementConfig {
+  return {
+    ending: {},
+    entries: [{ id: "entry", playCount: 1, sectionId: "section" }],
+    id: "song",
+    lastModified: "2026-08-16T00:00:00.000Z",
+    name: "Song",
+    playbackMode: "once",
+    sections: [
+      {
+        backingBand: createDefaultSessionBackingBandConfig(),
+        id: "section",
+        parts: [
+          { id: "part", modules: [], noteCollectionKey: "major", rootNote },
+        ],
+        source: {
+          capturedAt: "2026-08-16T00:00:00.000Z",
+          sessionId: "session",
+          sessionLastModified: "2026-08-16T00:00:00.000Z",
+          sessionName: "Verse",
+          sessionTempoBpm: 120,
+        },
+      },
+    ],
+    tempoBpm: 120,
+  };
+}
+
+describe("resolveArrangementEnding", () => {
+  it("follows the song when its key changes, unless a note was chosen", () => {
+    expect(resolveArrangementEnding(createSong("C"))?.rootNote).toBe("C");
+    expect(resolveArrangementEnding(createSong("D"))?.rootNote).toBe("D");
+    expect(
+      resolveArrangementEnding({
+        ...createSong("D"),
+        ending: { rootNote: "G" },
+      }),
+    ).toEqual({
+      audioPresetId: "acoustic-bass",
+      lengthSeconds: 5,
+      octaveOffset: -1,
+      rootNote: "G",
+    });
+    expect(
+      resolveArrangementEnding({ ...createSong("D"), ending: undefined }),
+    ).toBeUndefined();
+  });
+});
+
+describe("releaseCopiedArrangementEnding", () => {
+  const copied = {
+    audioPresetId: "acoustic-bass",
+    octaveOffset: -1,
+    rootNote: "C",
+  } as const;
+
+  it("lets an Ending saved as a copy of the song follow it again", () => {
+    expect(releaseCopiedArrangementEnding(copied, createSong("C"))).toEqual({});
+  });
+
+  it("keeps values that differ, and anything saved as a choice", () => {
+    expect(releaseCopiedArrangementEnding(copied, createSong("D"))).toEqual({
+      rootNote: "C",
+    });
+    expect(
+      releaseCopiedArrangementEnding({ rootNote: "C" }, createSong("C")),
+    ).toEqual({ rootNote: "C" });
+  });
+});
+
+describe("normalizeArrangementEndingConfig", () => {
+  it("keeps whole-second lengths in range and drops the rest", () => {
+    expect(normalizeArrangementEndingConfig({ lengthSeconds: 8 })).toEqual({
+      lengthSeconds: 8,
+    });
+    for (const lengthSeconds of [1, 21, 4.5, "5"]) {
+      expect(normalizeArrangementEndingConfig({ lengthSeconds })).toEqual({});
+    }
   });
 });

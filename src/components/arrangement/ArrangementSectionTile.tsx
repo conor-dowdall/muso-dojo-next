@@ -1,6 +1,7 @@
 import { OptionButton } from "@/components/ui/buttons/OptionButton";
 import { formatTempo } from "@/utils/formatTempo";
 import { formatValueSummary } from "@/utils/valueSummary";
+import { formatPass } from "./arrangementSectionPresentation";
 import styles from "./ArrangementWorkspace.module.css";
 
 /**
@@ -11,6 +12,7 @@ import styles from "./ArrangementWorkspace.module.css";
 export function ArrangementSectionTile({
   current,
   entryIndex,
+  pass,
   playCount,
   playbackActive,
   selected,
@@ -23,6 +25,8 @@ export function ArrangementSectionTile({
 }: {
   current: boolean;
   entryIndex: number;
+  /** Which time through, while this Section is sounding. */
+  pass?: { current: number; total: number };
   playCount: number;
   playbackActive: boolean;
   selected: boolean;
@@ -42,6 +46,7 @@ export function ArrangementSectionTile({
       : `at ${formatTempo(tempoOverrideBpm)}`,
     statusLabel ? `Session ${statusLabel.toLowerCase()}` : undefined,
     current ? "currently playing" : undefined,
+    pass ? `play ${pass.current} of ${pass.total}` : undefined,
     upcoming ? "up next chart displayed" : undefined,
     playbackActive ? "opens playback options" : undefined,
   ]
@@ -66,7 +71,9 @@ export function ArrangementSectionTile({
         <>
           <span className={styles.tileTitle}>{title}</span>
           {playCount > 1 ? (
-            <span className={styles.tilePlayCount}>×{playCount}</span>
+            <span className={styles.tilePlayCount}>
+              {pass ? formatPass(pass) : `×${playCount}`}
+            </span>
           ) : null}
         </>
       }

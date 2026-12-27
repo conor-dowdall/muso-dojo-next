@@ -239,11 +239,17 @@ export function SessionChart({
   const bars = useMemo((): SessionChartBar[] => {
     const barPlan = createSessionBarPlan(parts, backingBand);
 
-    return barPlan.entries.map((bar) => ({
+    return barPlan.entries.map((bar, index) => ({
       accessibleLabel: `${barPlan.positionLabel} ${bar.accessibleLabel} of ${barPlan.totalAccessibleLabel}${bar.meterLabel ? `. ${bar.meterLabel}` : ""}`,
       id: bar.segments[0]?.part.id ?? bar.label,
       label: bar.label,
-      ...(bar.meterLabel ? { meterLabel: bar.meterLabel } : {}),
+      // As on a lead sheet, a bar repeats its meter only when it changes. A
+      // Part's label also gives its length, so that is always shown.
+      ...(bar.meterLabel &&
+      (barPlan.positionLabel === "Part" ||
+        bar.meterLabel !== barPlan.entries[index - 1]?.meterLabel)
+        ? { meterLabel: bar.meterLabel }
+        : {}),
       parts: bar.segments.map((segment) => {
         const summary = getPartLeadSheetSummary(segment.part, backingBand);
         const segmentDescription = segment.segmentLabel

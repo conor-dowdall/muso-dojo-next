@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Ellipsis, Settings2 } from "lucide-react";
 import { partSequenceCoordinator } from "@/audio";
 import { DojoSettingsDialog } from "@/components/dojo-settings/DojoSettingsDialog";
@@ -26,12 +26,10 @@ import { ArrangementTempoDialog } from "./ArrangementTempoDialog";
  */
 export function ArrangementTopBar({
   arrangementId,
-  barRef,
   transport,
   onOpenLibrary,
 }: {
   arrangementId: string;
-  barRef: RefObject<HTMLElement | null>;
   transport: ReturnType<typeof useArrangementTransport>;
   onOpenLibrary: (returnFocusTo?: HTMLElement | null) => void;
 }) {
@@ -60,7 +58,6 @@ export function ArrangementTopBar({
   return (
     <>
       <header
-        ref={barRef}
         onKeyDownCapture={transport.shortcuts.onKeyDownCapture}
         onPointerDownCapture={transport.shortcuts.onPointerDownCapture}
       >

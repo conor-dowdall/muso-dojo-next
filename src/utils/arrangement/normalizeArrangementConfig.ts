@@ -18,7 +18,10 @@ import {
 import { normalizeSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
 import { FALLBACK_LAST_MODIFIED } from "@/utils/session/sessionDefaults";
 import { DEFAULT_ARRANGEMENT_NAME } from "@/stores/app-store/entityIds";
-import { normalizeArrangementEndingConfig } from "./arrangementEnding";
+import {
+  normalizeArrangementEndingConfig,
+  releaseCopiedArrangementEnding,
+} from "./arrangementEnding";
 
 function clampInteger(
   value: unknown,
@@ -129,7 +132,11 @@ export function normalizeArrangementConfig(
     lastModified: normalizeString(input.lastModified) ?? FALLBACK_LAST_MODIFIED,
     tempoBpm: clampInteger(input.tempoBpm, 80, 30, 300),
     playbackMode: normalizePlaybackMode(input.playbackMode),
-    ...(ending ? { ending } : {}),
+    ...(ending
+      ? {
+          ending: releaseCopiedArrangementEnding(ending, { entries, sections }),
+        }
+      : {}),
     sections: sections.filter((section) =>
       referencedSectionIds.has(section.id),
     ),

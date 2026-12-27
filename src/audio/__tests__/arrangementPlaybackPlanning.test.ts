@@ -119,10 +119,11 @@ describe("createArrangementPlaybackRequest", () => {
     expect(plan.sourceSignature).not.toContain("90");
   });
 
-  it("appends a one-shot one-bar ending with a shared fade", () => {
+  it("appends a one-shot ending that lasts the same time at any tempo", () => {
     const arrangement = createArrangement();
     arrangement.ending = {
       audioPresetId: "bowed-strings",
+      lengthSeconds: 6,
       octaveOffset: -1,
       rootNote: "D",
     };
@@ -143,10 +144,11 @@ describe("createArrangementPlaybackRequest", () => {
         sourcePartId: "b-part",
       },
       continueRhythm: false,
-      durationBeats: 4,
+      // Five seconds held at 96bpm, then a one-second fade.
+      durationBeats: 8,
       endingRequest: {
         crashVelocity: 0.56,
-        durationBeats: 4,
+        durationBeats: 8,
         fadeSeconds: 1,
         kickVelocity: 0.8,
         midi: 38,
@@ -162,9 +164,10 @@ describe("createArrangementPlaybackRequest", () => {
     expect(ending.releaseSeconds).toBe(1);
 
     const contentSignature = request.plan.contentSignature;
-    arrangement.entries[1]!.tempoOverrideBpm = 97;
+    arrangement.entries[1]!.tempoOverrideBpm = 192;
     const retimedPlan = createArrangementPlaybackRequest(arrangement)!.plan;
-    expect(retimedPlan.contentSignature).toBe(contentSignature);
+    expect(retimedPlan.parts.at(-1)?.durationBeats).toBe(16);
+    expect(retimedPlan.contentSignature).not.toBe(contentSignature);
     expect(retimedPlan.tempoSignature).not.toBe(request.plan.tempoSignature);
   });
 

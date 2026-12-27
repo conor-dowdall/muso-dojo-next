@@ -24,6 +24,11 @@
   font: inherit;
 }
 
+/* About to start, not sounding yet. */
+.title > [data-upcoming] {
+  color: var(--color-text-muted);
+}
+
 .extras {
   display: flex;
   min-inline-size: 0;
@@ -82,7 +87,15 @@
   }
 }
 
-@media (width >= 60rem) {
+/* Below this the title shares its row, so it steps down to keep two lines
+   within the height of the controls. */
+@media (48rem <= width < 60rem) {
+  .row[data-has-extras] > .title {
+    font-size: var(--text-lg);
+  }
+}
+
+@media (width >= 48rem) {
   .row[data-has-extras] {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }

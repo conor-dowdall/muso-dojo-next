@@ -8,7 +8,10 @@ import {
   getArrangementSectionSourceStatus,
   type ArrangementSectionSourceStatus,
 } from "@/utils/arrangement/arrangementSectionSource";
-import { getArrangementEndingMidi } from "@/utils/arrangement/arrangementEnding";
+import {
+  getArrangementEndingMidi,
+  resolveArrangementEnding,
+} from "@/utils/arrangement/arrangementEnding";
 import { formatValueSummary } from "@/utils/valueSummary";
 
 type SessionRecord = Readonly<Record<string, SessionConfig>>;
@@ -76,9 +79,12 @@ export function getArrangementFinish({
 }
 
 export function getArrangementEndingNoteLabel(
-  arrangement: Pick<ArrangementConfig, "ending" | "playbackMode">,
+  arrangement: Pick<
+    ArrangementConfig,
+    "ending" | "entries" | "playbackMode" | "sections"
+  >,
 ) {
-  const { ending } = arrangement;
+  const ending = resolveArrangementEnding(arrangement);
   return ending && getArrangementFinish(arrangement) === "ending"
     ? formatNoteNameWithMidiOctave(
         ending.rootNote,
@@ -95,6 +101,14 @@ export function getSectionPass(
   return playCount !== undefined && playCount > 1 && playIndex !== undefined
     ? { current: playIndex + 1, total: playCount }
     : undefined;
+}
+
+/** Takes the place of the play count, "×2", while the Section plays. */
+export function formatPass({
+  current,
+  total,
+}: NonNullable<ReturnType<typeof getSectionPass>>) {
+  return `${current}/${total}`;
 }
 
 export function formatSourceNotice({

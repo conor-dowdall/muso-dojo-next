@@ -32,10 +32,16 @@ export interface ArrangementEntryConfig {
   tempoOverrideBpm?: number;
 }
 
+export const MIN_ARRANGEMENT_ENDING_SECONDS = 2;
+export const MAX_ARRANGEMENT_ENDING_SECONDS = 20;
+
+/** Only what was chosen for the Ending. Anything left out follows the song. */
 export interface ArrangementEndingConfig {
-  audioPresetId: AudioPresetId;
-  octaveOffset: number;
-  rootNote: RootNote;
+  audioPresetId?: AudioPresetId;
+  /** From the final hit to silence. In seconds, so tempo never shortens it. */
+  lengthSeconds?: number;
+  octaveOffset?: number;
+  rootNote?: RootNote;
 }
 
 export interface ArrangementConfig {

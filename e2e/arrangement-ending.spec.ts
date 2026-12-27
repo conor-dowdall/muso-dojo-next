@@ -55,18 +55,22 @@ test("configures and persists a Band Ending from the end of the song", async ({
   await expect(endingTile).toHaveText("No Ending");
   await endingTile.click();
   await expect(endingTile).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.getByText("Stops after Browser Session.")).toBeVisible();
+  const finish = page.getByRole("region", { name: "After the last Section" });
+  await expect(finish).toContainText("Stops after Browser Session");
 
-  await panel.getByRole("button", { name: "Finish with an Ending" }).click();
+  await finish.getByRole("button", { name: "Finish with an Ending" }).click();
   await expect(endingTile).toHaveText("EndingC2");
-  await panel
-    .getByRole("button", { name: "Change ending note. Current: C" })
+  await expect(finish).toContainText("Follows song");
+  await finish
+    .getByRole("button", { name: /^Change ending note. Current: C/ })
     .click();
   const noteDialog = page.getByRole("dialog", { name: "Choose Ending Note" });
   await noteDialog.getByRole("button", { name: "G", exact: true }).click();
   await expect(noteDialog).toHaveCount(0);
   await expect(
-    panel.getByRole("button", { name: "Change ending note. Current: G" }),
+    finish.getByRole("button", {
+      name: "Change ending note. Current: G, fixed",
+    }),
   ).toBeFocused();
   await expect(endingTile).toHaveText("EndingG2");
   await expectWorkspacePersisted(
@@ -75,19 +79,61 @@ test("configures and persists a Band Ending from the end of the song", async ({
       snapshot.arrangements[arrangementId]?.ending?.rootNote === "G",
   );
 
+  // Its length is set in seconds, whatever the tempo.
+  await finish.getByRole("button", { name: "Increase ending length" }).click();
+  await expect(finish).toContainText("6s");
+  await expectWorkspacePersisted(
+    page,
+    (snapshot) =>
+      snapshot.arrangements[arrangementId]?.ending?.lengthSeconds === 6,
+  );
+
+  // Choosing to follow the song again releases the note.
+  await finish.getByRole("button", { name: /^Change ending note/ }).click();
+  await noteDialog
+    .getByRole("button", { name: "Follow the first Section, C" })
+    .click();
+  await expect(endingTile).toHaveText("EndingC2");
+
   // Hearing it keeps the choices on screen.
   await panel.getByRole("button", { name: "Play Ending" }).click();
   await expect(panel).toBeVisible();
 
   // Repeating is the same setting as Loop, and keeps the Ending for later.
-  await panel.getByRole("button", { name: "Repeat the Arrangement" }).click();
+  await finish.getByRole("button", { name: "Repeat the Arrangement" }).click();
   await expect(endingTile).toHaveText("Repeat");
   await expect(
     page.getByRole("button", { name: "Loop Arrangement" }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(panel.getByText("Goes back to Browser Session.")).toBeVisible();
-  await panel.getByRole("button", { name: "Finish with an Ending" }).click();
-  await expect(endingTile).toHaveText("EndingG2");
+  await expect(finish).toContainText("Goes back to Browser Session");
+  await finish.getByRole("button", { name: "Finish with an Ending" }).click();
+  await expect(endingTile).toHaveText("EndingC2");
+
+  // The three ways to finish stay put, whichever is chosen and at any size.
+  for (const width of [1280, 844, 390, 320]) {
+    await page.setViewportSize({ height: 800, width });
+    const layouts = [];
+    for (const name of [
+      "Finish with an Ending",
+      "Repeat the Arrangement",
+      "Finish without an Ending",
+    ]) {
+      await finish.getByRole("button", { name }).click();
+      layouts.push(
+        await finish.evaluate((element) =>
+          [
+            element,
+            ...element.querySelectorAll("[role=group] > [aria-pressed]"),
+          ].map((item) => {
+            const { height, width, x, y } = item.getBoundingClientRect();
+            return [x, y, width, height].map(Math.round).join(" ");
+          }),
+        ),
+      );
+    }
+    expect(layouts[1]).toEqual(layouts[0]);
+    expect(layouts[2]).toEqual(layouts[0]);
+  }
 
   await page.getByRole("button", { name: /^Section 1,/ }).click();
   await expect(panel).toHaveCount(0);

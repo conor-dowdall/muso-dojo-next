@@ -1,0 +1,254 @@
+.panel {
+  min-inline-size: 0;
+  overflow: hidden;
+  border: var(--border-width-base) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-chart-item-background);
+  container-type: inline-size;
+}
+
+/* Three equal shares of the panel's own top edge, so a choice is always in the
+   same place, and always above what it changes. */
+.options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block-end: var(--border-width-base) solid var(--color-border);
+}
+
+.option {
+  min-inline-size: 0;
+  min-block-size: var(--control-size-lg);
+  padding: 0 var(--space-2);
+  border: 0;
+  appearance: none;
+  background: var(--color-control-outline-background);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--font-medium);
+  transition:
+    background-color var(--transition-fast) var(--ease-out),
+    color var(--transition-fast) var(--ease-out);
+}
+
+.option:not(:first-child) {
+  border-inline-start: var(--border-width-base) solid var(--color-border-subtle);
+}
+
+.option:hover:not([aria-pressed="true"]) {
+  background: var(--color-surface-hover);
+}
+
+/* The chosen one opens onto the bar below it. */
+.option[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: inset 0 calc(-1 * var(--space-0_5)) 0 var(--color-accent);
+  color: var(--color-text);
+}
+
+.option:focus-visible,
+.note:focus-visible {
+  outline: var(--space-0_5) solid var(--color-focus-ring);
+  outline-offset: calc(-1 * var(--space-0_5));
+}
+
+.bar {
+  --barline-inset: var(--space-4);
+  --barline-space: var(--space-8);
+
+  position: relative;
+  display: flex;
+  min-block-size: 8rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  padding-inline-end: calc(var(--barline-inset) + var(--barline-space));
+}
+
+/* Thin then thick: the end of the piece. */
+.barline {
+  position: absolute;
+  inset-block: var(--space-4);
+  inset-inline-end: var(--barline-inset);
+  inline-size: 0.6875rem;
+  border-inline-start: 0.125rem solid var(--color-text);
+  border-inline-end: 0.3125rem solid var(--color-text);
+}
+
+/* The two dots make it a repeat sign. */
+.bar[data-finish="repeat"] .barline::before,
+.bar[data-finish="repeat"] .barline::after {
+  position: absolute;
+  inset-inline-start: -0.875rem;
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+  border-radius: 50%;
+  background: var(--color-text);
+  content: "";
+}
+
+.bar[data-finish="repeat"] .barline::before {
+  inset-block-start: calc(50% - 0.8125rem);
+}
+
+.bar[data-finish="repeat"] .barline::after {
+  inset-block-start: calc(50% + 0.375rem);
+}
+
+.caption {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+
+.note {
+  position: relative;
+  display: grid;
+  min-inline-size: 6.5rem;
+  min-block-size: 6rem;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: var(--border-width-base) solid var(--color-border);
+  border-radius: var(--radius-control);
+  appearance: none;
+  background: var(--color-panel-background);
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+}
+
+.note:hover {
+  background: var(--color-surface-hover);
+}
+
+.note[data-playing] {
+  border-color: var(--color-accent);
+  background: var(--color-playback-current-background);
+  box-shadow: inset 0 0 0 var(--space-px) var(--color-accent);
+}
+
+.noteName {
+  font-size: 2.75rem;
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-none);
+}
+
+.length {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+
+/* The note dying away. It starts behind the note, and a longer ring reaches
+   further towards the end, stopping short of the length control. */
+.ring {
+  --ring-start: var(--space-8);
+  --ring-end: calc(var(--barline-inset) + var(--barline-space) + 11.5rem);
+
+  position: absolute;
+  inset-block: var(--space-4);
+  inset-inline-start: var(--ring-start);
+  inline-size: calc(
+    (100% - var(--ring-start) - var(--ring-end)) *
+      (0.5 + 0.5 * var(--ring-share))
+  );
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  transition: inline-size var(--transition-medium) var(--ease-out);
+}
+
+.ringProgress {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--color-accent) 34%, transparent);
+  transform-origin: left;
+  animation: ring-out var(--ring-seconds) linear both;
+}
+
+@keyframes ring-out {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.destination {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.destinationName {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: clamp(var(--text-2xl), 7cqi, 2.5rem);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+/* Too narrow for the ring to pass between the controls, so it becomes a slim
+   hairpin above the length it stands for. */
+@container (width < 36rem) {
+  .bar {
+    --note-size: 6.5rem;
+  }
+
+  .length {
+    align-self: stretch;
+    align-content: space-between;
+  }
+
+  .ring {
+    --ring-start: calc(var(--space-4) + var(--note-size) + var(--space-4));
+    --ring-end: calc(var(--barline-inset) + var(--barline-space));
+
+    block-size: var(--space-4);
+    inset-block: calc(50% - 1.75rem) auto;
+  }
+}
+
+/* The smallest phones stack the controls, and every finish takes that height. */
+@container (width < 21rem) {
+  .bar {
+    min-block-size: 12.5rem;
+    flex-wrap: wrap;
+  }
+
+  .note {
+    min-block-size: 5rem;
+    flex: 1 0 100%;
+  }
+
+  .length {
+    flex: 1 0 100%;
+    align-self: auto;
+  }
+
+  .ring {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .option,
+  .ring {
+    transition: none;
+  }
+
+  .ringProgress {
+    animation: none;
+  }
+}

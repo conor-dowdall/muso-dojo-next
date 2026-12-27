@@ -14,10 +14,10 @@ import { WorkspaceEmptyState } from "@/components/workspace/WorkspaceEmptyState"
 import { useArrangementChartCue } from "@/hooks/audio/useArrangementChartCue";
 import { useArrangementTransport } from "@/hooks/audio/useArrangementTransport";
 import { useDragReorder } from "@/hooks/interaction/useDragReorder";
-import { useIsInView } from "@/hooks/interaction/useIsInView";
 import { useAppStore } from "@/stores/appStore";
-import { ArrangementPlayAlong } from "./ArrangementPlayAlong";
+import { ArrangementControlBar } from "./ArrangementControlBar";
 import { ArrangementEndingBar } from "./ArrangementEndingBar";
+import { ArrangementEndingPanel } from "./ArrangementEndingPanel";
 import { ArrangementEndingTile } from "./ArrangementEndingTile";
 import { ArrangementSectionBar } from "./ArrangementSectionBar";
 import { ArrangementSectionMenu } from "./ArrangementSectionMenu";
@@ -85,15 +85,12 @@ export function ArrangementWorkspace({
   const [isEndingSelected, setIsEndingSelected] = useState(false);
   const [isSectionLoopOn, setIsSectionLoopOn] = useState(false);
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
-  const endingRef = useRef<HTMLLIElement>(null);
   const tileRefs = useRef(new Map<string, HTMLLIElement>());
   const sequenceRef = useRef<HTMLOListElement>(null);
   const chartRef = useRef<HTMLDivElement>(null);
-  const topBarRef = useRef<HTMLElement>(null);
-  const topBarInView = useIsInView(topBarRef);
   const transport = useArrangementTransport(arrangementId);
 
-  // The toolbar and chart share one target. During a count-in nothing is
+  // The control bar and chart share one target. During a count-in nothing is
   // sounding yet, so they already show the Section that is about to start.
   const playbackEntryId = transport.activeEntryId ?? transport.pendingEntryId;
   const targetEntry =
@@ -121,48 +118,33 @@ export function ArrangementWorkspace({
     transport.isActive &&
     (transport.snapshot.activeStepId ?? transport.snapshot.pendingStepId) ===
       getArrangementEndingStepId(arrangementId);
-  // Hearing the Ending from its own controls leaves those controls in place;
-  // everything else turns the screen over to playing along.
-  const isPlayingAlong = transport.isActive && !(isEndingSelected && isEnding);
-  const showsEnding = isEndingSelected && !isPlayingAlong;
+  const isPlayingSections = transport.isActive && !isEnding;
+  const showsEnding = transport.isActive ? isEnding : isEndingSelected;
 
+  // The selection follows the music, so Stop leaves the player where they are.
   useEffect(() => {
-    if (!transport.activeEntryId || isEnding) return;
-    const activeEntryId = transport.activeEntryId;
+    const activeEntryId = isEnding ? undefined : transport.activeEntryId;
+    if (!activeEntryId && !isEnding) return;
     const selectionTimer = globalThis.setTimeout(() => {
-      setSelectedEntryId(activeEntryId);
-      setIsEndingSelected(false);
+      if (activeEntryId) setSelectedEntryId(activeEntryId);
+      setIsEndingSelected(isEnding);
     }, 0);
     return () => globalThis.clearTimeout(selectionTimer);
   }, [isEnding, transport.activeEntryId]);
 
-  // Follow the music hands-free. The tiles move only within their own row, so
-  // they never pull the page away from the bar being played.
   useEffect(() => {
-    const sequence = sequenceRef.current;
-    const tile = isEnding
-      ? endingRef.current
-      : playbackEntryId
-        ? tileRefs.current.get(playbackEntryId)
-        : undefined;
-    if (!sequence || !tile) return;
-    sequence.scrollTo({
-      behavior: getScrollBehavior(),
-      left: tile.offsetLeft - (sequence.clientWidth - tile.clientWidth) / 2,
-    });
-  }, [isEnding, playbackEntryId]);
-
-  useEffect(() => {
-    if (!isPlayingAlong || isEnding) return;
+    if (!transport.isActive || isEnding) return;
     const chart = chartRef.current;
     const bar =
       chart
         ?.querySelector('[data-part-sequence-state="active"]')
         ?.closest("li") ?? chart?.querySelector("li");
     bar?.scrollIntoView({ behavior: getScrollBehavior(), block: "nearest" });
-  }, [activeSourcePartId, isEnding, isPlayingAlong, presentation?.entryId]);
+  }, [activeSourcePartId, isEnding, presentation?.entryId, transport.isActive]);
 
   const selectEntry = (entryId: string | undefined) => {
+    // The song is over once its Ending rings, so moving on lets it go.
+    if (isEnding) partSequenceCoordinator.stop();
     setSelectedEntryId(entryId);
     setIsEndingSelected(false);
   };
@@ -188,10 +170,15 @@ export function ArrangementWorkspace({
   };
 
   const endingNoteLabel = getArrangementEndingNoteLabel(arrangement);
-  const targetIndex = entries.findIndex(({ id }) => id === targetEntry?.id);
-  const targetSection = findSection(targetEntry?.sectionId);
-  const targetSession = targetSection
-    ? sessions[targetSection.source.sessionId]
+  // The bar names whatever the chart shows, including an early turn.
+  const barIndex = Math.max(
+    0,
+    entries.findIndex(({ id }) => id === presentation?.entryId),
+  );
+  const barEntry = entries[barIndex];
+  const barSection = findSection(barEntry?.sectionId);
+  const barSession = barSection
+    ? sessions[barSection.source.sessionId]
     : undefined;
   const presentationSection = findSection(presentation?.sectionId);
   const presentationTitle = getTitle(presentation?.sectionId);
@@ -213,20 +200,10 @@ export function ArrangementWorkspace({
   const canAddSection = Object.values(sessions).some(
     ({ parts }) => parts.length > 0,
   );
-  // The readout names whatever the chart shows, including an early turn.
   const isUpcoming = presentation?.kind === "upcoming";
-  const upcomingEntry = isUpcoming
-    ? entries.find(({ id }) => id === presentation.entryId)
-    : undefined;
-  let playAlongPass: ReturnType<typeof getSectionPass>;
-  if (upcomingEntry) {
-    playAlongPass = getSectionPass(0, upcomingEntry.playCount);
-  } else if (!isEnding) {
-    playAlongPass = getSectionPass(
-      transport.activePlayIndex,
-      transport.activePlayCount,
-    );
-  }
+  const activePass = isEnding
+    ? undefined
+    : getSectionPass(transport.activePlayIndex, transport.activePlayCount);
   const sourceNotice = formatSourceNotice({
     unavailableCount: sources.unavailablePositionCount,
     updateCount: sources.updateablePositionCount,
@@ -274,15 +251,6 @@ export function ArrangementWorkspace({
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }, 0);
   };
-  const stopPlaying = () => {
-    partSequenceCoordinator.stop();
-    // Stop leaves with the readout, so hand focus to the matching control.
-    globalThis.setTimeout(() => {
-      document
-        .querySelector<HTMLElement>('[aria-label="Play Arrangement"]')
-        ?.focus({ preventScroll: true });
-    }, 0);
-  };
   const moveEntry = (entryId: string, direction: "earlier" | "later") => {
     stopForMutation();
     selectEntry(entryId);
@@ -318,7 +286,6 @@ export function ArrangementWorkspace({
       <div className={styles.workspace}>
         <ArrangementTopBar
           arrangementId={arrangementId}
-          barRef={topBarRef}
           transport={transport}
           onOpenLibrary={onOpenLibrary}
         />
@@ -357,7 +324,7 @@ export function ArrangementWorkspace({
           )
         ) : (
           <section aria-label="Arrangement" className={styles.surface}>
-            {sourceNotice !== "" && !isPlayingAlong ? (
+            {sourceNotice !== "" ? (
               <ControlHeader
                 aria-label="Arrangement source status"
                 className={styles.sourceNotice}
@@ -374,6 +341,7 @@ export function ArrangementWorkspace({
                 actions={
                   sources.updateablePositionCount > 0 ? (
                     <Button
+                      disabled={transport.isActive}
                       icon={<RefreshCw />}
                       label="Update All"
                       size="lg"
@@ -387,138 +355,134 @@ export function ArrangementWorkspace({
               />
             ) : null}
 
-            <div
-              className={styles.map}
-              data-playing={isPlayingAlong || undefined}
+            <ol
+              ref={sequenceRef}
+              aria-label="Sections"
+              className={styles.sequence}
+              {...reorder}
             >
-              <ol
-                ref={sequenceRef}
-                aria-label="Sections"
-                className={styles.sequence}
-                data-playing={isPlayingAlong || undefined}
-                {...reorder}
-              >
-                {entries.map((entry, entryIndex) => (
-                  <li
-                    key={entry.id}
-                    ref={(node) => {
-                      if (node) tileRefs.current.set(entry.id, node);
-                      else tileRefs.current.delete(entry.id);
-                    }}
-                    className={styles.tileHost}
-                    data-reorder-id={entry.id}
-                  >
-                    <ArrangementSectionTile
-                      current={
-                        transport.activeEntryId === entry.id && !isEnding
-                      }
-                      entryIndex={entryIndex}
-                      playbackActive={isPlayingAlong}
-                      playCount={entry.playCount}
-                      selected={!showsEnding && entry.id === targetEntry?.id}
-                      statusLabel={
-                        isPlayingAlong
-                          ? undefined
-                          : getSectionSourceStatusLabel(
-                              sources.statusBySectionId.get(entry.sectionId),
-                            )
-                      }
-                      tempoOverrideBpm={entry.tempoOverrideBpm}
-                      title={getTitle(entry.sectionId)}
-                      upcoming={entry.id === upcomingEntryId}
-                      onOpenPlayback={() =>
-                        openSectionDialog("playback", entry.id)
-                      }
-                      onSelect={() => selectEntry(entry.id)}
-                    />
-                  </li>
-                ))}
-                <li className={styles.addTileHost}>
-                  <OptionButton
-                    aria-label="Add Section to end"
-                    className={styles.addTile}
-                    disabled={!canAddSection}
-                    icon={<Plus />}
-                    presentation="tile"
-                    label={undefined}
-                    onClick={() => openSessionDialog()}
+              {entries.map((entry, entryIndex) => (
+                <li
+                  key={entry.id}
+                  ref={(node) => {
+                    if (node) tileRefs.current.set(entry.id, node);
+                    else tileRefs.current.delete(entry.id);
+                  }}
+                  className={styles.tileHost}
+                  data-reorder-id={entry.id}
+                >
+                  <ArrangementSectionTile
+                    current={transport.activeEntryId === entry.id && !isEnding}
+                    entryIndex={entryIndex}
+                    pass={
+                      transport.activeEntryId === entry.id
+                        ? activePass
+                        : undefined
+                    }
+                    playbackActive={isPlayingSections}
+                    playCount={entry.playCount}
+                    selected={!showsEnding && entry.id === targetEntry?.id}
+                    statusLabel={getSectionSourceStatusLabel(
+                      sources.statusBySectionId.get(entry.sectionId),
+                    )}
+                    tempoOverrideBpm={entry.tempoOverrideBpm}
+                    title={getTitle(entry.sectionId)}
+                    upcoming={entry.id === upcomingEntryId}
+                    onOpenPlayback={() =>
+                      openSectionDialog("playback", entry.id)
+                    }
+                    onSelect={() => selectEntry(entry.id)}
                   />
                 </li>
-                <li ref={endingRef} className={styles.tileHost}>
-                  <ArrangementEndingTile
-                    current={isEnding}
-                    finish={getArrangementFinish(arrangement)}
-                    noteLabel={endingNoteLabel}
-                    playbackActive={isPlayingAlong}
-                    selected={showsEnding}
-                    onSelect={() => setIsEndingSelected(true)}
-                  />
-                </li>
-              </ol>
-
-              {showsEnding ? (
-                <ArrangementEndingBar
-                  arrangement={arrangement}
-                  firstTitle={getTitle(entries[0]?.sectionId)}
-                  lastTitle={getTitle(entries.at(-1)?.sectionId)}
+              ))}
+              <li className={styles.tileHost}>
+                <OptionButton
+                  aria-label="Add Section to end"
+                  className={styles.addTile}
+                  disabled={!canAddSection || transport.isActive}
+                  icon={<Plus />}
+                  presentation="tile"
+                  label={undefined}
+                  onClick={() => openSessionDialog()}
                 />
-              ) : targetEntry && targetSection ? (
-                isPlayingAlong ? (
-                  <ArrangementPlayAlong
-                    detail={isEnding ? endingNoteLabel : undefined}
-                    isLooping={
-                      transport.snapshot.mode === "arrangement-entry-loop"
-                    }
-                    isUpcoming={isUpcoming}
-                    pass={playAlongPass}
-                    showStop={!topBarInView}
-                    tempoOverrideBpm={
-                      (upcomingEntry ?? targetEntry).tempoOverrideBpm
-                    }
-                    title={isEnding ? "Ending" : presentationTitle}
-                    onStop={stopPlaying}
-                  />
-                ) : (
-                  <div className={styles.target}>
-                    <ArrangementSectionBar
-                      arrangement={arrangement}
-                      entry={targetEntry}
-                      entryIndex={targetIndex}
-                      isLoopOn={isSectionLoopOn}
-                      statusLabel={getSectionSourceStatusLabel(
-                        sources.statusBySectionId.get(targetSection.id),
-                      )}
-                      title={getTitle(targetSection.id)}
-                      onChangeSession={() => openSessionDialog(targetEntry.id)}
-                      onLoopToggle={() => setIsSectionLoopOn((isOn) => !isOn)}
-                      onOpenMenu={() =>
-                        openSectionDialog("menu", targetEntry.id)
-                      }
-                      onOpenTempo={() =>
-                        openSectionDialog("tempo", targetEntry.id)
-                      }
-                      onPlayCountChange={(playCount) =>
-                        actions.setPlayCount(
-                          arrangementId,
-                          targetEntry.id,
-                          playCount,
-                        )
-                      }
-                    />
-                    {targetSession?.parts.length === 0 ? (
-                      <Text as="p" size="xs" variant="muted">
-                        {targetSession.name} has no Parts to update
-                      </Text>
-                    ) : null}
-                  </div>
-                )
-              ) : null}
-            </div>
+              </li>
+              <li className={styles.tileHost}>
+                <ArrangementEndingTile
+                  current={isEnding}
+                  finish={getArrangementFinish(arrangement)}
+                  noteLabel={endingNoteLabel}
+                  playbackActive={transport.isActive}
+                  selected={showsEnding}
+                  onSelect={() => setIsEndingSelected(true)}
+                />
+              </li>
+            </ol>
 
-            {presentationSection && presentation && !showsEnding ? (
+            <ArrangementControlBar>
+              {showsEnding ? (
+                <div aria-label="Ending" className={styles.target} role="group">
+                  <ArrangementEndingBar arrangementId={arrangementId} />
+                </div>
+              ) : barEntry && barSection ? (
+                <div
+                  aria-label={
+                    transport.isActive ? "Now playing" : "Selected Section"
+                  }
+                  className={styles.target}
+                  role="group"
+                >
+                  <ArrangementSectionBar
+                    arrangement={arrangement}
+                    entry={barEntry}
+                    entryIndex={barIndex}
+                    isLoopOn={
+                      transport.isActive
+                        ? transport.snapshot.mode === "arrangement-entry-loop"
+                        : isSectionLoopOn
+                    }
+                    isPlaying={transport.isActive}
+                    isUpcoming={isUpcoming}
+                    pass={
+                      transport.activeEntryId === barEntry.id
+                        ? activePass
+                        : undefined
+                    }
+                    statusLabel={getSectionSourceStatusLabel(
+                      sources.statusBySectionId.get(barSection.id),
+                    )}
+                    title={getTitle(barSection.id)}
+                    onChangeSession={() => openSessionDialog(barEntry.id)}
+                    onLoopToggle={() => setIsSectionLoopOn((isOn) => !isOn)}
+                    onOpenMenu={() => openSectionDialog("menu", barEntry.id)}
+                    onOpenTempo={() => openSectionDialog("tempo", barEntry.id)}
+                    onPlayCountChange={(playCount) =>
+                      actions.setPlayCount(
+                        arrangementId,
+                        barEntry.id,
+                        playCount,
+                      )
+                    }
+                  />
+                  {barSession?.parts.length === 0 ? (
+                    <Text as="p" size="xs" variant="muted">
+                      {barSession.name} has no Parts to update
+                    </Text>
+                  ) : null}
+                </div>
+              ) : null}
+            </ArrangementControlBar>
+
+            {showsEnding ? (
+              <ArrangementEndingPanel
+                arrangement={arrangement}
+                firstTitle={getTitle(entries[0]?.sectionId)}
+                isPlaying={isEnding}
+                lastTitle={getTitle(entries.at(-1)?.sectionId)}
+              />
+            ) : presentationSection && presentation ? (
               <div ref={chartRef}>
                 <SessionChart
-                  activePartId={isEnding ? undefined : activeSourcePartId}
+                  activePartId={activeSourcePartId}
                   ariaLabel={
                     presentation.kind === "upcoming"
                       ? `Up Next, ${presentationTitle}`

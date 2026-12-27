@@ -73,11 +73,7 @@ describe("normalizeArrangementConfig", () => {
           rootNote: "invalid",
         },
       }).ending,
-    ).toEqual({
-      audioPresetId: "acoustic-bass",
-      octaveOffset: -1,
-      rootNote: "C",
-    });
+    ).toEqual({});
     expect(normalizeArrangementConfig({})).not.toHaveProperty("ending");
   });
 

@@ -392,28 +392,64 @@ test("dragging a Section reorders it, and Escape puts it back", async ({
   );
 });
 
-test("playing swaps the editing controls for a readout and keeps the title", async ({
+test("playing keeps every control in place and pauses editing", async ({
   page,
 }) => {
-  await seedDojoWorkspace(page, createTwoSessionArrangement());
+  const snapshot = createTwoSessionArrangement();
+  const arrangement = snapshot.arrangements["e2e-arrangement"]!;
+  arrangement.entries[0]!.playCount = 2;
+  arrangement.ending = {};
+  // A source notice above the Sections must hold its place too.
+  snapshot.sessions[arrangement.sections[0]!.source.sessionId]!.lastModified =
+    "2026-01-02T00:00:00.000Z";
+  await seedDojoWorkspace(page, snapshot);
   await page.goto("/dojo");
-  const nowPlaying = page.getByRole("group", { name: "Now playing" });
-  const changeSession = page.getByRole("button", { name: /^Change Session/ });
-  await expect(changeSession).toBeVisible();
 
+  const selected = page.getByRole("group", { name: "Selected Section" });
+  const nowPlaying = page.getByRole("group", { name: "Now playing" });
+  const editing = [
+    page.getByRole("button", { name: /^Change Session/ }),
+    page.getByRole("button", { name: "Add Section to end" }),
+    page.getByRole("button", { name: "Section 1 menu" }),
+    page.getByRole("button", { name: /^Set tempo for Section 1/ }),
+    page.getByRole("button", { name: "Increase plays for section 1" }),
+  ];
+  const getLayout = () =>
+    page
+      .getByRole("region", { name: "Arrangement", exact: true })
+      .evaluate((surface) =>
+        Array.from(surface.querySelectorAll("button, h2, li"), (element) => {
+          const { height, width, x, y } = element.getBoundingClientRect();
+          return [x, y, width, height].map(Math.round).join(" ");
+        }),
+      );
+
+  for (const viewport of [
+    { height: 800, width: 1280 },
+    { height: 390, width: 844 },
+    { height: 844, width: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(selected).toBeVisible();
+    for (const control of editing) await expect(control).toBeEnabled();
+    const before = await getLayout();
+
+    await page
+      .getByRole("button", { name: "Play Arrangement", exact: true })
+      .click();
+    await expect(nowPlaying).toContainText("Verse");
+    for (const control of editing) await expect(control).toBeDisabled();
+    expect(await getLayout()).toEqual(before);
+
+    await nowPlaying.getByRole("button", { exact: true, name: "Stop" }).click();
+    await expect(selected).toBeVisible();
+    expect(await getLayout()).toEqual(before);
+  }
+
+  // Any Section stays reachable without interrupting the music.
   await page
     .getByRole("button", { name: "Play Arrangement", exact: true })
     .click();
-  await expect(nowPlaying).toContainText("Verse");
-  await expect(changeSession).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Add Section to end" }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("heading", { name: "Browser Arrangement" }),
-  ).toBeVisible();
-
-  // Any Section stays reachable without interrupting the music.
   await page.getByRole("button", { name: /^Section 1, Verse/ }).click();
   await expect(
     page.getByRole("dialog", { name: "Playback for Verse" }),
@@ -421,19 +457,18 @@ test("playing swaps the editing controls for a readout and keeps the title", asy
   await page.keyboard.press("Escape");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 
-  // One Stop at a time: the readout's appears once the top bar scrolls away.
-  const pinnedStop = nowPlaying.getByRole("button", { name: "Stop" });
-  await expect(pinnedStop).toHaveCount(0);
+  // The bar, and its Stop, stay in reach once the page scrolls.
   await page.setViewportSize({ height: 320, width: 390 });
-  await page.evaluate(() => {
+  await nowPlaying.evaluate((bar) => {
     document.body.style.paddingBottom = "100vh";
-    window.scrollTo(0, 80);
+    window.scrollTo(0, bar.getBoundingClientRect().top + window.scrollY + 40);
   });
-  await pinnedStop.click();
+  const stop = nowPlaying.getByRole("button", { exact: true, name: "Stop" });
+  await expect(stop).toBeInViewport({ ratio: 1 });
+  await stop.click();
   await expect(nowPlaying).toHaveCount(0);
-  await expect(changeSession).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Play Arrangement", exact: true }),
+    selected.getByRole("button", { name: "Play from Section 1" }),
   ).toBeFocused();
 });
 

@@ -20,10 +20,11 @@
 }
 
 .bandBar {
+  --bar-label-space: var(--control-size-xs);
+
   position: relative;
   display: grid;
   min-inline-size: 0;
-  grid-template-rows: auto minmax(var(--space-20), 1fr);
   border: var(--border-width-base) solid var(--color-border);
   border-radius: var(--radius-control);
   overflow: hidden;
@@ -32,16 +33,19 @@
   container-type: inline-size;
 }
 
+/* Sits in the bar's top corners, so the bar itself reads as one space. */
 .bandBarHeader {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline: 0;
   display: flex;
   min-inline-size: 0;
-  min-block-size: var(--control-size-xs);
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border-bottom: var(--border-width-base) solid var(--color-border-subtle);
-  background: transparent;
+  padding: var(--space-2) var(--space-2_5);
+  pointer-events: none;
 }
 
 .bandBarSegments {
@@ -58,13 +62,13 @@
 .bandPart {
   position: relative;
   display: grid;
-  min-block-size: var(--space-20);
+  min-block-size: calc(var(--space-20) + var(--bar-label-space));
   min-inline-size: 0;
   box-sizing: border-box;
   flex: var(--chart-span) 1 0;
   isolation: isolate;
   place-items: center;
-  padding: var(--space-3) var(--space-2);
+  padding: var(--bar-label-space) var(--space-2) var(--space-4);
   border: var(--border-width-base) solid transparent;
   background: var(--color-chart-item-background);
   color: var(--color-text);
@@ -124,7 +128,7 @@ button.bandPart:focus-visible {
 }
 
 .bandBarNumber {
-  color: var(--color-text);
+  color: var(--color-text-muted);
   letter-spacing: 0;
   line-height: var(--leading-tight);
 }
@@ -132,7 +136,7 @@ button.bandPart:focus-visible {
 .bandBarMeter {
   color: var(--color-text-muted);
   font-weight: var(--font-medium);
-  line-height: var(--leading-none);
+  line-height: var(--leading-tight);
 }
 
 .bandPartContent {
@@ -184,8 +188,8 @@ button.bandPart:focus-visible {
 }
 
 .bandView[data-prominence="large"] .bandPart {
-  min-block-size: clamp(5rem, 42cqi, 7.5rem);
-  padding: var(--space-2) var(--space-1);
+  min-block-size: calc(clamp(5rem, 42cqi, 7.5rem) + var(--bar-label-space));
+  padding: var(--bar-label-space) var(--space-1) var(--space-4);
 }
 
 .bandView[data-prominence="large"] .bandPartIdentity {

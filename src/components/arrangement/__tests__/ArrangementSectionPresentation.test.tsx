@@ -1,6 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ArrangementPlayAlong } from "@/components/arrangement/ArrangementPlayAlong";
 import { ArrangementSectionTile } from "@/components/arrangement/ArrangementSectionTile";
 import {
   formatSourceNotice,
@@ -54,6 +53,18 @@ describe("Arrangement Section tile", () => {
     expect(upcoming).not.toContain("data-active");
   });
 
+  it("shows the current pass where the play count was", () => {
+    const markup = renderTile({
+      current: true,
+      pass: { current: 1, total: 2 },
+      playbackActive: true,
+    });
+
+    expect(markup).toContain(">1/2<");
+    expect(markup).not.toContain("×2");
+    expect(markup).toContain("play 1 of 2");
+  });
+
   it("reports selection when stopped and playback options when playing", () => {
     expect(renderTile({ selected: true })).toContain('aria-pressed="true"');
 
@@ -65,27 +76,6 @@ describe("Arrangement Section tile", () => {
 
   it("shows when the source Session has moved on", () => {
     expect(renderTile({ statusLabel: "Changed" })).toContain(">Changed<");
-  });
-});
-
-describe("Arrangement play along", () => {
-  const renderPlayAlong = (pass?: { current: number; total: number }) =>
-    renderToStaticMarkup(
-      <ArrangementPlayAlong
-        isLooping={false}
-        isUpcoming={false}
-        pass={pass}
-        showStop={false}
-        title="Chorus"
-        onStop={() => undefined}
-      />,
-    );
-
-  it("announces the pass only through a repeating Section", () => {
-    expect(renderPlayAlong({ current: 2, total: 3 })).toContain(
-      'aria-label="Chorus. Play 2 of 3"',
-    );
-    expect(renderPlayAlong()).toContain('aria-label="Chorus"');
   });
 });
 
@@ -125,6 +115,8 @@ describe("Arrangement Section presentation", () => {
       rootNote: "C",
     } as const;
 
+    const song = { entries: [], sections: [] };
+
     expect(getArrangementFinish({ ending, playbackMode: "once" })).toBe(
       "ending",
     );
@@ -133,10 +125,10 @@ describe("Arrangement Section presentation", () => {
     );
     expect(getArrangementFinish({ playbackMode: "once" })).toBe("none");
     expect(
-      getArrangementEndingNoteLabel({ ending, playbackMode: "once" }),
+      getArrangementEndingNoteLabel({ ...song, ending, playbackMode: "once" }),
     ).toMatch(/^C\d$/);
     expect(
-      getArrangementEndingNoteLabel({ ending, playbackMode: "loop" }),
+      getArrangementEndingNoteLabel({ ...song, ending, playbackMode: "loop" }),
     ).toBeUndefined();
   });
 });

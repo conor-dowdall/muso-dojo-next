@@ -23,12 +23,6 @@
   gap: var(--space-1);
 }
 
-/* Groups the tiles with the controls or readout beneath them. It only becomes a
-   box of its own where both stay pinned during playback. */
-.map {
-  display: contents;
-}
-
 /* Matches the chart grid below, so Sections and bars share column edges. */
 .sequence {
   display: grid;
@@ -41,15 +35,10 @@
   list-style: none;
 }
 
-.tileHost,
-.addTileHost {
+.tileHost {
   display: grid;
   min-inline-size: 0;
   list-style: none;
-}
-
-.sequence[data-playing] .addTileHost {
-  display: none;
 }
 
 .sequence[data-reordering] {
@@ -141,97 +130,35 @@
   color: var(--color-text-muted);
 }
 
+/* Marks where the bar rests, to tell when it has pinned. Takes no space. */
+.controlBarRestingPlace {
+  margin-block-end: calc(-1 * var(--space-4));
+}
+
+.controlBar {
+  position: sticky;
+  z-index: 2;
+  inset-block-start: 0;
+  min-inline-size: 0;
+  padding-block-start: var(--space-2);
+}
+
+/* Reaches down over the gap, so no bars show between it and the chart. */
+.controlBar[data-pinned] {
+  padding-block-end: var(--space-2);
+  margin-block-end: calc(-1 * var(--space-2));
+  background: var(--color-base);
+}
+
 .target {
   display: flex;
-  margin-block-start: var(--space-2);
   min-inline-size: 0;
   flex-direction: column;
   gap: var(--space-3);
 }
 
-/* What the chosen finish does. Holds its height as the choice changes. */
-.finishDetail {
-  display: flex;
-  min-inline-size: 0;
-  min-block-size: var(--control-size-lg);
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.endingNoteButton {
-  min-inline-size: var(--space-14);
-}
-
-.playAlong {
-  position: sticky;
-  z-index: 2;
-  inset-block-start: var(--space-2);
-  display: flex;
-  min-inline-size: 0;
-  /* Holds its height whether or not Stop is showing. */
-  min-block-size: calc(var(--control-size-lg) + var(--space-2_5));
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
-  border: var(--border-width-base) solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-panel-background);
-}
-
-.nowPlaying {
-  display: flex;
-  min-inline-size: 0;
-  flex: 1 1 auto;
-  align-items: baseline;
-  gap: var(--space-3);
-  font-size: var(--text-2xl);
-  font-weight: var(--font-semibold);
-  line-height: var(--leading-tight);
-  transition: color var(--transition-medium) var(--ease-out);
-}
-
-.playAlong[data-upcoming] .nowPlaying {
-  color: var(--color-text-muted);
-}
-
-.nowTitle {
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.nowPass {
-  flex: 0 0 auto;
-  font-variant-numeric: tabular-nums;
-}
-
-.nowLoop {
-  inline-size: var(--icon-size-base);
-  block-size: var(--icon-size-base);
-  flex: 0 0 auto;
-  align-self: center;
-}
-
-.nowTempo {
-  flex: 0 0 auto;
-  margin-inline-start: auto;
-  padding-inline-end: var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--text-base);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--font-medium);
-}
-
-.nowPassOf {
-  margin-inline: 0.35em;
-  color: var(--color-text-muted);
-  font-size: 0.65em;
-  font-weight: var(--font-medium);
-}
-
 @container (width < 18rem) {
-  .sequence:not([data-playing]) {
+  .sequence {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -242,47 +169,7 @@
   }
 }
 
-/* On a phone, either way up, the song becomes one row that stays pinned with the
-   readout, so what comes next is still visible once the chart scrolls. */
-@media (width < 36rem) or (height < 32rem) {
-  .map[data-playing] {
-    position: sticky;
-    z-index: 2;
-    inset-block-start: 0;
-    display: flex;
-    min-inline-size: 0;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding-block: var(--space-2);
-    margin-block: calc(-1 * var(--space-2));
-    background: var(--color-base);
-  }
-
-  .map[data-playing] .playAlong {
-    position: static;
-  }
-
-  .sequence[data-playing] {
-    position: relative;
-    display: flex;
-    gap: var(--space-2);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .sequence[data-playing] > .tileHost {
-    flex: 0 0 min(38%, 12rem);
-  }
-
-  .sequence[data-playing] .tileTitle {
-    display: block;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .nowPlaying,
   .sequence[data-reordering] > .tileHost {
     transition: none;
   }

@@ -28,8 +28,13 @@ export function TransportRow({
   actionsLabel: string;
   /** Controls only this level has. They drop to their own row when narrow. */
   children?: ReactNode;
-  loop?: { isOn: boolean; label: string; onToggle: () => void };
-  menu?: { label: string; onOpen: () => void };
+  loop?: {
+    disabled?: boolean;
+    isOn: boolean;
+    label: string;
+    onToggle: () => void;
+  };
+  menu?: { disabled?: boolean; label: string; onOpen: () => void };
   menuButtonRef?: RefObject<HTMLButtonElement | null>;
   play: {
     disabled: boolean;
@@ -82,6 +87,7 @@ export function TransportRow({
         {loop ? (
           <IconButton
             aria-label={loop.label}
+            disabled={loop.disabled}
             icon={<Infinity />}
             selected={loop.isOn}
             size="lg"
@@ -92,6 +98,7 @@ export function TransportRow({
           <OverflowMenuButton
             ref={menuButtonRef}
             aria-label={menu.label}
+            disabled={menu.disabled}
             size="lg"
             onClick={menu.onOpen}
           />

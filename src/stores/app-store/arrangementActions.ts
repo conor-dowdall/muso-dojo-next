@@ -9,12 +9,7 @@ import { type SessionConfig } from "@/types/session";
 import { cloneMusicPartGraph } from "@/utils/arrangement/cloneMusicPartGraph";
 import { createEntityId } from "@/utils/session/createSessionEntities";
 import { normalizeSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
-import {
-  createArrangementEndingSeed,
-  DEFAULT_ARRANGEMENT_ENDING_CONFIG,
-  isDefaultArrangementEndingConfig,
-  normalizeArrangementEndingConfig,
-} from "@/utils/arrangement/arrangementEnding";
+import { normalizeArrangementEndingConfig } from "@/utils/arrangement/arrangementEnding";
 import { getUpdateableArrangementSections } from "@/utils/arrangement/arrangementSectionSource";
 import {
   createEntityCopyName,
@@ -81,7 +76,7 @@ export function createArrangementActions(
         lastModified: now(),
         tempoBpm: 80,
         playbackMode: "once",
-        ending: { ...DEFAULT_ARRANGEMENT_ENDING_CONFIG },
+        ending: {},
         sections: [],
         entries: [],
       };
@@ -247,18 +242,11 @@ export function createArrangementActions(
       const firstCapture = arrangement.entries.length === 0;
       const sections = [...arrangement.sections, section];
       const entries = [...arrangement.entries, entry];
-      // A new, empty Arrangement starts with the generic Band Ending. Replace
-      // that seed once there is musical context, but preserve Off or any edit.
-      const inferredEnding =
-        firstCapture && isDefaultArrangementEndingConfig(arrangement.ending)
-          ? createArrangementEndingSeed({ ...arrangement, sections, entries })
-          : undefined;
       set((current) => ({
         arrangements: {
           ...current.arrangements,
           [arrangementId]: touchArrangement(arrangement, {
             ...(firstCapture ? { tempoBpm: session.tempoBpm ?? 80 } : {}),
-            ...(inferredEnding ? { ending: inferredEnding } : {}),
             sections,
             entries,
           }),

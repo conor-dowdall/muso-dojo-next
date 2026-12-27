@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestStore, partId, sessionId } from "./appStoreTestUtils";
+import { resolveArrangementEnding } from "@/utils/arrangement/arrangementEnding";
 
 describe("arrangement app store actions", () => {
   afterEach(() => vi.useRealTimers());
@@ -16,11 +17,7 @@ describe("arrangement app store actions", () => {
       name: "My Arrangement",
       playbackMode: "once",
       tempoBpm: 80,
-      ending: {
-        audioPresetId: "acoustic-bass",
-        octaveOffset: -1,
-        rootNote: "C",
-      },
+      ending: {},
     });
 
     store.getState().setSessionTempoBpm(sessionId, 112);
@@ -98,11 +95,7 @@ describe("arrangement app store actions", () => {
       rootNote: "D" as const,
     };
 
-    expect(store.getState().arrangements[arrangementId]?.ending).toEqual({
-      audioPresetId: "acoustic-bass",
-      octaveOffset: -1,
-      rootNote: "C",
-    });
+    expect(store.getState().arrangements[arrangementId]?.ending).toEqual({});
     store.getState().setArrangementEnding(arrangementId, ending);
     expect(store.getState().arrangements[arrangementId]?.ending).toEqual(
       ending,
@@ -113,18 +106,28 @@ describe("arrangement app store actions", () => {
     );
   });
 
-  it("infers the untouched default Ending from the first captured Section", () => {
+  it("keeps an untouched Ending following the first Section as it changes", () => {
     const store = createTestStore();
     const arrangementId = store.getState().addArrangement();
 
     store.getState().setPartRootNote(sessionId, partId, "D");
     store.getState().addArrangementSectionFromSession(arrangementId, sessionId);
 
-    expect(store.getState().arrangements[arrangementId]?.ending).toEqual({
-      audioPresetId: "acoustic-bass",
-      octaveOffset: -1,
-      rootNote: "D",
-    });
+    const getEndingNote = () =>
+      resolveArrangementEnding(store.getState().arrangements[arrangementId]!)
+        ?.rootNote;
+    expect(getEndingNote()).toBe("D");
+
+    store.getState().setPartRootNote(sessionId, partId, "E");
+    const section = store.getState().arrangements[arrangementId]!.sections[0]!;
+    store
+      .getState()
+      .replaceArrangementSectionFromSession(
+        arrangementId,
+        section.id,
+        sessionId,
+      );
+    expect(getEndingNote()).toBe("E");
   });
 
   it("does not re-enable or replace an Ending chosen before the first capture", () => {
