@@ -43,6 +43,7 @@ import styles from "./SessionHeader.module.css";
 import { SessionBackingBandDialog } from "./SessionBackingBandDialog";
 import { SessionViewDialog } from "./SessionViewDialog";
 import { SessionRenameActionItem } from "./SessionRenameActionItem";
+import { formatTempo } from "@/utils/formatTempo";
 
 interface SessionHeaderProps {
   onOpenAddDialog: () => void;
@@ -241,7 +242,7 @@ export function SessionHeader({
               onClick={() => setIsBackingBandDialogOpen(true)}
             />
             <IconButton
-              aria-label={`Set session tempo. Current tempo: ${activeSessionTempoBpm} BPM`}
+              aria-label={`Set session tempo. Current tempo: ${formatTempo(activeSessionTempoBpm)}`}
               disabled={!hasActiveSession}
               icon={<Gauge />}
               size="sm"

@@ -27,7 +27,6 @@ import {
   type InstrumentPartModuleConfig,
 } from "@/types/session";
 import { type NoteColorConfig } from "@/types/note-colors";
-import { arrangementWorkspaceViewModes } from "@/types/arrangement";
 import { sessionWorkspaceViewModes } from "@/types/session-view";
 import { createDefaultSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
 import { SnapshotIdentityIntegrityError } from "@/utils/session/assertSnapshotIdentityIntegrity";
@@ -130,9 +129,6 @@ function expectValidSnapshotInvariants(snapshot: AppStoreSnapshot) {
   Object.entries(snapshot.arrangements).forEach(
     ([arrangementKey, arrangement]) => {
       expect(arrangement.id).toBe(arrangementKey);
-      expect(arrangementWorkspaceViewModes).toContain(
-        arrangement.workspaceViewMode,
-      );
     },
   );
 }
@@ -389,7 +385,7 @@ describe("app store persistence", () => {
     ).toBe("session");
   });
 
-  it("normalizes each persisted Arrangement workspace view independently", () => {
+  it("drops the retired Arrangement view from older saved data", () => {
     const persistedState = createPersistedSnapshot("persisted-session");
     const arrangement = {
       entries: [],
@@ -410,28 +406,8 @@ describe("app store persistence", () => {
           },
         },
         fallbackSnapshot,
-      ).arrangements.arrangement?.workspaceViewMode,
-    ).toBe("chart");
-    expect(
-      normalizeAppStoreSnapshot(
-        {
-          ...persistedState,
-          arrangements: {
-            arrangement: { ...arrangement, workspaceViewMode: "live" },
-          },
-        },
-        fallbackSnapshot,
-      ).arrangements.arrangement?.workspaceViewMode,
-    ).toBe("build");
-    expect(
-      normalizeAppStoreSnapshot(
-        {
-          ...persistedState,
-          arrangements: { arrangement },
-        },
-        fallbackSnapshot,
-      ).arrangements.arrangement?.workspaceViewMode,
-    ).toBe("build");
+      ).arrangements.arrangement,
+    ).toEqual(arrangement);
   });
 
   it("normalizes valid custom dojo note colors", () => {

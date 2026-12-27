@@ -11,7 +11,6 @@ describe("createArrangementEndingSeed", () => {
       lastModified: "2026-08-16T00:00:00.000Z",
       tempoBpm: 120,
       playbackMode: "once",
-      workspaceViewMode: "build",
       entries: [{ id: "entry", sectionId: "section", playCount: 1 }],
       sections: [
         {
@@ -73,7 +72,6 @@ describe("createArrangementEndingSeed", () => {
       lastModified: "2026-08-16T00:00:00.000Z",
       tempoBpm: 80,
       playbackMode: "once",
-      workspaceViewMode: "build",
       entries: [],
       sections: [],
     } satisfies ArrangementConfig;

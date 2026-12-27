@@ -3,6 +3,7 @@
 import { Gauge } from "lucide-react";
 import { DisclosureListActionItem } from "@/components/ui/disclosure-list/DisclosureList";
 import { SessionTempoEditor } from "@/components/session/SessionTempoEditor";
+import { formatTempo, TEMPO_UNIT } from "@/utils/formatTempo";
 
 export function TempoActionItem({
   entityKind,
@@ -25,19 +26,19 @@ export function TempoActionItem({
 }) {
   return (
     <DisclosureListActionItem
-      ariaLabel={`Set tempo for ${item.name} ${entityKind}. Current: ${item.tempoBpm} BPM`}
+      ariaLabel={`Set tempo for ${item.name} ${entityKind}. Current: ${formatTempo(item.tempoBpm)}`}
       icon={<Gauge />}
       isOpen={isOpen}
       keepMounted
       label="Tempo"
-      preview={`${item.tempoBpm} BPM`}
+      preview={formatTempo(item.tempoBpm)}
       onToggle={() => {
         if (!isOpen) onBeforeOpen?.();
         onToggle();
       }}
     >
       <SessionTempoEditor
-        label={`Tempo (BPM) for ${item.name}`}
+        label={`Tempo (${TEMPO_UNIT}) for ${item.name}`}
         tempoBpm={item.tempoBpm}
         onTempoBpmChange={(tempoBpm) => onTempoBpmChange(item.id, tempoBpm)}
       />

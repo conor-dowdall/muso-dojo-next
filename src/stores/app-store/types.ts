@@ -22,7 +22,6 @@ import {
   type ActiveWorkspaceRef,
   type ArrangementEndingConfig,
   type ArrangementPlaybackMode,
-  type ArrangementWorkspaceViewMode,
 } from "@/types/arrangement";
 import {
   type AppStoreSnapshot,
@@ -120,10 +119,6 @@ export interface DojoSettingsActions {
 
 export interface WorkspaceActions {
   setActiveWorkspace: (workspace: ActiveWorkspaceRef) => void;
-  setArrangementWorkspaceViewMode: (
-    arrangementId: string,
-    mode: ArrangementWorkspaceViewMode,
-  ) => void;
   setSessionWorkspaceViewMode: (
     sessionId: string,
     mode: SessionWorkspaceViewMode,

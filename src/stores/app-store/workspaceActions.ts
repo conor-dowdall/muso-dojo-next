@@ -1,28 +1,8 @@
-import { type ArrangementWorkspaceViewMode } from "@/types/arrangement";
 import { type SessionWorkspaceViewMode } from "@/types/session-view";
 import { type AppStoreSet, type WorkspaceActions } from "./types";
 
 export function createWorkspaceActions(set: AppStoreSet): WorkspaceActions {
   return {
-    setArrangementWorkspaceViewMode: (
-      arrangementId: string,
-      mode: ArrangementWorkspaceViewMode,
-    ) => {
-      set((state) => {
-        const arrangement = state.arrangements[arrangementId];
-
-        if (!arrangement || arrangement.workspaceViewMode === mode) {
-          return state;
-        }
-
-        return {
-          arrangements: {
-            ...state.arrangements,
-            [arrangementId]: { ...arrangement, workspaceViewMode: mode },
-          },
-        };
-      });
-    },
     setActiveWorkspace: (workspace) => {
       set((state) => {
         const valid =

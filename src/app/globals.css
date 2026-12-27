@@ -122,8 +122,22 @@
   --control-size-xl: 3.5rem;
   --control-size-2xl: 4rem;
 
+  /* The space between controls that act together, such as a transport row. */
+  --control-gap: var(--space-2);
+
+  /* Icons
+     Every control takes its icon from this scale, normally through its size.
+     Reach for a step here before setting a one-off size in a component. */
+  --icon-size-xs: 0.875rem;
+  --icon-size-sm: 1rem;
+  --icon-size-md: 1.125rem;
+  --icon-size-lg: 1.25rem;
+  --icon-size-xl: 1.5rem;
+  /* Follows the text beside it, for icons that sit within a line. */
+  --icon-size-base: 1em;
+
   /* Shared icon-and-label grammar for dialog identities and menu rows. */
-  --identity-icon-size: var(--text-base);
+  --identity-icon-size: var(--icon-size-sm);
   --identity-icon-gap: var(--space-2_5);
   --identity-icon-stroke-width: 1.75;
   --dialog-identity-icon-color: var(--color-accent);
@@ -195,8 +209,6 @@
   --border-width-medium: 2px;
   --border-width-thick: 3px;
   --border-width-wide: 4px;
-
-  --icon-size-base: 1em;
 
   /* Neutral note markers stay stable across app themes. */
   --note-color-neutral: var(--color-interactive-neutral);

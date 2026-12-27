@@ -84,7 +84,6 @@ export function createArrangementActions(
         ending: { ...DEFAULT_ARRANGEMENT_ENDING_CONFIG },
         sections: [],
         entries: [],
-        workspaceViewMode: "build",
       };
       set((current) => ({
         activeWorkspace: { kind: "arrangement", id },
@@ -113,7 +112,6 @@ export function createArrangementActions(
           Object.values(state.arrangements).map(({ name }) => name),
         ),
         lastModified: now(),
-        workspaceViewMode: "build",
         sections: source.sections.map((section) => ({
           ...copySerializable(section),
           id: sectionIds.get(section.id)!,

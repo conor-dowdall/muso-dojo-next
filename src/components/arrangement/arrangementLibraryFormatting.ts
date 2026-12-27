@@ -2,6 +2,7 @@ import { type ArrangementConfig } from "@/types/arrangement";
 import { type SessionConfig } from "@/types/session";
 import { DISPLAY_VALUE_SEPARATOR } from "@/utils/valueSummary";
 import { getArrangementSectionSourceStatus } from "@/utils/arrangement/arrangementSectionSource";
+import { formatTempo } from "@/utils/formatTempo";
 
 type ArrangementLibrarySummary = Pick<
   ArrangementConfig,
@@ -70,7 +71,7 @@ export function getArrangementLibrarySubtitle(
 
   return [
     `${sectionCount} ${sectionCount === 1 ? "Section" : "Sections"}`,
-    `${arrangement.tempoBpm} BPM`,
+    formatTempo(arrangement.tempoBpm),
     sourceStatus,
   ]
     .filter((value) => value !== undefined)

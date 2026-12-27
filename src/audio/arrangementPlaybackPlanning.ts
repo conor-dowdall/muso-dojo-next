@@ -128,6 +128,10 @@ function createSectionSteps({
   );
 }
 
+export function getArrangementEndingStepId(arrangementId: string) {
+  return `${arrangementId}:ending`;
+}
+
 function createEndingStep({
   arrangement,
   ending,
@@ -151,7 +155,7 @@ function createEndingStep({
     resolvedBand.rhythm.selection,
   );
   const durationBeats = getRhythmRecipeBarBeatCount(finalRhythmRecipe);
-  const stepId = `${arrangement.id}:ending`;
+  const stepId = getArrangementEndingStepId(arrangement.id);
   const endingRequest = {
     crashVelocity: ARRANGEMENT_ENDING_CRASH_VELOCITY,
     durationBeats,
@@ -324,6 +328,28 @@ export function createArrangementPlaybackRequestFromEntry(
   return {
     plan,
     start: { countIn, startIndex },
+  };
+}
+
+/** The Ending alone, at once: the plan from the last Section, begun late. */
+export function createArrangementEndingPlaybackRequest(
+  arrangement: ArrangementConfig,
+): ArrangementPlaybackRequest | undefined {
+  const lastEntry = arrangement.entries.at(-1);
+  if (!lastEntry || arrangement.playbackMode === "loop") return undefined;
+
+  const request = createArrangementPlaybackRequestFromEntry(
+    arrangement,
+    lastEntry.id,
+  );
+  const startIndex = request?.plan.parts.findIndex(
+    ({ stepId }) => stepId === getArrangementEndingStepId(arrangement.id),
+  );
+  if (!request || startIndex === undefined || startIndex < 0) return undefined;
+
+  return {
+    plan: request.plan,
+    start: { countIn: { durationBeats: 0, pulses: 0 }, startIndex },
   };
 }
 

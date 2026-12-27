@@ -62,7 +62,6 @@ function createCompleteSnapshot() {
     .getState()
     .setArrangementEntryTempoOverrideBpm(arrangementId, duplicateId, 133);
   store.getState().setArrangementPlaybackMode(arrangementId, "loop");
-  store.getState().setArrangementWorkspaceViewMode(arrangementId, "chart");
   store.getState().setSessionWorkspaceViewMode(sessionId, "chart");
 
   return store.getState();
@@ -199,20 +198,6 @@ describe("Dojo JSON backups", () => {
         parseDojoBackup(
           editSerializedBackup(source, (document) => {
             document.data = { sessions: {} };
-          }),
-        ),
-      "invalid-backup",
-    );
-    expectSyncBackupError(
-      () =>
-        parseDojoBackup(
-          editSerializedBackup(source, (document) => {
-            const data = document.data as Record<string, unknown>;
-            const arrangements = data.arrangements as Record<
-              string,
-              Record<string, unknown>
-            >;
-            Object.values(arrangements)[0]!.workspaceViewMode = "live";
           }),
         ),
       "invalid-backup",
@@ -390,7 +375,8 @@ describe("Dojo JSON backups", () => {
           Record<string, unknown>
         >;
         delete sessions[sessionId]?.workspaceViewMode;
-        delete Object.values(arrangements)[0]?.workspaceViewMode;
+        // Backups made before the views were unified still carry a choice.
+        Object.values(arrangements)[0]!.workspaceViewMode = "chart";
         const parts = sessions[sessionId]?.parts as Record<string, unknown>[];
 
         if (parts[0]) {
@@ -407,9 +393,9 @@ describe("Dojo JSON backups", () => {
     expect(parsed.snapshot.sessions[sessionId]?.workspaceViewMode).toBe(
       "session",
     );
-    expect(
-      Object.values(parsed.snapshot.arrangements)[0]?.workspaceViewMode,
-    ).toBe("build");
+    expect(Object.values(parsed.snapshot.arrangements)[0]).not.toHaveProperty(
+      "workspaceViewMode",
+    );
   });
 
   it("reports oversized and unreadable files without attempting an import", async () => {

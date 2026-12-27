@@ -27,7 +27,6 @@ test("selects the existing name in every Session and Arrangement rename input", 
       playbackMode: "once",
       sections: [],
       tempoBpm: 80,
-      workspaceViewMode: "build",
     },
   };
   await seedDojoWorkspace(page, snapshot);

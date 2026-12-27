@@ -55,7 +55,7 @@
   --button-padding-block: var(--space-1);
   --button-padding-inline: var(--space-2);
   --button-gap: var(--space-1);
-  --button-icon-size: var(--text-sm);
+  --button-icon-size: var(--icon-size-xs);
 }
 
 .button[data-size="sm"] {
@@ -70,7 +70,7 @@
   --button-padding-block: var(--space-2_5);
   --button-padding-inline: var(--space-4);
   --button-gap: var(--space-2);
-  --button-icon-size: var(--text-lg);
+  --button-icon-size: var(--icon-size-lg);
 }
 
 .button[data-size="xl"] {
@@ -78,7 +78,7 @@
   --button-padding-block: var(--space-3);
   --button-padding-inline: var(--space-5);
   --button-gap: var(--space-2);
-  --button-icon-size: var(--text-lg);
+  --button-icon-size: var(--icon-size-lg);
 }
 
 .button[data-size] {

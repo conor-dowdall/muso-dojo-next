@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { ArrangementSectionTile } from "@/components/arrangement/ArrangementSectionTile";
 import {
   formatSourceNotice,
+  getArrangementEndingNoteLabel,
+  getArrangementFinish,
   getSectionPass,
   getSectionSourceStatusLabel,
 } from "@/components/arrangement/arrangementSectionPresentation";
@@ -83,5 +85,27 @@ describe("Arrangement Section presentation", () => {
     expect(formatSourceNotice({ unavailableCount: 1, updateCount: 2 })).toBe(
       "2 Section updates available • 1 Section cannot currently be updated",
     );
+  });
+
+  it("names the final note only when the song will play it", () => {
+    const ending = {
+      audioPresetId: "acoustic-bass",
+      octaveOffset: -1,
+      rootNote: "C",
+    } as const;
+
+    expect(getArrangementFinish({ ending, playbackMode: "once" })).toBe(
+      "ending",
+    );
+    expect(getArrangementFinish({ ending, playbackMode: "loop" })).toBe(
+      "repeat",
+    );
+    expect(getArrangementFinish({ playbackMode: "once" })).toBe("none");
+    expect(
+      getArrangementEndingNoteLabel({ ending, playbackMode: "once" }),
+    ).toMatch(/^C\d$/);
+    expect(
+      getArrangementEndingNoteLabel({ ending, playbackMode: "loop" }),
+    ).toBeUndefined();
   });
 });

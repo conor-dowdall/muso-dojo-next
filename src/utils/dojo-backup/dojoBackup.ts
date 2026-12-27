@@ -3,7 +3,6 @@ import {
   partializeAppStoreSnapshot,
 } from "@/stores/app-store/persistence";
 import { type AppStoreSnapshot } from "@/types/session";
-import { isArrangementWorkspaceViewMode } from "@/types/arrangement";
 import { isSessionWorkspaceViewMode } from "@/types/session-view";
 import { normalizeAppStoreSnapshot } from "@/utils/session/normalizeAppStoreSnapshot";
 import {
@@ -129,8 +128,6 @@ function hasArrangementStructure(value: unknown) {
     typeof value.id === "string" &&
     typeof value.name === "string" &&
     typeof value.lastModified === "string" &&
-    (!hasOwn(value, "workspaceViewMode") ||
-      isArrangementWorkspaceViewMode(value.workspaceViewMode)) &&
     value.sections.every(
       (section) =>
         typeof section.id === "string" &&

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import {
   createKeyboardWorkspaceSnapshot,
   expectWorkspacePersisted,
@@ -40,7 +40,6 @@ function createTwoSessionArrangement() {
         },
       ],
       tempoBpm: 80,
-      workspaceViewMode: "build",
     },
   };
   return snapshot;
@@ -105,7 +104,6 @@ test("an Arrangement without Sessions offers one route through the Library", asy
       playbackMode: "once",
       sections: [],
       tempoBpm: 80,
-      workspaceViewMode: "build",
     },
   };
 
@@ -141,7 +139,6 @@ test("the first Section replaces the instructional empty state", async ({
       playbackMode: "once",
       sections: [],
       tempoBpm: 80,
-      workspaceViewMode: "build",
     },
   };
 
@@ -198,49 +195,46 @@ test("Section playback options persist independent tempo overrides", async ({
 
   await expect(
     page.getByRole("button", { name: /^Set arrangement tempo/ }),
-  ).toHaveText("80 BPM");
-  await page.getByRole("button", { name: "Loop Section 1" }).click();
-  await page
-    .getByRole("button", { name: "Stop Arrangement", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Play Arrangement from Section 1" })
-    .click();
-  await page
-    .getByRole("button", { name: "Stop Arrangement", exact: true })
-    .click();
+  ).toHaveText("80bpm");
 
-  const menu = page.getByRole("dialog", { name: "My Session" });
-  await page
-    .getByRole("button", { name: "Menu for Section 1, My Session." })
-    .click();
-  await menu
-    .getByRole("button", {
-      name: "Tempo for Section 1. Current: Arrangement Tempo, 80 BPM",
-    })
-    .click();
-  await menu
-    .getByRole("button", { name: /^Use a Section tempo override/ })
-    .click();
-  await menu.getByRole("button", { name: "Override tempo settings" }).click();
-  await menu
-    .getByRole("spinbutton", { name: "Exact tempo in beats per minute" })
-    .fill("126");
-  await menu.getByRole("button", { name: "Close", exact: true }).click();
+  // Play always starts; Loop only decides whether it stays in the Section.
+  const stop = page.getByRole("button", {
+    name: "Stop Arrangement",
+    exact: true,
+  });
+  const loopSection = page.getByRole("button", { name: "Loop Section" });
+  await loopSection.click();
+  await expect(loopSection).toHaveAttribute("aria-pressed", "true");
+  await expect(stop).toHaveCount(0);
+  await page.getByRole("button", { name: "Play Section 1 in a loop" }).click();
+  await stop.click();
+  await loopSection.click();
+  await page.getByRole("button", { name: "Play from Section 1" }).click();
+  await stop.click();
 
-  await page
-    .getByRole("button", { name: /^Menu for Section 1.*Tempo override, 126/ })
-    .click();
-  await menu.getByRole("button", { name: "Duplicate Section 1" }).click();
-  await page
-    .getByRole("button", { name: /^Menu for Section 2.*Tempo override, 126/ })
-    .click();
-  await menu.getByRole("button", { name: /^Tempo for Section 2/ }).click();
-  await menu.getByRole("button", { name: "Override tempo settings" }).click();
-  await menu
-    .getByRole("spinbutton", { name: "Exact tempo in beats per minute" })
-    .fill("140");
-  await menu.getByRole("button", { name: "Close", exact: true }).click();
+  const tempoDialog = page.getByRole("dialog", { name: "Section Tempo" });
+  const setTempo = async (section: number, tempo: string) => {
+    await page
+      .getByRole("button", { name: `Set tempo for Section ${section}.` })
+      .click();
+    await tempoDialog
+      .getByRole("spinbutton", { name: "Exact tempo in beats per minute" })
+      .fill(tempo);
+    await tempoDialog
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+  };
+  const tile = (section: number) =>
+    page
+      .getByRole("list", { name: "Sections" })
+      .getByRole("button", { name: new RegExp(`^Section ${section},`) });
+
+  await expect(tile(1)).not.toContainText("bpm");
+  await setTempo(1, "126");
+  await expect(tile(1)).toContainText("126bpm");
+  await page.getByRole("button", { name: "Section 1 menu" }).click();
+  await page.getByRole("button", { name: "Duplicate Section 1" }).click();
+  await setTempo(2, "140");
 
   await expectWorkspacePersisted(page, (snapshot) => {
     const arrangement = Object.values(snapshot.arrangements)[0];
@@ -253,57 +247,16 @@ test("Section playback options persist independent tempo overrides", async ({
     );
   });
   await page.reload();
-  await expect(
-    page.getByRole("button", {
-      name: /^Menu for Section 1.*Tempo override, 126/,
-    }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: /^Section 2, My Session/ }).click();
-  await expect(
-    page.getByRole("button", {
-      name: /^Menu for Section 2.*Tempo override, 140/,
-    }),
-  ).toBeVisible();
-});
+  await expect(tile(1)).toContainText("126bpm");
+  await expect(tile(2)).toContainText("140bpm");
 
-async function switchInterface(
-  page: Page,
-  name: "New Interface" | "Previous Interface",
-) {
-  await page.getByRole("button", { name: "Arrangement menu" }).click();
-  await page.getByRole("button", { name }).click();
-}
-
-test("the previous interface keeps its two views while it remains available", async ({
-  page,
-}) => {
-  await seedDojoWorkspace(page, createTwoSessionArrangement());
-  await page.goto("/dojo");
-  await expect(page.getByRole("button", { name: /^Choose view/ })).toHaveCount(
-    0,
-  );
-
-  await switchInterface(page, "Previous Interface");
-  await expect(page.getByRole("region", { name: "Section 1" })).toBeVisible();
-  await page
-    .getByRole("button", { name: "Choose view. Current: Arrangement" })
+  // Following the Arrangement again removes the Section's own tempo.
+  await page.getByRole("button", { name: "Set tempo for Section 1." }).click();
+  await tempoDialog
+    .getByRole("button", { name: "Follow Arrangement, 80bpm" })
     .click();
-  await page.getByRole("button", { name: "Use Chart view" }).click();
-  await expect(
-    page.getByRole("region", { name: "Arrangement Chart" }),
-  ).toBeVisible();
-
-  await switchInterface(page, "New Interface");
-  await expect(
-    page.getByRole("button", { name: /^Section 1, Verse/ }),
-  ).toBeVisible();
-
-  // The new interface is always the starting point.
-  await switchInterface(page, "Previous Interface");
-  await page.reload();
-  await expect(
-    page.getByRole("button", { name: /^Section 1, Verse/ }),
-  ).toBeVisible();
+  await tempoDialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(tile(1)).not.toContainText("bpm");
 });
 
 test("one screen edits, orders, and repeats Sections", async ({ page }) => {
@@ -342,7 +295,7 @@ test("one screen edits, orders, and repeats Sections", async ({ page }) => {
   const openMenu = (section: number) =>
     page
       .getByRole("button", {
-        name: new RegExp(`^Menu for Section ${section},`),
+        name: `Section ${section} menu`,
       })
       .click();
   await openMenu(2);
@@ -527,7 +480,6 @@ test("changed Arrangement Sections can be updated together", async ({
         },
       })),
       tempoBpm: 80,
-      workspaceViewMode: "chart",
     },
   };
 

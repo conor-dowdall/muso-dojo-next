@@ -10,7 +10,7 @@ import { SessionHeader } from "@/components/session/SessionHeader";
 import { SessionLoader } from "@/components/session/SessionLoader";
 import { WorkspaceLibraryDialog } from "@/components/workspace/WorkspaceLibraryDialog";
 import { PersistenceStatusViewport } from "@/components/workspace/PersistenceStatusViewport";
-import { ArrangementWorkspaceSwitch } from "@/components/arrangement/ArrangementWorkspaceSwitch";
+import { ArrangementWorkspace } from "@/components/arrangement/ArrangementWorkspace";
 import { SessionTempoDialog } from "@/components/session/SessionTempoDialog";
 import { SessionView } from "@/components/session/SessionView";
 import {
@@ -216,7 +216,7 @@ function HydratedSession({
   if (activeWorkspace?.kind === "arrangement") {
     return (
       <>
-        <ArrangementWorkspaceSwitch
+        <ArrangementWorkspace
           key={`${workspaceMountRevision}:${activeWorkspace.id}`}
           arrangementId={activeWorkspace.id}
           onOpenLibrary={openSessionLibrary}

@@ -33,7 +33,6 @@ function createReplacementSnapshot() {
     playbackMode: "once",
     sections: [],
     tempoBpm: 80,
-    workspaceViewMode: "build",
   };
   snapshot.dojoSettings = {
     appTheme: "purple",
@@ -141,7 +140,6 @@ function createAmbiguousPersistedSnapshot() {
     playbackMode: "once",
     sections: [section, structuredClone(section)],
     tempoBpm: 80,
-    workspaceViewMode: "build",
   };
 
   return snapshot;

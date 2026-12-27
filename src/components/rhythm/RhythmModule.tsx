@@ -51,6 +51,7 @@ import {
 } from "./rhythmRecipeControls";
 import { RhythmOptionsDialog } from "./RhythmOptionsDialog";
 import styles from "./RhythmModule.module.css";
+import { formatTempo } from "@/utils/formatTempo";
 
 export function RhythmModule({
   isBandSource = false,
@@ -206,11 +207,11 @@ export function RhythmModule({
                 aria-label="Session tempo"
                 className={controlStyles.controlGroup}
                 readout={tempoBpm}
-                readoutAriaLabel={`Session tempo: ${tempoBpm} BPM`}
+                readoutAriaLabel={`Session tempo: ${formatTempo(tempoBpm)}`}
               >
                 <PartModuleControlButton
                   activationEvent="click"
-                  aria-label={`Set session tempo. Current tempo: ${tempoBpm} BPM`}
+                  aria-label={`Set session tempo. Current tempo: ${formatTempo(tempoBpm)}`}
                   icon={<Gauge />}
                   onPress={() => onOpenSessionTempo?.()}
                   unavailable={!onOpenSessionTempo}

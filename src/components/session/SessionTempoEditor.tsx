@@ -5,6 +5,7 @@ import { IconButton } from "@/components/ui/buttons/IconButton";
 import fieldStyles from "@/components/ui/control-field/ControlField.module.css";
 import { RangeSlider } from "@/components/ui/range-slider/RangeSlider";
 import styles from "./SessionTempoEditor.module.css";
+import { formatTempo, TEMPO_UNIT } from "@/utils/formatTempo";
 
 const MIN_TEMPO = 30;
 const MAX_TEMPO = 300;
@@ -29,7 +30,7 @@ function parseTempoDraft(value: string) {
 }
 
 export function SessionTempoEditor({
-  label = "Tempo (BPM)",
+  label = `Tempo (${TEMPO_UNIT})`,
   onTempoBpmChange,
   tempoBpm,
 }: {
@@ -117,7 +118,7 @@ export function SessionTempoEditor({
     return (
       <IconButton
         key={adjustment}
-        aria-label={`${adjustment > 0 ? "Increase" : "Decrease"} tempo by ${Math.abs(adjustment)} BPM`}
+        aria-label={`${adjustment > 0 ? "Increase" : "Decrease"} tempo by ${formatTempo(Math.abs(adjustment))}`}
         className={`${fieldStyles.adjustmentButton} ${styles.adjustmentButton}`}
         disabled={nextTempo === tempoBpm}
         icon={
@@ -143,8 +144,8 @@ export function SessionTempoEditor({
         min={MIN_TEMPO}
         step={1}
         value={sliderTempo}
-        valueLabel={`${sliderTempo} BPM`}
-        valueText={`${sliderTempo} BPM`}
+        valueLabel={formatTempo(sliderTempo)}
+        valueText={formatTempo(sliderTempo)}
         onBlur={() => commitSliderTempo()}
         onChange={(event) => {
           const nextTempo = clampTempo(event.currentTarget.valueAsNumber);
@@ -190,7 +191,7 @@ export function SessionTempoEditor({
               onKeyDown={handleNumberInputKeyDown}
             />
             <span className={fieldStyles.unit} aria-hidden="true">
-              BPM
+              {TEMPO_UNIT}
             </span>
           </span>
         </label>

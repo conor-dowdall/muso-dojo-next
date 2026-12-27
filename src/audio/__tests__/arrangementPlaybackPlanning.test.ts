@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createArrangementEndingPlaybackRequest,
   createArrangementEntryLoopPlaybackRequest,
   createArrangementPlaybackRequest,
   createArrangementPlaybackRequestFromEntry,
@@ -17,7 +18,6 @@ function createArrangement(): ArrangementConfig {
     lastModified: "2026-07-23T00:00:00.000Z",
     tempoBpm: 120,
     playbackMode: "once",
-    workspaceViewMode: "build",
     sections: [
       {
         id: "a",
@@ -271,6 +271,31 @@ describe("createArrangementPlaybackRequest", () => {
     ).toMatchObject({ entryId: "entry-b", playIndex: 0 });
     expect(
       createArrangementPlaybackRequestFromEntry(arrangement, "missing"),
+    ).toBeUndefined();
+  });
+
+  it("plays the Ending alone, and only when the song would reach it", () => {
+    const arrangement: ArrangementConfig = {
+      ...createArrangement(),
+      ending: {
+        audioPresetId: "acoustic-bass",
+        octaveOffset: -1,
+        rootNote: "C",
+      },
+    };
+    const request = createArrangementEndingPlaybackRequest(arrangement);
+
+    expect(request?.start.countIn.durationBeats).toBe(0);
+    expect(request?.start.startIndex).toBe(request!.plan.parts.length - 1);
+    expect(request?.plan.parts.at(-1)?.endingRequest).toBeDefined();
+    expect(
+      createArrangementEndingPlaybackRequest({
+        ...arrangement,
+        playbackMode: "loop",
+      }),
+    ).toBeUndefined();
+    expect(
+      createArrangementEndingPlaybackRequest(createArrangement()),
     ).toBeUndefined();
   });
 });

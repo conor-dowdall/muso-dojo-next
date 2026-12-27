@@ -1,3 +1,4 @@
+import { formatNoteNameWithMidiOctave } from "@musodojo/music-theory-data";
 import {
   type ArrangementConfig,
   type ArrangementSectionConfig,
@@ -7,6 +8,7 @@ import {
   getArrangementSectionSourceStatus,
   type ArrangementSectionSourceStatus,
 } from "@/utils/arrangement/arrangementSectionSource";
+import { getArrangementEndingMidi } from "@/utils/arrangement/arrangementEnding";
 import { formatValueSummary } from "@/utils/valueSummary";
 
 type SessionRecord = Readonly<Record<string, SessionConfig>>;
@@ -60,6 +62,29 @@ export function summarizeArrangementSources(
     ).length,
     updateableSessionCount: changedSessionIds.size,
   };
+}
+
+export type ArrangementFinish = "ending" | "none" | "repeat";
+
+/** Looping wins: an Arrangement that goes round never reaches its Ending. */
+export function getArrangementFinish({
+  ending,
+  playbackMode,
+}: Pick<ArrangementConfig, "ending" | "playbackMode">): ArrangementFinish {
+  if (playbackMode === "loop") return "repeat";
+  return ending ? "ending" : "none";
+}
+
+export function getArrangementEndingNoteLabel(
+  arrangement: Pick<ArrangementConfig, "ending" | "playbackMode">,
+) {
+  const { ending } = arrangement;
+  return ending && getArrangementFinish(arrangement) === "ending"
+    ? formatNoteNameWithMidiOctave(
+        ending.rootNote,
+        getArrangementEndingMidi(ending),
+      )
+    : undefined;
 }
 
 /** The pass through a repeating Section; a single pass needs no count. */

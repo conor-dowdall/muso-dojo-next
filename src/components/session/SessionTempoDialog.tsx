@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog/Dialog";
 import { useAppStore } from "@/stores/appStore";
 import { SessionTempoEditor } from "./SessionTempoEditor";
+import { TEMPO_UNIT } from "@/utils/formatTempo";
 
 export function SessionTempoDialog({
   onClose,
@@ -31,7 +32,7 @@ export function SessionTempoDialog({
       <DialogContent layout="stack">
         <DialogContentSection ariaLabel="Session tempo">
           <SessionTempoEditor
-            label={`Tempo (BPM) for ${sessionName}`}
+            label={`Tempo (${TEMPO_UNIT}) for ${sessionName}`}
             tempoBpm={tempoBpm}
             onTempoBpmChange={(nextTempoBpm) =>
               setSessionTempoBpm(sessionId, nextTempoBpm)

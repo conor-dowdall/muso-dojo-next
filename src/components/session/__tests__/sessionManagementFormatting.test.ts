@@ -12,7 +12,7 @@ describe("getSessionSubtitle", () => {
         [{ id: "part-1", rootNote: "C", noteCollectionKey: "major" }],
         120,
       ),
-    ).toBe("1 Part • C • 120 BPM");
+    ).toBe("1 Part • C • 120bpm");
   });
 
   it("previews only the first musical identity for a multi-Part Session", () => {
@@ -24,6 +24,6 @@ describe("getSessionSubtitle", () => {
         ],
         96,
       ),
-    ).toBe("2 Parts • Starts with C • 96 BPM");
+    ).toBe("2 Parts • Starts with C • 96bpm");
   });
 });

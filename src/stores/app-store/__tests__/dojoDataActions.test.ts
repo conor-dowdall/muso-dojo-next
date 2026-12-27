@@ -150,7 +150,6 @@ describe("Dojo data app store actions", () => {
           playbackMode: "once",
           sections: [],
           tempoBpm: 80,
-          workspaceViewMode: "chart",
         },
       },
       dojoSettings,

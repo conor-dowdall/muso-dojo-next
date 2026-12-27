@@ -49,7 +49,9 @@ export {
 export {
   createArrangementPlaybackRequest,
   createArrangementPlaybackRequestFromEntry,
+  createArrangementEndingPlaybackRequest,
   createArrangementEntryLoopPlaybackRequest,
+  getArrangementEndingStepId,
   type ArrangementPlaybackRequest,
 } from "./arrangementPlaybackPlanning";
 export {

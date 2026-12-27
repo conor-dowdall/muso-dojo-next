@@ -12,7 +12,7 @@
   --button-padding-block: var(--space-3);
   --button-padding-inline: var(--space-3);
   --button-gap: var(--space-3);
-  --button-icon-size: var(--text-lg);
+  --button-icon-size: var(--icon-size-md);
 }
 
 .optionButton[data-option-presentation="tile"] {

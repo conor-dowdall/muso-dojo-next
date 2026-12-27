@@ -1,7 +1,7 @@
 .surface {
   --part-module-practice-radius: calc(var(--radius-control) + var(--space-0_5));
   --part-module-control-size: var(--space-11);
-  --part-module-control-icon-size: var(--space-5);
+  --part-module-control-icon-size: var(--icon-size-lg);
   --part-module-control-radius: var(--part-module-practice-radius);
   --part-module-control-gap: var(--space-1);
   --part-module-control-modifier-gap: var(--space-2);
@@ -105,7 +105,7 @@
 
 .primaryButton {
   --icon-button-size: var(--part-module-labeled-control-height);
-  --button-icon-size: var(--space-6);
+  --button-icon-size: var(--icon-size-xl);
   --button-radius: var(--part-module-control-radius);
 }
 

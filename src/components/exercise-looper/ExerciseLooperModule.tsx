@@ -70,6 +70,7 @@ import { ExerciseLooperNoteGrid } from "./ExerciseLooperNoteGrid";
 import { ExerciseLooperOptionsDialog } from "./ExerciseLooperOptionsDialog";
 import { ExercisePatternControls } from "./ExercisePatternControls";
 import styles from "./ExerciseLooperModule.module.css";
+import { formatTempo } from "@/utils/formatTempo";
 
 const countInChoices = [2, 3, 4] as const satisfies readonly Exclude<
   ExerciseCountInBeats,
@@ -501,12 +502,12 @@ export function ExerciseLooperModule({
                     aria-label="Session tempo"
                     className={styles.pulseControlGroup}
                     readout={tempoBpm}
-                    readoutAriaLabel={`Session tempo: ${tempoBpm} BPM`}
+                    readoutAriaLabel={`Session tempo: ${formatTempo(tempoBpm)}`}
                     readoutClassName={styles.pulseReadout}
                   >
                     <PartModuleControlButton
                       activationEvent="click"
-                      aria-label={`Set session tempo. Current tempo: ${tempoBpm} BPM`}
+                      aria-label={`Set session tempo. Current tempo: ${formatTempo(tempoBpm)}`}
                       icon={<Gauge />}
                       onPress={() => onOpenSessionTempo?.()}
                       unavailable={!onOpenSessionTempo}

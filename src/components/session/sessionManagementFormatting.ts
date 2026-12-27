@@ -1,6 +1,7 @@
 import { rootAndNoteCollection } from "@musodojo/music-theory-data";
 import { type MusicPartConfig, type SessionConfig } from "@/types/session";
 import { DISPLAY_VALUE_SEPARATOR } from "@/utils/valueSummary";
+import { formatTempo } from "@/utils/formatTempo";
 
 export type SessionManagementPartSummary = Pick<
   MusicPartConfig,
@@ -46,7 +47,7 @@ export function getSessionSubtitle(
   return [
     getSessionPartCountLabel(parts.length),
     partPreview,
-    `${tempoBpm} BPM`,
+    formatTempo(tempoBpm),
   ].join(DISPLAY_VALUE_SEPARATOR);
 }
 

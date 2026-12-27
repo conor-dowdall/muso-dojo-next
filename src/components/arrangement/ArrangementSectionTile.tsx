@@ -1,5 +1,7 @@
 import { OptionButton } from "@/components/ui/buttons/OptionButton";
-import styles from "./ArrangementUnifiedWorkspace.module.css";
+import { formatTempo } from "@/utils/formatTempo";
+import { formatValueSummary } from "@/utils/valueSummary";
+import styles from "./ArrangementWorkspace.module.css";
 
 /**
  * One position in the Arrangement, named by its Session. Stopped, a tile
@@ -13,6 +15,7 @@ export function ArrangementSectionTile({
   playbackActive,
   selected,
   statusLabel,
+  tempoOverrideBpm,
   title,
   upcoming,
   onOpenPlayback,
@@ -24,6 +27,8 @@ export function ArrangementSectionTile({
   playbackActive: boolean;
   selected: boolean;
   statusLabel?: string;
+  /** Only a Section's own tempo is worth space here. */
+  tempoOverrideBpm?: number;
   title: string;
   upcoming: boolean;
   onOpenPlayback: () => void;
@@ -32,6 +37,9 @@ export function ArrangementSectionTile({
   const accessibleLabel = [
     `Section ${entryIndex + 1}, ${title}`,
     `plays ${playCount} ${playCount === 1 ? "time" : "times"}`,
+    tempoOverrideBpm === undefined
+      ? undefined
+      : `at ${formatTempo(tempoOverrideBpm)}`,
     statusLabel ? `Session ${statusLabel.toLowerCase()}` : undefined,
     current ? "currently playing" : undefined,
     upcoming ? "up next chart displayed" : undefined,
@@ -39,6 +47,11 @@ export function ArrangementSectionTile({
   ]
     .filter((value) => value !== undefined)
     .join(", ");
+
+  const subtitle = formatValueSummary([
+    tempoOverrideBpm === undefined ? undefined : formatTempo(tempoOverrideBpm),
+    statusLabel,
+  ]);
 
   return (
     <OptionButton
@@ -59,7 +72,7 @@ export function ArrangementSectionTile({
       }
       presentation="tile"
       selected={playbackActive ? undefined : selected}
-      subtitle={statusLabel}
+      subtitle={subtitle || undefined}
       onClick={playbackActive ? onOpenPlayback : onSelect}
     />
   );

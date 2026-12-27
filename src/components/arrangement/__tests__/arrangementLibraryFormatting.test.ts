@@ -64,7 +64,7 @@ describe("getArrangementLibrarySubtitle", () => {
       getArrangementLibrarySubtitle(arrangement, {
         [session.id]: session,
       }),
-    ).toBe("1 Section • 120 BPM");
+    ).toBe("1 Section • 120bpm");
   });
 
   it("counts each changed source Session only once", () => {
@@ -85,7 +85,7 @@ describe("getArrangementLibrarySubtitle", () => {
           parts: [{ ...session.parts[0]!, rootNote: "D" }],
         },
       }),
-    ).toBe("1 Section • 120 BPM • 1 Source Session Changed");
+    ).toBe("1 Section • 120bpm • 1 Source Session Changed");
   });
 
   it("reports unavailable and emptied changed Sessions", () => {
@@ -93,13 +93,13 @@ describe("getArrangementLibrarySubtitle", () => {
     const emptiedSession: SessionConfig = { ...session, parts: [] };
 
     expect(getArrangementLibrarySubtitle(arrangement, {})).toBe(
-      "1 Section • 120 BPM • 1 Source Session Unavailable",
+      "1 Section • 120bpm • 1 Source Session Unavailable",
     );
     expect(
       getArrangementLibrarySubtitle(arrangement, {
         [session.id]: emptiedSession,
       }),
-    ).toBe("1 Section • 120 BPM • 1 Source Session Changed");
+    ).toBe("1 Section • 120bpm • 1 Source Session Changed");
   });
 
   it("counts Arrangements that use a Session without counting repeated Sections", () => {

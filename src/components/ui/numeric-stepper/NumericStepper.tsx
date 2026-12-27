@@ -46,7 +46,6 @@ export function NumericStepper({
     >
       <IconButton
         aria-label={`Decrease ${ariaLabel.toLowerCase()}`}
-        className={styles.adjustmentButton}
         disabled={decreaseDisabled}
         icon={<Minus />}
         size="lg"
@@ -63,7 +62,6 @@ export function NumericStepper({
 
       <IconButton
         aria-label={`Increase ${ariaLabel.toLowerCase()}`}
-        className={styles.adjustmentButton}
         disabled={increaseDisabled}
         icon={<Plus />}
         size="lg"

@@ -29,7 +29,7 @@
 
 .actionButton {
   --button-control-size: var(--selectable-overflow-row-control-size);
-  --button-icon-size: var(--text-base);
+  --button-icon-size: var(--icon-size-sm);
 
   inline-size: var(--selectable-overflow-row-control-size);
   block-size: 100%;

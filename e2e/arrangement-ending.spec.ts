@@ -34,51 +34,53 @@ function createArrangementSnapshot() {
         },
       ],
       tempoBpm: 80,
-      workspaceViewMode: "build",
     },
   };
 
   return snapshot;
 }
 
-test("configures and persists a Band Ending from the Arrangement Menu", async ({
+test("configures and persists a Band Ending from the end of the song", async ({
   page,
 }) => {
   await seedDojoWorkspace(page, createArrangementSnapshot());
   await page.goto("/dojo");
-  const menuButton = page.getByRole("button", { name: "Arrangement menu" });
+  const endingTile = page.getByRole("button", {
+    name: /^After the last Section/,
+  });
 
-  await menuButton.click();
-  await page.getByRole("button", { name: "Ending. Current: Off" }).click();
-  await page.getByRole("button", { name: "Use Band Ending" }).click();
+  const panel = page.getByRole("group", { name: "Ending", exact: true });
 
-  await expect(
-    page.getByText("Kick and crash with a sustained ending note."),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Band Ending settings" }).click();
+  // Selected like a Section, and edited in the same place.
+  await expect(endingTile).toHaveText("No Ending");
+  await endingTile.click();
+  await expect(endingTile).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByText("Stops after Browser Session.")).toBeVisible();
 
-  await expect(
-    page.getByRole("button", { name: "Choose ending note, C selected" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", {
-      name: "Playback sound. Current: Acoustic Bass",
-    }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Octave. Current: Octave 2" }),
-  ).toBeVisible();
+  await panel.getByRole("button", { name: "Finish with an Ending" }).click();
+  await expect(endingTile).toHaveText("EndingC2");
+  await panel.getByRole("button", { name: "G", exact: true }).click();
+  await expect(endingTile).toHaveText("EndingG2");
   await expectWorkspacePersisted(
     page,
     (snapshot) =>
-      snapshot.arrangements[arrangementId]?.ending?.rootNote === "C",
+      snapshot.arrangements[arrangementId]?.ending?.rootNote === "G",
   );
 
-  await page.keyboard.press("Escape");
-  await menuButton.click();
+  // Hearing it keeps the choices on screen.
+  await panel.getByRole("button", { name: "Play Ending" }).click();
+  await expect(panel).toBeVisible();
+
+  // Repeating is the same setting as Loop, and keeps the Ending for later.
+  await panel.getByRole("button", { name: "Repeat the Arrangement" }).click();
+  await expect(endingTile).toHaveText("Repeat");
   await expect(
-    page.getByRole("button", {
-      name: "Ending. Current: Band Ending • C2 • Acoustic Bass",
-    }),
-  ).toBeVisible();
+    page.getByRole("button", { name: "Loop Arrangement" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByText("Goes back to Browser Session.")).toBeVisible();
+  await panel.getByRole("button", { name: "Finish with an Ending" }).click();
+  await expect(endingTile).toHaveText("EndingG2");
+
+  await page.getByRole("button", { name: /^Section 1,/ }).click();
+  await expect(panel).toHaveCount(0);
 });
