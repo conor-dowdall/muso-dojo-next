@@ -158,6 +158,11 @@ export interface ArrangementActions {
     sessionId: string,
   ) => boolean;
   updateChangedArrangementSections: (arrangementId: string) => number;
+  moveArrangementEntryToIndex: (
+    arrangementId: string,
+    entryId: string,
+    targetIndex: number,
+  ) => void;
   moveArrangementEntry: (
     arrangementId: string,
     entryId: string,

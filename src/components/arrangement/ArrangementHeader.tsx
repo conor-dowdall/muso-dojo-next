@@ -56,8 +56,9 @@ export function ArrangementHeader({
   interfaceSwitch,
 }: {
   arrangementId: string;
-  canAddSection: boolean;
-  onAddSection: () => void;
+  canAddSection?: boolean;
+  /** Omitted by the unified workspace, where adding belongs to the tiles. */
+  onAddSection?: () => void;
   onOpenLibrary: (returnFocusTo?: HTMLElement | null) => void;
   /** Omitted by the unified workspace, which has no views to choose from. */
   onViewModeChange?: (mode: ArrangementWorkspaceViewMode) => void;
@@ -100,7 +101,9 @@ export function ArrangementHeader({
     2,
     String(arrangement.entries.length).length,
   );
+  // The unified workspace keeps the name and shows progress by the chart.
   const playbackReadout: PracticeBandReadoutModel | null =
+    viewMode !== undefined &&
     transport.isActive &&
     activeEntryIndex >= 0 &&
     activeSessionName !== undefined
@@ -119,7 +122,7 @@ export function ArrangementHeader({
           identityAccessibleLabel: activeSessionName,
           identityLabel: activeSessionName,
           positionAccessibleLabel: "Section",
-          positionLabel: viewMode === undefined ? "" : "§",
+          positionLabel: "§",
         }
       : null;
   const openViewDialog = () => {
@@ -168,7 +171,7 @@ export function ArrangementHeader({
         }
         actions={
           <ControlHeaderCluster aria-label="Arrangement actions" role="group">
-            {viewMode !== "chart" ? (
+            {viewMode === "build" ? (
               <IconButton
                 aria-label="Add Section"
                 disabled={!canAddSection}

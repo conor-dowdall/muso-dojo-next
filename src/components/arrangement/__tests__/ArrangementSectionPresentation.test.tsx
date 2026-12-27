@@ -2,8 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ArrangementSectionTile } from "@/components/arrangement/ArrangementSectionTile";
 import {
-  formatSectionPlayProgress,
   formatSourceNotice,
+  getSectionPass,
   getSectionSourceStatusLabel,
 } from "@/components/arrangement/arrangementSectionPresentation";
 
@@ -27,12 +27,13 @@ function renderTile(
 }
 
 describe("Arrangement Section tile", () => {
-  it("shows the Session title without a section mark or play count", () => {
+  it("shows the Session title, and a count only when it repeats", () => {
     const markup = renderTile();
 
     expect(markup).toContain(">Chorus<");
     expect(markup).not.toContain("§");
-    expect(markup).not.toContain("×2");
+    expect(markup).toContain(">×2<");
+    expect(renderTile({ playCount: 1 })).not.toContain("×1");
     expect(markup).toContain('aria-label="Section 2, Chorus, plays 2 times"');
   });
 
@@ -62,19 +63,10 @@ describe("Arrangement Section tile", () => {
 });
 
 describe("Arrangement Section presentation", () => {
-  it("shows play progress only while a Section repeats", () => {
-    const progress = { isEnding: false, playCount: 3, playIndex: 1 };
-
-    expect(formatSectionPlayProgress(progress)).toBe("Play 2 of 3");
-    expect(
-      formatSectionPlayProgress({ ...progress, isEnding: true }),
-    ).toBeUndefined();
-    expect(
-      formatSectionPlayProgress({ ...progress, playCount: 1, playIndex: 0 }),
-    ).toBeUndefined();
-    expect(
-      formatSectionPlayProgress({ ...progress, playIndex: 3 }),
-    ).toBeUndefined();
+  it("counts passes only through a repeating Section", () => {
+    expect(getSectionPass(1, 3)).toEqual({ current: 2, total: 3 });
+    expect(getSectionPass(0, 1)).toBeUndefined();
+    expect(getSectionPass(undefined, 3)).toBeUndefined();
   });
 
   it("maps source states to the labels shown on tiles", () => {

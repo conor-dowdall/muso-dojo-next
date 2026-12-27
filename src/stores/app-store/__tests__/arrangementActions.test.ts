@@ -187,6 +187,31 @@ describe("arrangement app store actions", () => {
     ).toBe(16);
   });
 
+  it("moves an Entry directly to a position and ignores invalid targets", () => {
+    const store = createTestStore();
+    const arrangementId = store.getState().addArrangement();
+    const ids = [1, 2, 3].map(
+      () =>
+        store
+          .getState()
+          .addArrangementSectionFromSession(arrangementId, sessionId)!.entryId,
+    );
+    const getOrder = () =>
+      store.getState().arrangements[arrangementId]!.entries.map(({ id }) => id);
+    const move = (id: string, index: number) =>
+      store.getState().moveArrangementEntryToIndex(arrangementId, id, index);
+
+    move(ids[0]!, 2);
+    expect(getOrder()).toEqual([ids[1], ids[2], ids[0]]);
+    move(ids[0]!, 0);
+    expect(getOrder()).toEqual(ids);
+
+    const before = store.getState().arrangements[arrangementId];
+    [-1, 3, 0.5, 0].forEach((index) => move(ids[0]!, index));
+    move("missing", 1);
+    expect(store.getState().arrangements[arrangementId]).toBe(before);
+  });
+
   it("duplicates a Section with independent content and copied Entry settings", () => {
     const store = createTestStore();
     const arrangementId = store.getState().addArrangement();

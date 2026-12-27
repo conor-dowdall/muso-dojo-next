@@ -13,21 +13,29 @@ import { Text } from "@/components/ui/typography/Text";
 import { WorkspaceEmptyState } from "@/components/workspace/WorkspaceEmptyState";
 import { useArrangementChartCue } from "@/hooks/audio/useArrangementChartCue";
 import { useArrangementTransport } from "@/hooks/audio/useArrangementTransport";
+import { useDragReorder } from "@/hooks/interaction/useDragReorder";
 import { useAppStore } from "@/stores/appStore";
 import { ArrangementHeader } from "./ArrangementHeader";
-import { ArrangementSectionPicker } from "./ArrangementSectionPicker";
+import { ArrangementPlayAlong } from "./ArrangementPlayAlong";
 import { ArrangementSectionPlaybackDialog } from "./ArrangementSectionPlaybackDialog";
 import { ArrangementSectionTile } from "./ArrangementSectionTile";
 import { ArrangementSectionToolbar } from "./ArrangementSectionToolbar";
 import { ArrangementSectionUpdateDialog } from "./ArrangementSectionUpdateDialog";
+import { ArrangementSessionDialog } from "./ArrangementSessionDialog";
 import {
-  formatSectionPlayProgress,
   formatSourceNotice,
   getArrangementSectionTitle,
+  getSectionPass,
   getSectionSourceStatusLabel,
   summarizeArrangementSources,
 } from "./arrangementSectionPresentation";
 import styles from "./ArrangementUnifiedWorkspace.module.css";
+
+function getScrollBehavior(): ScrollBehavior {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? "auto"
+    : "smooth";
+}
 
 export function ArrangementUnifiedWorkspace({
   arrangementId,
@@ -48,7 +56,9 @@ export function ArrangementUnifiedWorkspace({
       addSection: state.addArrangementSectionFromSession,
       cloneEntry: state.cloneArrangementEntry,
       moveEntry: state.moveArrangementEntry,
+      moveEntryToIndex: state.moveArrangementEntryToIndex,
       removeEntry: state.removeArrangementEntry,
+      replaceSection: state.replaceArrangementSectionFromSession,
       setPlayCount: state.setArrangementEntryPlayCount,
       updateChangedSections: state.updateChangedArrangementSections,
     })),
@@ -56,13 +66,20 @@ export function ArrangementUnifiedWorkspace({
   const [selectedEntryId, setSelectedEntryId] = useState<string | undefined>(
     () => arrangement?.entries[0]?.id,
   );
-  const [pickerEntryId, setPickerEntryId] = useState<string | undefined>();
+  // An undefined target adds a Section; an entry id changes that Section.
+  const [sessionDialogEntryId, setSessionDialogEntryId] = useState<
+    string | undefined
+  >();
+  const [sessionDialogOpen, setSessionDialogOpen] = useState(false);
+  const [addedEntryId, setAddedEntryId] = useState<string | undefined>();
   const [playbackDialogEntryId, setPlaybackDialogEntryId] = useState<
     string | undefined
   >();
   const [playbackDialogOpen, setPlaybackDialogOpen] = useState(false);
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const tileRefs = useRef(new Map<string, HTMLLIElement>());
+  const sequenceRef = useRef<HTMLOListElement>(null);
+  const chartRef = useRef<HTMLDivElement>(null);
   const transport = useArrangementTransport(arrangementId);
 
   // The toolbar and chart share one target. During a count-in nothing is
@@ -83,23 +100,55 @@ export function ArrangementUnifiedWorkspace({
     [arrangement, sessions],
   );
 
+  const presentation = chartCue.presentation;
+  const activeSourcePartId =
+    presentation?.kind === "current"
+      ? presentation.activeSourcePartId
+      : undefined;
+
   useEffect(() => {
     if (!transport.activeEntryId) return;
     const activeEntryId = transport.activeEntryId;
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    tileRefs.current.get(activeEntryId)?.scrollIntoView({
-      behavior: reducedMotion ? "auto" : "smooth",
-      block: "nearest",
-      inline: "nearest",
-    });
     const selectionTimer = globalThis.setTimeout(
       () => setSelectedEntryId(activeEntryId),
       0,
     );
     return () => globalThis.clearTimeout(selectionTimer);
   }, [transport.activeEntryId]);
+
+  // Follow the music hands-free. The tiles move only within their own row, so
+  // they never pull the page away from the bar being played.
+  useEffect(() => {
+    const sequence = sequenceRef.current;
+    const tile = playbackEntryId
+      ? tileRefs.current.get(playbackEntryId)
+      : undefined;
+    if (!sequence || !tile) return;
+    sequence.scrollTo({
+      behavior: getScrollBehavior(),
+      left: tile.offsetLeft - (sequence.clientWidth - tile.clientWidth) / 2,
+    });
+  }, [playbackEntryId]);
+
+  useEffect(() => {
+    if (!transport.isActive) return;
+    const chart = chartRef.current;
+    const bar =
+      chart
+        ?.querySelector('[data-part-sequence-state="active"]')
+        ?.closest("li") ?? chart?.querySelector("li");
+    bar?.scrollIntoView({ behavior: getScrollBehavior(), block: "nearest" });
+  }, [activeSourcePartId, presentation?.entryId, transport.isActive]);
+
+  // Reordering would interrupt the music, so it waits until playback stops.
+  const reorder = useDragReorder({
+    enabled: !transport.isActive && (arrangement?.entries.length ?? 0) > 1,
+    listRef: sequenceRef,
+    onReorder: (entryId, index) => {
+      setSelectedEntryId(entryId);
+      actions.moveEntryToIndex(arrangementId, entryId, index);
+    },
+  });
 
   if (!arrangement) return null;
 
@@ -116,11 +165,6 @@ export function ArrangementUnifiedWorkspace({
   const targetSession = targetSection
     ? sessions[targetSection.source.sessionId]
     : undefined;
-  const pickerOpen =
-    targetEntry !== undefined && pickerEntryId === targetEntry.id;
-  const pickerId = `session-picker-${targetEntry?.id}`;
-
-  const presentation = chartCue.presentation;
   const presentationSection = findSection(presentation?.sectionId);
   const presentationTitle = getTitle(presentation?.sectionId);
   // While counting in, the Section about to start is the upcoming one.
@@ -135,9 +179,30 @@ export function ArrangementUnifiedWorkspace({
   );
   const playbackDialogEntry = entries[playbackDialogIndex];
 
-  const defaultSession = Object.values(sessions).find(
+  const sessionDialogIndex = entries.findIndex(
+    ({ id }) => id === sessionDialogEntryId,
+  );
+  const sessionDialogEntry = entries[sessionDialogIndex];
+  const canAddSection = Object.values(sessions).some(
     ({ parts }) => parts.length > 0,
   );
+  const isEnding =
+    transport.isActive &&
+    transport.snapshot.activeStepId === `${arrangementId}:ending`;
+  // The readout names whatever the chart shows, including an early turn.
+  const isUpcoming = presentation?.kind === "upcoming";
+  const upcomingEntry = isUpcoming
+    ? entries.find(({ id }) => id === presentation.entryId)
+    : undefined;
+  let playAlongPass: ReturnType<typeof getSectionPass>;
+  if (upcomingEntry) {
+    playAlongPass = getSectionPass(0, upcomingEntry.playCount);
+  } else if (!isEnding) {
+    playAlongPass = getSectionPass(
+      transport.activePlayIndex,
+      transport.activePlayCount,
+    );
+  }
   const sourceNotice = formatSourceNotice({
     unavailableCount: sources.unavailablePositionCount,
     updateCount: sources.updateablePositionCount,
@@ -150,6 +215,30 @@ export function ArrangementUnifiedWorkspace({
     setPlaybackDialogEntryId(entryId);
     setPlaybackDialogOpen(true);
   };
+  const openSessionDialog = (entryId?: string) => {
+    setAddedEntryId(undefined);
+    setSessionDialogEntryId(entryId);
+    setSessionDialogOpen(true);
+  };
+  const chooseSession = (sessionId: string) => {
+    stopForMutation();
+    if (sessionDialogEntry) {
+      actions.replaceSection(
+        arrangementId,
+        sessionDialogEntry.sectionId,
+        sessionId,
+      );
+    } else {
+      const result = actions.addSection(arrangementId, sessionId);
+      if (result) {
+        setSelectedEntryId(result.entryId);
+        setAddedEntryId(result.entryId);
+      }
+    }
+    setSessionDialogOpen(false);
+  };
+  const focusTile = (entryId: string) =>
+    tileRefs.current.get(entryId)?.querySelector("button")?.focus();
   const revealEntry = (entryId: string) => {
     globalThis.setTimeout(() => {
       tileRefs.current
@@ -157,17 +246,14 @@ export function ArrangementUnifiedWorkspace({
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }, 0);
   };
-  const selectEntry = (entryId: string) => {
-    setSelectedEntryId(entryId);
-    setPickerEntryId(undefined);
-  };
-  const addSection = () => {
-    if (!defaultSession) return;
-    stopForMutation();
-    const result = actions.addSection(arrangementId, defaultSession.id);
-    if (!result) return;
-    selectEntry(result.entryId);
-    revealEntry(result.entryId);
+  const stopPlaying = () => {
+    partSequenceCoordinator.stop();
+    // Stop leaves with the readout, so hand focus to the matching control.
+    globalThis.setTimeout(() => {
+      document
+        .querySelector<HTMLElement>('[aria-label="Play Arrangement"]')
+        ?.focus({ preventScroll: true });
+    }, 0);
   };
   const moveEntry = (entryId: string, direction: "earlier" | "later") => {
     stopForMutation();
@@ -179,7 +265,7 @@ export function ArrangementUnifiedWorkspace({
     stopForMutation();
     const cloneId = actions.cloneEntry(arrangementId, entryId);
     if (!cloneId) return;
-    selectEntry(cloneId);
+    setSelectedEntryId(cloneId);
     revealEntry(cloneId);
   };
   const removeEntry = (entryId: string) => {
@@ -188,17 +274,14 @@ export function ArrangementUnifiedWorkspace({
     const nextEntryId = entries[index + 1]?.id ?? entries[index - 1]?.id;
     actions.removeEntry(arrangementId, entryId);
     setSelectedEntryId(nextEntryId);
-    setPickerEntryId(undefined);
     globalThis.setTimeout(() => {
-      const nextTile = nextEntryId
-        ? tileRefs.current.get(nextEntryId)?.querySelector("button")
-        : undefined;
-      const target =
-        nextTile ??
-        document.querySelector<HTMLElement>(
-          '[aria-label="Arrangement actions"] button:not(:disabled)',
-        );
-      target?.focus();
+      if (nextEntryId) {
+        focusTile(nextEntryId);
+        return;
+      }
+      document
+        .querySelector<HTMLElement>("[data-arrangement-empty-action]")
+        ?.focus();
     }, 0);
   };
 
@@ -207,25 +290,24 @@ export function ArrangementUnifiedWorkspace({
       <div className={styles.workspace}>
         <ArrangementHeader
           arrangementId={arrangementId}
-          canAddSection={defaultSession !== undefined}
           interfaceSwitch={{
             label: "Previous Interface",
             onSwitch: onUsePreviousInterface,
           }}
           transport={transport}
-          onAddSection={addSection}
           onOpenLibrary={onOpenLibrary}
         />
 
         {entries.length === 0 ? (
-          defaultSession ? (
+          canAddSection ? (
             <WorkspaceEmptyState
               action={
                 <Button
+                  data-arrangement-empty-action
                   icon={<Plus />}
                   label="Add First Section"
                   size="sm"
-                  onClick={addSection}
+                  onClick={() => openSessionDialog()}
                 />
               }
             >
@@ -236,6 +318,7 @@ export function ArrangementUnifiedWorkspace({
             <WorkspaceEmptyState
               action={
                 <Button
+                  data-arrangement-empty-action
                   icon={<LibraryBig />}
                   label="Open Library"
                   size="sm"
@@ -249,7 +332,7 @@ export function ArrangementUnifiedWorkspace({
           )
         ) : (
           <section aria-label="Arrangement" className={styles.surface}>
-            {sourceNotice !== "" ? (
+            {sourceNotice !== "" && !transport.isActive ? (
               <ControlHeader
                 aria-label="Arrangement source status"
                 className={styles.sourceNotice}
@@ -279,129 +362,123 @@ export function ArrangementUnifiedWorkspace({
               />
             ) : null}
 
-            <ol aria-label="Sections" className={styles.sequence}>
-              {entries.map((entry, entryIndex) => (
-                <li
-                  key={entry.id}
-                  ref={(node) => {
-                    if (node) tileRefs.current.set(entry.id, node);
-                    else tileRefs.current.delete(entry.id);
-                  }}
-                  className={styles.tileHost}
-                >
-                  <ArrangementSectionTile
-                    current={transport.activeEntryId === entry.id}
-                    entryIndex={entryIndex}
-                    playbackActive={transport.isActive}
-                    playCount={entry.playCount}
-                    selected={entry.id === targetEntry?.id}
-                    statusLabel={getSectionSourceStatusLabel(
-                      sources.statusBySectionId.get(entry.sectionId),
-                    )}
-                    title={getTitle(entry.sectionId)}
-                    upcoming={entry.id === upcomingEntryId}
-                    onOpenPlayback={() => openPlayback(entry.id)}
-                    onSelect={() => selectEntry(entry.id)}
+            <div
+              className={styles.map}
+              data-playing={transport.isActive || undefined}
+            >
+              <ol
+                ref={sequenceRef}
+                aria-label="Sections"
+                className={styles.sequence}
+                data-playing={transport.isActive || undefined}
+                {...reorder}
+              >
+                {entries.map((entry, entryIndex) => (
+                  <li
+                    key={entry.id}
+                    ref={(node) => {
+                      if (node) tileRefs.current.set(entry.id, node);
+                      else tileRefs.current.delete(entry.id);
+                    }}
+                    className={styles.tileHost}
+                    data-reorder-id={entry.id}
+                  >
+                    <ArrangementSectionTile
+                      current={transport.activeEntryId === entry.id}
+                      entryIndex={entryIndex}
+                      playbackActive={transport.isActive}
+                      playCount={entry.playCount}
+                      selected={entry.id === targetEntry?.id}
+                      statusLabel={
+                        transport.isActive
+                          ? undefined
+                          : getSectionSourceStatusLabel(
+                              sources.statusBySectionId.get(entry.sectionId),
+                            )
+                      }
+                      title={getTitle(entry.sectionId)}
+                      upcoming={entry.id === upcomingEntryId}
+                      onOpenPlayback={() => openPlayback(entry.id)}
+                      onSelect={() => setSelectedEntryId(entry.id)}
+                    />
+                  </li>
+                ))}
+                <li className={styles.addTileHost}>
+                  <OptionButton
+                    aria-label="Add Section to end"
+                    className={styles.addTile}
+                    disabled={!canAddSection}
+                    icon={<Plus />}
+                    presentation="tile"
+                    label={undefined}
+                    onClick={() => openSessionDialog()}
                   />
                 </li>
-              ))}
-              <li className={styles.tileHost}>
-                <OptionButton
-                  aria-label="Add Section to end"
-                  className={styles.addTile}
-                  disabled={!defaultSession}
-                  icon={<Plus />}
-                  presentation="tile"
-                  label={undefined}
-                  onClick={addSection}
-                />
-              </li>
-            </ol>
+              </ol>
 
-            {targetEntry && targetSection ? (
-              <div className={styles.target}>
-                <ArrangementSectionToolbar
-                  effectiveTempoBpm={
-                    targetEntry.tempoOverrideBpm ?? arrangement.tempoBpm
-                  }
-                  entryIndex={targetIndex}
-                  hasTempoOverride={targetEntry.tempoOverrideBpm !== undefined}
-                  loopActive={
-                    transport.snapshot.mode === "arrangement-entry-loop" &&
-                    playbackEntryId === targetEntry.id
-                  }
-                  pickerId={pickerId}
-                  pickerOpen={pickerOpen}
-                  playCount={targetEntry.playCount}
-                  progressLabel={
-                    transport.isActive
-                      ? formatSectionPlayProgress({
-                          isEnding:
-                            transport.snapshot.activeStepId ===
-                            `${arrangementId}:ending`,
-                          playCount: transport.activePlayCount,
-                          playIndex: transport.activePlayIndex,
-                        })
-                      : undefined
-                  }
-                  sectionCount={entries.length}
-                  statusLabel={getSectionSourceStatusLabel(
-                    sources.statusBySectionId.get(targetSection.id),
-                  )}
-                  title={getTitle(targetSection.id)}
-                  onDuplicate={() => duplicateEntry(targetEntry.id)}
-                  onMove={(direction) => moveEntry(targetEntry.id, direction)}
-                  onOpenPlayback={() => openPlayback(targetEntry.id)}
-                  onPlayCountChange={(playCount) => {
-                    stopForMutation();
-                    setSelectedEntryId(targetEntry.id);
-                    actions.setPlayCount(
-                      arrangementId,
-                      targetEntry.id,
-                      playCount,
-                    );
-                  }}
-                  onRemove={() => removeEntry(targetEntry.id)}
-                  onTogglePicker={() => {
-                    stopForMutation();
-                    setSelectedEntryId(targetEntry.id);
-                    setPickerEntryId(pickerOpen ? undefined : targetEntry.id);
-                  }}
-                />
-                {pickerOpen ? (
-                  <div className={styles.picker}>
-                    <ArrangementSectionPicker
-                      arrangementId={arrangementId}
-                      id={pickerId}
-                      sectionId={targetSection.id}
-                      sectionLabel={`Section ${targetIndex + 1}`}
-                      onBeforeChange={stopForMutation}
-                      onClose={() => setPickerEntryId(undefined)}
+              {targetEntry && targetSection ? (
+                transport.isActive ? (
+                  <ArrangementPlayAlong
+                    isUpcoming={isUpcoming}
+                    pass={playAlongPass}
+                    title={isEnding ? "Ending" : presentationTitle}
+                    onStop={stopPlaying}
+                  />
+                ) : (
+                  <div className={styles.target}>
+                    <ArrangementSectionToolbar
+                      effectiveTempoBpm={
+                        targetEntry.tempoOverrideBpm ?? arrangement.tempoBpm
+                      }
+                      entryIndex={targetIndex}
+                      hasTempoOverride={
+                        targetEntry.tempoOverrideBpm !== undefined
+                      }
+                      playCount={targetEntry.playCount}
+                      sectionCount={entries.length}
+                      statusLabel={getSectionSourceStatusLabel(
+                        sources.statusBySectionId.get(targetSection.id),
+                      )}
+                      title={getTitle(targetSection.id)}
+                      onChangeSession={() => openSessionDialog(targetEntry.id)}
+                      onDuplicate={() => duplicateEntry(targetEntry.id)}
+                      onMove={(direction) =>
+                        moveEntry(targetEntry.id, direction)
+                      }
+                      onOpenPlayback={() => openPlayback(targetEntry.id)}
+                      onPlayCountChange={(playCount) =>
+                        actions.setPlayCount(
+                          arrangementId,
+                          targetEntry.id,
+                          playCount,
+                        )
+                      }
+                      onRemove={() => removeEntry(targetEntry.id)}
                     />
+                    {targetSession?.parts.length === 0 ? (
+                      <Text as="p" size="xs" variant="muted">
+                        {targetSession.name} has no Parts to update
+                      </Text>
+                    ) : null}
                   </div>
-                ) : targetSession?.parts.length === 0 ? (
-                  <Text as="p" size="xs" variant="muted">
-                    {targetSession.name} has no Parts to update
-                  </Text>
-                ) : null}
-              </div>
-            ) : null}
+                )
+              ) : null}
+            </div>
 
             {presentationSection && presentation ? (
-              <SessionChart
-                activePartId={
-                  presentation.kind === "current"
-                    ? presentation.activeSourcePartId
-                    : undefined
-                }
-                ariaLabel={
-                  presentation.kind === "upcoming"
-                    ? `Up Next, ${presentationTitle}`
-                    : `${presentationTitle} Chart`
-                }
-                backingBand={presentationSection.backingBand}
-                parts={presentationSection.parts}
-              />
+              <div ref={chartRef}>
+                <SessionChart
+                  activePartId={activeSourcePartId}
+                  ariaLabel={
+                    presentation.kind === "upcoming"
+                      ? `Up Next, ${presentationTitle}`
+                      : `${presentationTitle} Chart`
+                  }
+                  backingBand={presentationSection.backingBand}
+                  prominence="large"
+                  parts={presentationSection.parts}
+                />
+              </div>
             ) : null}
           </section>
         )}
@@ -413,9 +490,26 @@ export function ArrangementUnifiedWorkspace({
           onClose={() => setUpdateDialogOpen(false)}
           onConfirm={() => {
             actions.updateChangedSections(arrangementId);
-            setPickerEntryId(undefined);
             setUpdateDialogOpen(false);
           }}
+        />
+        <ArrangementSessionDialog
+          arrangementId={arrangementId}
+          isOpen={sessionDialogOpen}
+          restoreFocusOnClose={addedEntryId === undefined}
+          target={
+            sessionDialogEntry
+              ? {
+                  sectionId: sessionDialogEntry.sectionId,
+                  sectionLabel: `Section ${sessionDialogIndex + 1}`,
+                }
+              : undefined
+          }
+          onAfterClose={() => {
+            if (addedEntryId) focusTile(addedEntryId);
+          }}
+          onChoose={chooseSession}
+          onClose={() => setSessionDialogOpen(false)}
         />
         {playbackDialogEntry ? (
           <ArrangementSectionPlaybackDialog

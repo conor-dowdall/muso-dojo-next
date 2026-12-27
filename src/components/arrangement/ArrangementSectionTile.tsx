@@ -47,8 +47,16 @@ export function ArrangementSectionTile({
       aria-label={accessibleLabel}
       className={styles.tile}
       data-active={current || undefined}
+      data-repeats={playCount > 1 || undefined}
       data-upcoming={upcoming || undefined}
-      label={<span className={styles.tileTitle}>{title}</span>}
+      label={
+        <>
+          <span className={styles.tileTitle}>{title}</span>
+          {playCount > 1 ? (
+            <span className={styles.tilePlayCount}>×{playCount}</span>
+          ) : null}
+        </>
+      }
       presentation="tile"
       selected={playbackActive ? undefined : selected}
       subtitle={statusLabel}

@@ -222,6 +222,7 @@ export function SessionChart({
   backingBand,
   parts,
   playbackActive = false,
+  prominence = "standard",
   selectedPartId,
   onSelectPart,
 }: {
@@ -230,6 +231,8 @@ export function SessionChart({
   backingBand: ReturnType<typeof getSessionBackingBandConfig>;
   parts: readonly MusicPartConfig[];
   playbackActive?: boolean;
+  /** Large sizes chord names to fill their bars, for reading while playing. */
+  prominence?: "large" | "standard";
   selectedPartId?: string;
   onSelectPart?: (partId: string) => void;
 }) {
@@ -269,9 +272,47 @@ export function SessionChart({
       ariaLabel={ariaLabel}
       bars={bars}
       playbackActive={playbackActive}
+      prominence={prominence}
       selectedPartId={selectedPartId}
       onSelectPart={onSelectPart}
     />
+  );
+}
+
+/** Generous semibold Inter advances, in em: "Dm7" is far wider than "G7". */
+function estimateWordWidth(word: string) {
+  return Array.from(word).reduce(
+    (width, character) =>
+      width +
+      (/[mMW]/.test(character)
+        ? 0.95
+        : /[A-Z+♯]/.test(character)
+          ? 0.78
+          : 0.66),
+    0,
+  );
+}
+
+/**
+ * The widest word in the chart's names, in em per whole bar. Scale names wrap
+ * between words, so a word is the narrowest a name can become. One shared
+ * value keeps every chord the same size and within its share of a bar.
+ */
+function getWidestIdentityWord(bars: readonly SessionChartBar[]) {
+  return Math.max(
+    0.66,
+    ...bars.flatMap((bar) => {
+      const barUnits = Math.max(
+        PART_DURATION_CHART_BAR_UNITS,
+        bar.parts.reduce((total, part) => total + part.chartSpanUnits, 0),
+      );
+      return bar.parts.map(
+        ({ chartSpanUnits, identityLabel }) =>
+          (Math.max(...identityLabel.split(" ").map(estimateWordWidth)) *
+            barUnits) /
+          chartSpanUnits,
+      );
+    }),
   );
 }
 
@@ -280,6 +321,7 @@ function BandSessionView({
   ariaLabel,
   bars,
   playbackActive,
+  prominence,
   selectedPartId,
   onSelectPart,
 }: {
@@ -287,11 +329,23 @@ function BandSessionView({
   ariaLabel: string;
   bars: SessionChartBar[];
   playbackActive: boolean;
+  prominence: "large" | "standard";
   selectedPartId?: string;
   onSelectPart?: (partId: string) => void;
 }) {
   return (
-    <section className={styles.bandView} aria-label={ariaLabel}>
+    <section
+      aria-label={ariaLabel}
+      className={styles.bandView}
+      data-prominence={prominence}
+      style={
+        prominence === "large"
+          ? ({
+              "--chart-widest-word": getWidestIdentityWord(bars),
+            } as CSSProperties)
+          : undefined
+      }
+    >
       <ol className={styles.bandGrid}>
         {bars.map((bar) => (
           <li

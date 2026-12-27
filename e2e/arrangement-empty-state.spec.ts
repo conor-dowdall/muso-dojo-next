@@ -155,15 +155,19 @@ test("the first Section replaces the instructional empty state", async ({
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Add First Section" }).click();
+  await page.getByRole("button", { name: "Add Browser Session" }).click();
 
   await expect(
     page.getByRole("button", { name: /^Section 1, Browser Session/ }),
   ).toBeVisible();
-  const headerAddSection = page
-    .getByRole("group", { name: "Arrangement actions" })
-    .getByRole("button", { name: "Add Section" });
-  await expect(headerAddSection).toBeVisible();
-  await expect(headerAddSection).toHaveText("");
+  await expect(
+    page.getByRole("button", { name: "Add Section to end" }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("group", { name: "Arrangement actions" })
+      .getByRole("button", { name: /Add/ }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Play Arrangement" }),
   ).toHaveAttribute("aria-keyshortcuts", "Shift+Space");
@@ -190,6 +194,7 @@ test("Section playback options persist independent tempo overrides", async ({
     .getByRole("button", { name: /New Arrangement/ })
     .click();
   await page.getByRole("button", { name: "Add First Section" }).click();
+  await page.getByRole("button", { name: "Add My Session" }).click();
 
   const firstPlayback = page.getByRole("button", {
     name: /Playback options for Section 1,.*80 bpm.*inherited/i,
@@ -327,13 +332,20 @@ test("one screen edits, orders, and repeats Sections", async ({ page }) => {
   await expectOrder(["Verse"]);
   await expect(page.getByText("§")).toHaveCount(0);
 
+  // Adding always asks, and lands on the Section it added.
   await page.getByRole("button", { name: "Add Section to end" }).click();
+  await page.keyboard.press("Escape");
+  await expectOrder(["Verse"]);
+  await page.getByRole("button", { name: "Add Section to end" }).click();
+  await page.getByRole("button", { name: "Add Verse" }).click();
   await expectOrder(["Verse", "Verse"]);
-  await expect(
-    page.getByRole("button", { name: /^Section 2, Verse/ }),
-  ).toHaveAttribute("aria-pressed", "true");
+  const secondTile = page.getByRole("button", { name: /^Section 2, / });
+  await expect(secondTile).toHaveAttribute("aria-pressed", "true");
+  await expect(secondTile).toBeFocused();
 
-  await page.getByRole("button", { name: /^Session for Section 2/ }).click();
+  await page
+    .getByRole("button", { name: /^Change Session for Section 2/ })
+    .click();
   await page.getByRole("button", { name: "Use Chorus for Section 2" }).click();
   await expectOrder(["Verse", "Chorus"]);
   await expect(
@@ -344,23 +356,23 @@ test("one screen edits, orders, and repeats Sections", async ({ page }) => {
     .getByRole("button", { name: "Increase plays for section 2" })
     .click();
   await page.getByRole("button", { name: "Duplicate Section 2" }).click();
-  await expectOrder(["Verse", "Chorus", "Chorus"]);
+  await expectOrder(["Verse", "Chorus×2", "Chorus×2"]);
 
   // The selection travels with the Section being moved.
   await page.getByRole("button", { name: "Move Section 3 earlier" }).click();
   await page.getByRole("button", { name: "Move Section 2 earlier" }).click();
-  await expectOrder(["Chorus", "Verse", "Chorus"]);
+  await expectOrder(["Chorus×2", "Verse", "Chorus×2"]);
   await expect(
     page.getByRole("button", { name: "Move Section 1 earlier" }),
   ).toBeDisabled();
   await page.getByRole("button", { name: "Move Section 1 later" }).click();
-  await expectOrder(["Verse", "Chorus", "Chorus"]);
+  await expectOrder(["Verse", "Chorus×2", "Chorus×2"]);
 
   // A double-click on Remove takes one Section, not two.
   await page
     .getByRole("button", { name: "Remove Section 2 from Arrangement" })
     .dblclick();
-  await expectOrder(["Verse", "Chorus"]);
+  await expectOrder(["Verse", "Chorus×2"]);
   await expect(
     page.getByRole("button", { name: /^Section 2, Chorus/ }),
   ).toBeFocused();
@@ -373,6 +385,97 @@ test("one screen edits, orders, and repeats Sections", async ({ page }) => {
       entries[1]?.playCount === 2
     );
   });
+});
+
+test("dragging a Section reorders it, and Escape puts it back", async ({
+  page,
+}) => {
+  const snapshot = createTwoSessionArrangement();
+  const arrangement = snapshot.arrangements["e2e-arrangement"]!;
+  const [entry] = arrangement.entries;
+  const [section] = arrangement.sections;
+  ["Intro", "Bridge", "Outro"].forEach((name, index) => {
+    const id = `section-extra-${index}`;
+    snapshot.sessions[name] = {
+      ...structuredClone(snapshot.sessions["e2e-chorus"]!),
+      id: name,
+      name,
+    };
+    arrangement.sections.push({
+      ...structuredClone(section!),
+      id,
+      source: { ...section!.source, sessionId: name, sessionName: name },
+    });
+    arrangement.entries.push({ ...entry!, id: `entry-${name}`, sectionId: id });
+  });
+  await seedDojoWorkspace(page, snapshot);
+  await page.goto("/dojo");
+  const tiles = page.getByRole("list", { name: "Sections" });
+  const tile = (name: string) =>
+    tiles.getByRole("button", { name: new RegExp(`^Section \\d+, ${name}`) });
+  const hold = async (name: string, target: string) => {
+    const from = (await tile(name).boundingBox())!;
+    const to = (await tile(target).boundingBox())!;
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + 20, { steps: 8 });
+  };
+
+  await hold("Verse", "Bridge");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(tile("Verse")).toHaveAccessibleName(/^Section 1,/);
+
+  await hold("Verse", "Bridge");
+  await page.mouse.up();
+  await expect(tile("Intro")).toHaveAccessibleName(/^Section 1,/);
+  await expect(tile("Bridge")).toHaveAccessibleName(/^Section 2,/);
+  await expect(tile("Verse")).toHaveAccessibleName(/^Section 3,/);
+  await expect(tile("Outro")).toHaveAccessibleName(/^Section 4,/);
+  await expect(tile("Verse")).toHaveAttribute("aria-pressed", "true");
+
+  // A drop never counts as a click, and the next click still selects.
+  await tile("Outro").click();
+  await expect(tile("Outro")).toHaveAttribute("aria-pressed", "true");
+  await expectWorkspacePersisted(
+    page,
+    (persisted) =>
+      Object.values(persisted.arrangements)[0]?.entries[2]?.id === "entry-1",
+  );
+});
+
+test("playing swaps the editing controls for a readout and keeps the title", async ({
+  page,
+}) => {
+  await seedDojoWorkspace(page, createTwoSessionArrangement());
+  await page.goto("/dojo");
+  const nowPlaying = page.getByRole("group", { name: "Now playing" });
+  const changeSession = page.getByRole("button", { name: /^Change Session/ });
+  await expect(changeSession).toBeVisible();
+
+  await page.getByRole("button", { name: "Play Arrangement" }).click();
+  await expect(nowPlaying).toContainText("Verse");
+  await expect(changeSession).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Add Section to end" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Browser Arrangement" }),
+  ).toBeVisible();
+
+  // Any Section stays reachable without interrupting the music.
+  await page.getByRole("button", { name: /^Section 1, Verse/ }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Playback for Verse" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await nowPlaying.getByRole("button", { name: "Stop" }).click();
+  await expect(nowPlaying).toHaveCount(0);
+  await expect(changeSession).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Play Arrangement" }),
+  ).toBeFocused();
 });
 
 test("changed Arrangement Sections can be updated together", async ({

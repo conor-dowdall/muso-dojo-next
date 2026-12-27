@@ -62,34 +62,14 @@ export function summarizeArrangementSources(
   };
 }
 
-export function formatSectionPosition(
-  entryIndex: number,
-  sectionCount: number,
+/** The pass through a repeating Section; a single pass needs no count. */
+export function getSectionPass(
+  playIndex: number | undefined,
+  playCount: number | undefined,
 ) {
-  return `Section ${entryIndex + 1} of ${sectionCount}`;
-}
-
-/** Progress is only worth showing while a Section repeats. */
-export function formatSectionPlayProgress({
-  isEnding,
-  playCount,
-  playIndex,
-}: {
-  isEnding: boolean;
-  playCount?: number;
-  playIndex?: number;
-}) {
-  if (
-    isEnding ||
-    playCount === undefined ||
-    playIndex === undefined ||
-    playCount <= 1 ||
-    playIndex < 0 ||
-    playIndex >= playCount
-  ) {
-    return undefined;
-  }
-  return `Play ${playIndex + 1} of ${playCount}`;
+  return playCount !== undefined && playCount > 1 && playIndex !== undefined
+    ? { current: playIndex + 1, total: playCount }
+    : undefined;
 }
 
 export function formatSourceNotice({

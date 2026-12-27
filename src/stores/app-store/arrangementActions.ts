@@ -360,6 +360,28 @@ export function createArrangementActions(
         },
       }));
     },
+    moveArrangementEntryToIndex: (arrangementId, entryId, targetIndex) => {
+      const arrangement = get().arrangements[arrangementId];
+      if (!arrangement) return;
+      const index = arrangement.entries.findIndex(({ id }) => id === entryId);
+      if (
+        index < 0 ||
+        !Number.isInteger(targetIndex) ||
+        targetIndex < 0 ||
+        targetIndex >= arrangement.entries.length ||
+        targetIndex === index
+      )
+        return;
+      const entries = [...arrangement.entries];
+      const [entry] = entries.splice(index, 1);
+      entries.splice(targetIndex, 0, entry!);
+      set((state) => ({
+        arrangements: {
+          ...state.arrangements,
+          [arrangementId]: touchArrangement(arrangement, { entries }),
+        },
+      }));
+    },
     cloneArrangementEntry: (arrangementId, entryId) => {
       const arrangement = get().arrangements[arrangementId];
       const index = arrangement?.entries.findIndex(({ id }) => id === entryId);
