@@ -15,28 +15,3 @@
 .rootNoteButton {
   min-inline-size: var(--space-14);
 }
-
-/* Each note above its other spelling, in one chromatic octave. */
-.rootNoteList[data-layout="grid"] {
-  display: grid;
-  inline-size: 100%;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--control-gap);
-}
-
-.rootNoteList[data-layout="grid"] .rootNoteGroup {
-  flex-direction: column;
-}
-
-.rootNoteList[data-layout="grid"] .rootNoteButton {
-  --button-padding-inline: 0;
-
-  inline-size: 100%;
-  min-inline-size: 0;
-}
-
-@media (width >= 48rem) {
-  .rootNoteList[data-layout="grid"] {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-  }
-}

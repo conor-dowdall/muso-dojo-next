@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { ArrangementPlayAlong } from "@/components/arrangement/ArrangementPlayAlong";
 import { ArrangementSectionTile } from "@/components/arrangement/ArrangementSectionTile";
 import {
   formatSourceNotice,
@@ -45,7 +46,10 @@ describe("Arrangement Section tile", () => {
 
     expect(current).toContain('aria-current="step"');
     expect(current).toContain('data-active="true"');
+    expect(current).toContain("currently playing");
+    expect(current).not.toContain("data-upcoming");
     expect(upcoming).toContain('data-upcoming="true"');
+    expect(upcoming).toContain("up next chart displayed");
     expect(upcoming).not.toContain("aria-current");
     expect(upcoming).not.toContain("data-active");
   });
@@ -61,6 +65,27 @@ describe("Arrangement Section tile", () => {
 
   it("shows when the source Session has moved on", () => {
     expect(renderTile({ statusLabel: "Changed" })).toContain(">Changed<");
+  });
+});
+
+describe("Arrangement play along", () => {
+  const renderPlayAlong = (pass?: { current: number; total: number }) =>
+    renderToStaticMarkup(
+      <ArrangementPlayAlong
+        isLooping={false}
+        isUpcoming={false}
+        pass={pass}
+        showStop={false}
+        title="Chorus"
+        onStop={() => undefined}
+      />,
+    );
+
+  it("announces the pass only through a repeating Section", () => {
+    expect(renderPlayAlong({ current: 2, total: 3 })).toContain(
+      'aria-label="Chorus. Play 2 of 3"',
+    );
+    expect(renderPlayAlong()).toContain('aria-label="Chorus"');
   });
 });
 
@@ -84,6 +109,12 @@ describe("Arrangement Section presentation", () => {
     );
     expect(formatSourceNotice({ unavailableCount: 1, updateCount: 2 })).toBe(
       "2 Section updates available • 1 Section cannot currently be updated",
+    );
+    expect(formatSourceNotice({ unavailableCount: 0, updateCount: 2 })).toBe(
+      "2 Section updates available",
+    );
+    expect(formatSourceNotice({ unavailableCount: 1, updateCount: 0 })).toBe(
+      "1 Section cannot currently be updated",
     );
   });
 

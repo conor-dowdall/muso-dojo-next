@@ -149,6 +149,19 @@
   gap: var(--space-3);
 }
 
+/* What the chosen finish does. Holds its height as the choice changes. */
+.finishDetail {
+  display: flex;
+  min-inline-size: 0;
+  min-block-size: var(--control-size-lg);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.endingNoteButton {
+  min-inline-size: var(--space-14);
+}
+
 .playAlong {
   position: sticky;
   z-index: 2;

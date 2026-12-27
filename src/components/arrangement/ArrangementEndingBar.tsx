@@ -1,8 +1,16 @@
 "use client";
 
+import { useState } from "react";
+import { Music3 } from "lucide-react";
 import { RootNotePicker } from "@/components/music-theory/RootNotePicker";
 import { TransportRow } from "@/components/transport/TransportRow";
+import { Button } from "@/components/ui/buttons/Button";
 import { ChoiceModeControl } from "@/components/ui/choice-mode-control/ChoiceModeControl";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+} from "@/components/ui/dialog/Dialog";
 import { Heading } from "@/components/ui/typography/Heading";
 import { Text } from "@/components/ui/typography/Text";
 import { useArrangementEndingTransport } from "@/hooks/audio/useArrangementEndingTransport";
@@ -39,6 +47,7 @@ export function ArrangementEndingBar({
   const setPlaybackMode = useAppStore(
     (state) => state.setArrangementPlaybackMode,
   );
+  const [isNoteDialogOpen, setIsNoteDialogOpen] = useState(false);
   const { ending } = arrangement;
   const finish = getArrangementFinish(arrangement);
 
@@ -57,40 +66,69 @@ export function ArrangementEndingBar({
   };
 
   return (
-    <div aria-label="Ending" className={styles.target} role="group">
-      <TransportRow
-        actionsLabel="Ending actions"
-        play={{
-          disabled: finish !== "ending" || !transport.canPlay,
-          isPlaying: transport.isActive,
-          label: transport.isActive ? "Stop Ending" : "Play Ending",
-          onToggle: transport.togglePlayback,
-        }}
-        title={<Heading as="h2">Ending</Heading>}
-      >
-        <ChoiceModeControl
-          ariaLabel="After the last Section"
-          options={finishOptions}
-          size="lg"
-          value={finish}
-          onChange={chooseFinish}
-        />
-      </TransportRow>
-      {finish === "ending" && ending ? (
-        <RootNotePicker
-          layout="grid"
-          value={ending.rootNote}
-          onChange={(rootNote) =>
-            setEnding(arrangement.id, { ...ending, rootNote })
-          }
-        />
-      ) : (
-        <Text as="p" size="sm" variant="muted">
-          {finish === "repeat"
-            ? `Goes back to ${firstTitle}.`
-            : `Stops after ${lastTitle}.`}
-        </Text>
-      )}
-    </div>
+    <>
+      <div aria-label="Ending" className={styles.target} role="group">
+        <TransportRow
+          actionsLabel="Ending actions"
+          play={{
+            disabled: finish !== "ending" || !transport.canPlay,
+            isPlaying: transport.isActive,
+            label: transport.isActive ? "Stop Ending" : "Play Ending",
+            onToggle: transport.togglePlayback,
+          }}
+          title={<Heading as="h2">Ending</Heading>}
+        >
+          <ChoiceModeControl
+            ariaLabel="After the last Section"
+            options={finishOptions}
+            size="lg"
+            value={finish}
+            onChange={chooseFinish}
+          />
+        </TransportRow>
+        <div className={styles.finishDetail}>
+          <Text as="p" size="sm" variant="muted">
+            {finish === "ending"
+              ? "Ends on"
+              : finish === "repeat"
+                ? `Goes back to ${firstTitle}.`
+                : `Stops after ${lastTitle}.`}
+          </Text>
+          {finish === "ending" && ending ? (
+            <Button
+              aria-haspopup="dialog"
+              aria-label={`Change ending note. Current: ${ending.rootNote}`}
+              className={styles.endingNoteButton}
+              label={ending.rootNote}
+              size="lg"
+              onClick={() => setIsNoteDialogOpen(true)}
+            />
+          ) : null}
+        </div>
+      </div>
+
+      {ending ? (
+        <Dialog
+          isOpen={isNoteDialogOpen}
+          size="compact"
+          onClose={() => setIsNoteDialogOpen(false)}
+        >
+          <DialogHeader
+            icon={<Music3 />}
+            title="Choose Ending Note"
+            onClose={() => setIsNoteDialogOpen(false)}
+          />
+          <DialogContent>
+            <RootNotePicker
+              value={ending.rootNote}
+              onChange={(rootNote) => {
+                setEnding(arrangement.id, { ...ending, rootNote });
+                setIsNoteDialogOpen(false);
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </>
   );
 }

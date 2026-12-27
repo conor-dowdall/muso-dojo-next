@@ -59,7 +59,15 @@ test("configures and persists a Band Ending from the end of the song", async ({
 
   await panel.getByRole("button", { name: "Finish with an Ending" }).click();
   await expect(endingTile).toHaveText("EndingC2");
-  await panel.getByRole("button", { name: "G", exact: true }).click();
+  await panel
+    .getByRole("button", { name: "Change ending note. Current: C" })
+    .click();
+  const noteDialog = page.getByRole("dialog", { name: "Choose Ending Note" });
+  await noteDialog.getByRole("button", { name: "G", exact: true }).click();
+  await expect(noteDialog).toHaveCount(0);
+  await expect(
+    panel.getByRole("button", { name: "Change ending note. Current: G" }),
+  ).toBeFocused();
   await expect(endingTile).toHaveText("EndingG2");
   await expectWorkspacePersisted(
     page,

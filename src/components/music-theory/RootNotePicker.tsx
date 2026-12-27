@@ -9,19 +9,13 @@ import choiceGridStyles from "@/components/ui/choice-grid/ChoiceGrid.module.css"
 import styles from "./RootNotePicker.module.css";
 
 interface RootNotePickerProps {
-  /** Grid shares the width in chromatic order; list stacks one per row. */
-  layout?: "grid" | "list";
   value: string;
   onChange: (rootNote: RootNote) => void;
 }
 
-export function RootNotePicker({
-  layout = "list",
-  value,
-  onChange,
-}: RootNotePickerProps) {
+export function RootNotePicker({ value, onChange }: RootNotePickerProps) {
   return (
-    <div className={styles.rootNoteList} data-layout={layout}>
+    <div className={styles.rootNoteList}>
       {enharmonicRootNoteGroups.map((group, groupIndex) => (
         <div key={groupIndex} className={styles.rootNoteGroup}>
           {group.map((note) => (
