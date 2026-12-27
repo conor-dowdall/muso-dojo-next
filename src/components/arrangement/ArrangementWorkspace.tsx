@@ -415,10 +415,7 @@ export function ArrangementWorkspace({
         <ArrangementHeader
           arrangementId={arrangementId}
           canAddSection={defaultSession !== undefined}
-          interfaceSwitch={{
-            label: "New Interface",
-            onSwitch: onUseUnifiedInterface,
-          }}
+          onUseUnifiedInterface={onUseUnifiedInterface}
           transport={transport}
           viewMode={resolvedViewMode}
           onAddSection={() => addDefaultSection(false)}

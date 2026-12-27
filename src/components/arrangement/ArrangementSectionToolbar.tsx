@@ -1,8 +1,11 @@
-import { Copy, Disc3, ListEnd, ListStart, Trash2 } from "lucide-react";
+"use client";
+
+import { Infinity, Play } from "lucide-react";
 import { Button } from "@/components/ui/buttons/Button";
-import { IconButton } from "@/components/ui/buttons/IconButton";
-import { ControlHeaderCluster } from "@/components/ui/control-header/ControlHeader";
 import { NumericStepper } from "@/components/ui/numeric-stepper/NumericStepper";
+import { OverflowMenuButton } from "@/components/ui/object-menu";
+import { useArrangementEntryLoopTransport } from "@/hooks/audio/useArrangementEntryLoopTransport";
+import { useArrangementPlayFromEntryTransport } from "@/hooks/audio/useArrangementPlayFromEntryTransport";
 import {
   MAX_ARRANGEMENT_ENTRY_PLAY_COUNT,
   MIN_ARRANGEMENT_ENTRY_PLAY_COUNT,
@@ -10,38 +13,37 @@ import {
 import styles from "./ArrangementUnifiedWorkspace.module.css";
 
 /**
- * Editing controls for the selected Section. The highlighted tile already
- * names it, so nothing here repeats the title.
+ * The selected Section: what it is, and how to practise it. The highlighted
+ * tile already names it. Rarer edits, and removal, sit in its menu.
  */
 export function ArrangementSectionToolbar({
-  effectiveTempoBpm,
+  arrangementId,
+  entryId,
   entryIndex,
-  hasTempoOverride,
   playCount,
-  sectionCount,
   statusLabel,
+  tempoOverrideBpm,
   title,
   onChangeSession,
-  onDuplicate,
-  onMove,
-  onOpenPlayback,
+  onOpenMenu,
   onPlayCountChange,
-  onRemove,
 }: {
-  effectiveTempoBpm: number;
+  arrangementId: string;
+  entryId: string;
   entryIndex: number;
-  hasTempoOverride: boolean;
   playCount: number;
-  sectionCount: number;
   statusLabel?: string;
+  tempoOverrideBpm?: number;
   title: string;
   onChangeSession: () => void;
-  onDuplicate: () => void;
-  onMove: (direction: "earlier" | "later") => void;
-  onOpenPlayback: () => void;
+  onOpenMenu: () => void;
   onPlayCountChange: (playCount: number) => void;
-  onRemove: () => void;
 }) {
+  const playFromHere = useArrangementPlayFromEntryTransport(
+    arrangementId,
+    entryId,
+  );
+  const loop = useArrangementEntryLoopTransport(arrangementId, entryId);
   const sectionLabel = `Section ${entryIndex + 1}`;
   const statusDescription =
     statusLabel === "Changed"
@@ -56,73 +58,50 @@ export function ArrangementSectionToolbar({
       className={styles.toolbar}
       role="group"
     >
-      <Button
-        aria-haspopup="dialog"
-        aria-label={`Change Session for ${sectionLabel}. Current: ${title}.${statusDescription}`}
-        className={styles.changeSession}
-        label="Change Session"
-        size="lg"
-        onClick={onChangeSession}
-      />
-      <NumericStepper
-        aria-label={`Plays for ${sectionLabel}`}
-        formatValue={(value) => `×${value}`}
-        max={MAX_ARRANGEMENT_ENTRY_PLAY_COUNT}
-        min={MIN_ARRANGEMENT_ENTRY_PLAY_COUNT}
-        value={playCount}
-        valueWidth="compact"
-        onChange={onPlayCountChange}
-      />
-      <ControlHeaderCluster className={styles.toolbarActions} gap="cluster">
-        <IconButton
-          aria-label={`Playback options for ${sectionLabel}, ${title}. ${effectiveTempoBpm} BPM, ${hasTempoOverride ? "Section override" : "inherited from Arrangement Tempo"}.`}
-          icon={<Disc3 />}
-          size="sm"
-          onClick={onOpenPlayback}
+      <div className={styles.toolbarGroup}>
+        <Button
+          aria-haspopup="dialog"
+          aria-label={`Change Session for ${sectionLabel}. Current: ${title}.${statusDescription}`}
+          className={styles.toolbarButton}
+          label="Change Session"
+          size="lg"
+          onClick={onChangeSession}
         />
-        <ControlHeaderCluster
-          aria-label={`Reorder ${sectionLabel}`}
-          role="group"
-        >
-          <IconButton
-            aria-label={`Move ${sectionLabel} earlier`}
-            disabled={entryIndex === 0}
-            icon={<ListStart />}
-            size="sm"
-            onClick={() => onMove("earlier")}
-          />
-          <IconButton
-            aria-label={`Move ${sectionLabel} later`}
-            disabled={entryIndex === sectionCount - 1}
-            icon={<ListEnd />}
-            size="sm"
-            onClick={() => onMove("later")}
-          />
-        </ControlHeaderCluster>
-        <ControlHeaderCluster
-          aria-label={`Manage ${sectionLabel}`}
-          role="group"
-        >
-          <IconButton
-            aria-label={`Duplicate ${sectionLabel}`}
-            icon={<Copy />}
-            size="sm"
-            onClick={onDuplicate}
-          />
-          <IconButton
-            aria-label={`Remove ${sectionLabel} from Arrangement`}
-            icon={<Trash2 />}
-            size="sm"
-            tone="danger"
-            onClick={(event) => {
-              // The toolbar stays in place while the next Section becomes its
-              // target, so a double-click must not remove two Sections.
-              if (event.detail > 1) return;
-              onRemove();
-            }}
-          />
-        </ControlHeaderCluster>
-      </ControlHeaderCluster>
+        <NumericStepper
+          aria-label={`Plays for ${sectionLabel}`}
+          formatValue={(value) => `×${value}`}
+          max={MAX_ARRANGEMENT_ENTRY_PLAY_COUNT}
+          min={MIN_ARRANGEMENT_ENTRY_PLAY_COUNT}
+          value={playCount}
+          valueWidth="compact"
+          onChange={onPlayCountChange}
+        />
+      </div>
+      <div className={styles.toolbarGroup}>
+        <Button
+          aria-label={`Play Arrangement from ${sectionLabel}`}
+          className={styles.toolbarButton}
+          disabled={!playFromHere.canPlay}
+          icon={<Play />}
+          label="From Here"
+          size="lg"
+          onClick={playFromHere.togglePlayback}
+        />
+        <Button
+          aria-label={`Loop ${sectionLabel}`}
+          className={styles.toolbarButton}
+          disabled={!loop.canPlay}
+          icon={<Infinity />}
+          label="Loop"
+          size="lg"
+          onClick={loop.togglePlayback}
+        />
+        <OverflowMenuButton
+          aria-label={`Menu for ${sectionLabel}, ${title}.${tempoOverrideBpm === undefined ? "" : ` Tempo override, ${tempoOverrideBpm} BPM.`}`}
+          size="lg"
+          onClick={onOpenMenu}
+        />
+      </div>
     </div>
   );
 }

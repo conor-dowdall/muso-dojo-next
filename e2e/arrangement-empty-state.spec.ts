@@ -169,7 +169,7 @@ test("the first Section replaces the instructional empty state", async ({
       .getByRole("button", { name: /Add/ }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Play Arrangement" }),
+    page.getByRole("button", { name: "Play Arrangement", exact: true }),
   ).toHaveAttribute("aria-keyshortcuts", "Shift+Space");
   await expect(
     page.getByText(
@@ -196,67 +196,51 @@ test("Section playback options persist independent tempo overrides", async ({
   await page.getByRole("button", { name: "Add First Section" }).click();
   await page.getByRole("button", { name: "Add My Session" }).click();
 
-  const firstPlayback = page.getByRole("button", {
-    name: /Playback options for Section 1,.*80 bpm.*inherited/i,
-  });
-  await firstPlayback.click();
-  const firstDialog = page.getByRole("dialog", {
-    name: "Playback for My Session",
-  });
   await expect(
-    firstDialog.getByText("Arrangement Tempo • 80 BPM"),
-  ).toBeVisible();
-  await firstDialog
+    page.getByRole("button", { name: /^Set arrangement tempo/ }),
+  ).toHaveText("80 BPM");
+  await page.getByRole("button", { name: "Loop Section 1" }).click();
+  await page
+    .getByRole("button", { name: "Stop Arrangement", exact: true })
+    .click();
+  await page
     .getByRole("button", { name: "Play Arrangement from Section 1" })
     .click();
-  await expect(
-    firstDialog.getByRole("button", { name: "Stop Arrangement" }),
-  ).toBeVisible();
-  await firstDialog.getByRole("button", { name: "Stop Arrangement" }).click();
-  await firstDialog.getByRole("button", { name: "Loop Section 1" }).click();
-  await expect(
-    firstDialog.getByRole("button", { name: "Stop Section Loop" }),
-  ).toBeVisible();
-  await firstDialog.getByRole("button", { name: "Stop Section Loop" }).click();
-  await firstDialog
-    .getByRole("button", { name: /^Tempo for Section 1/ })
+  await page
+    .getByRole("button", { name: "Stop Arrangement", exact: true })
     .click();
-  await firstDialog
+
+  const menu = page.getByRole("dialog", { name: "My Session" });
+  await page
+    .getByRole("button", { name: "Menu for Section 1, My Session." })
+    .click();
+  await menu
+    .getByRole("button", {
+      name: "Tempo for Section 1. Current: Arrangement Tempo, 80 BPM",
+    })
+    .click();
+  await menu
     .getByRole("button", { name: /^Use a Section tempo override/ })
     .click();
-  await firstDialog
-    .getByRole("button", { name: "Override tempo settings" })
-    .click();
-  await firstDialog
+  await menu.getByRole("button", { name: "Override tempo settings" }).click();
+  await menu
     .getByRole("spinbutton", { name: "Exact tempo in beats per minute" })
     .fill("126");
-  await firstDialog.getByRole("button", { name: "Close", exact: true }).click();
+  await menu.getByRole("button", { name: "Close", exact: true }).click();
 
-  await expect(
-    page.getByRole("button", {
-      name: /Playback options for Section 1,.*126 bpm.*override/i,
-    }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Duplicate Section 1" }).click();
-  const secondPlayback = page.getByRole("button", {
-    name: /Playback options for Section 2,.*126 bpm.*override/i,
-  });
-  await secondPlayback.click();
-  const secondDialog = page.getByRole("dialog", {
-    name: "Playback for My Session",
-  });
-  await secondDialog
-    .getByRole("button", { name: /^Tempo for Section 2/ })
+  await page
+    .getByRole("button", { name: /^Menu for Section 1.*Tempo override, 126/ })
     .click();
-  await secondDialog
-    .getByRole("button", { name: "Override tempo settings" })
+  await menu.getByRole("button", { name: "Duplicate Section 1" }).click();
+  await page
+    .getByRole("button", { name: /^Menu for Section 2.*Tempo override, 126/ })
     .click();
-  await secondDialog
+  await menu.getByRole("button", { name: /^Tempo for Section 2/ }).click();
+  await menu.getByRole("button", { name: "Override tempo settings" }).click();
+  await menu
     .getByRole("spinbutton", { name: "Exact tempo in beats per minute" })
     .fill("140");
-  await secondDialog
-    .getByRole("button", { name: "Close", exact: true })
-    .click();
+  await menu.getByRole("button", { name: "Close", exact: true }).click();
 
   await expectWorkspacePersisted(page, (snapshot) => {
     const arrangement = Object.values(snapshot.arrangements)[0];
@@ -271,13 +255,13 @@ test("Section playback options persist independent tempo overrides", async ({
   await page.reload();
   await expect(
     page.getByRole("button", {
-      name: /Playback options for Section 1,.*126 bpm.*override/i,
+      name: /^Menu for Section 1.*Tempo override, 126/,
     }),
   ).toBeVisible();
   await page.getByRole("button", { name: /^Section 2, My Session/ }).click();
   await expect(
     page.getByRole("button", {
-      name: /Playback options for Section 2,.*140 bpm.*override/i,
+      name: /^Menu for Section 2.*Tempo override, 140/,
     }),
   ).toBeVisible();
 });
@@ -355,10 +339,19 @@ test("one screen edits, orders, and repeats Sections", async ({ page }) => {
   await page
     .getByRole("button", { name: "Increase plays for section 2" })
     .click();
+  const openMenu = (section: number) =>
+    page
+      .getByRole("button", {
+        name: new RegExp(`^Menu for Section ${section},`),
+      })
+      .click();
+  await openMenu(2);
   await page.getByRole("button", { name: "Duplicate Section 2" }).click();
   await expectOrder(["Verse", "Chorus×2", "Chorus×2"]);
 
   // The selection travels with the Section being moved.
+  // The menu stays open, so one visit can move it several places.
+  await openMenu(3);
   await page.getByRole("button", { name: "Move Section 3 earlier" }).click();
   await page.getByRole("button", { name: "Move Section 2 earlier" }).click();
   await expectOrder(["Chorus×2", "Verse", "Chorus×2"]);
@@ -368,10 +361,12 @@ test("one screen edits, orders, and repeats Sections", async ({ page }) => {
   await page.getByRole("button", { name: "Move Section 1 later" }).click();
   await expectOrder(["Verse", "Chorus×2", "Chorus×2"]);
 
-  // A double-click on Remove takes one Section, not two.
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
+  await openMenu(2);
   await page
     .getByRole("button", { name: "Remove Section 2 from Arrangement" })
-    .dblclick();
+    .click();
   await expectOrder(["Verse", "Chorus×2"]);
   await expect(
     page.getByRole("button", { name: /^Section 2, Chorus/ }),
@@ -453,7 +448,9 @@ test("playing swaps the editing controls for a readout and keeps the title", asy
   const changeSession = page.getByRole("button", { name: /^Change Session/ });
   await expect(changeSession).toBeVisible();
 
-  await page.getByRole("button", { name: "Play Arrangement" }).click();
+  await page
+    .getByRole("button", { name: "Play Arrangement", exact: true })
+    .click();
   await expect(nowPlaying).toContainText("Verse");
   await expect(changeSession).toHaveCount(0);
   await expect(
@@ -469,12 +466,21 @@ test("playing swaps the editing controls for a readout and keeps the title", asy
     page.getByRole("dialog", { name: "Playback for Verse" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
 
-  await nowPlaying.getByRole("button", { name: "Stop" }).click();
+  // One Stop at a time: the readout's appears once the top bar scrolls away.
+  const pinnedStop = nowPlaying.getByRole("button", { name: "Stop" });
+  await expect(pinnedStop).toHaveCount(0);
+  await page.setViewportSize({ height: 320, width: 390 });
+  await page.evaluate(() => {
+    document.body.style.paddingBottom = "100vh";
+    window.scrollTo(0, 80);
+  });
+  await pinnedStop.click();
   await expect(nowPlaying).toHaveCount(0);
   await expect(changeSession).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Play Arrangement" }),
+    page.getByRole("button", { name: "Play Arrangement", exact: true }),
   ).toBeFocused();
 });
 

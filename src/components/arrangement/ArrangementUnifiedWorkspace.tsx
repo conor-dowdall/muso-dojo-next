@@ -14,14 +14,16 @@ import { WorkspaceEmptyState } from "@/components/workspace/WorkspaceEmptyState"
 import { useArrangementChartCue } from "@/hooks/audio/useArrangementChartCue";
 import { useArrangementTransport } from "@/hooks/audio/useArrangementTransport";
 import { useDragReorder } from "@/hooks/interaction/useDragReorder";
+import { useIsInView } from "@/hooks/interaction/useIsInView";
 import { useAppStore } from "@/stores/appStore";
-import { ArrangementHeader } from "./ArrangementHeader";
 import { ArrangementPlayAlong } from "./ArrangementPlayAlong";
+import { ArrangementSectionEditGroup } from "./ArrangementSectionEditGroup";
 import { ArrangementSectionPlaybackDialog } from "./ArrangementSectionPlaybackDialog";
 import { ArrangementSectionTile } from "./ArrangementSectionTile";
 import { ArrangementSectionToolbar } from "./ArrangementSectionToolbar";
 import { ArrangementSectionUpdateDialog } from "./ArrangementSectionUpdateDialog";
 import { ArrangementSessionDialog } from "./ArrangementSessionDialog";
+import { ArrangementTopBar } from "./ArrangementTopBar";
 import {
   formatSourceNotice,
   getArrangementSectionTitle,
@@ -76,10 +78,13 @@ export function ArrangementUnifiedWorkspace({
     string | undefined
   >();
   const [playbackDialogOpen, setPlaybackDialogOpen] = useState(false);
+  const [playbackDialogEdits, setPlaybackDialogEdits] = useState(false);
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const tileRefs = useRef(new Map<string, HTMLLIElement>());
   const sequenceRef = useRef<HTMLOListElement>(null);
   const chartRef = useRef<HTMLDivElement>(null);
+  const topBarRef = useRef<HTMLElement>(null);
+  const topBarInView = useIsInView(topBarRef);
   const transport = useArrangementTransport(arrangementId);
 
   // The toolbar and chart share one target. During a count-in nothing is
@@ -211,8 +216,11 @@ export function ArrangementUnifiedWorkspace({
   const stopForMutation = () => {
     if (transport.isActive) partSequenceCoordinator.stop();
   };
-  const openPlayback = (entryId: string) => {
+  // One dialog per Section: playback choices from a tile while the music
+  // plays, editing choices from the toolbar while it does not.
+  const openSectionDialog = (entryId: string, edits: boolean) => {
     setPlaybackDialogEntryId(entryId);
+    setPlaybackDialogEdits(edits);
     setPlaybackDialogOpen(true);
   };
   const openSessionDialog = (entryId?: string) => {
@@ -288,14 +296,12 @@ export function ArrangementUnifiedWorkspace({
   return (
     <NoteColorProvider config={noteColorConfig}>
       <div className={styles.workspace}>
-        <ArrangementHeader
+        <ArrangementTopBar
           arrangementId={arrangementId}
-          interfaceSwitch={{
-            label: "Previous Interface",
-            onSwitch: onUsePreviousInterface,
-          }}
+          barRef={topBarRef}
           transport={transport}
           onOpenLibrary={onOpenLibrary}
+          onUsePreviousInterface={onUsePreviousInterface}
         />
 
         {entries.length === 0 ? (
@@ -306,7 +312,7 @@ export function ArrangementUnifiedWorkspace({
                   data-arrangement-empty-action
                   icon={<Plus />}
                   label="Add First Section"
-                  size="sm"
+                  size="lg"
                   onClick={() => openSessionDialog()}
                 />
               }
@@ -321,7 +327,7 @@ export function ArrangementUnifiedWorkspace({
                   data-arrangement-empty-action
                   icon={<LibraryBig />}
                   label="Open Library"
-                  size="sm"
+                  size="lg"
                   onClick={() => onOpenLibrary()}
                 />
               }
@@ -351,7 +357,7 @@ export function ArrangementUnifiedWorkspace({
                     <Button
                       icon={<RefreshCw />}
                       label="Update All"
-                      size="sm"
+                      size="lg"
                       onClick={() => {
                         stopForMutation();
                         setUpdateDialogOpen(true);
@@ -398,7 +404,7 @@ export function ArrangementUnifiedWorkspace({
                       }
                       title={getTitle(entry.sectionId)}
                       upcoming={entry.id === upcomingEntryId}
-                      onOpenPlayback={() => openPlayback(entry.id)}
+                      onOpenPlayback={() => openSectionDialog(entry.id, false)}
                       onSelect={() => setSelectedEntryId(entry.id)}
                     />
                   </li>
@@ -421,31 +427,24 @@ export function ArrangementUnifiedWorkspace({
                   <ArrangementPlayAlong
                     isUpcoming={isUpcoming}
                     pass={playAlongPass}
+                    showStop={!topBarInView}
                     title={isEnding ? "Ending" : presentationTitle}
                     onStop={stopPlaying}
                   />
                 ) : (
                   <div className={styles.target}>
                     <ArrangementSectionToolbar
-                      effectiveTempoBpm={
-                        targetEntry.tempoOverrideBpm ?? arrangement.tempoBpm
-                      }
+                      arrangementId={arrangementId}
+                      entryId={targetEntry.id}
                       entryIndex={targetIndex}
-                      hasTempoOverride={
-                        targetEntry.tempoOverrideBpm !== undefined
-                      }
                       playCount={targetEntry.playCount}
-                      sectionCount={entries.length}
                       statusLabel={getSectionSourceStatusLabel(
                         sources.statusBySectionId.get(targetSection.id),
                       )}
+                      tempoOverrideBpm={targetEntry.tempoOverrideBpm}
                       title={getTitle(targetSection.id)}
                       onChangeSession={() => openSessionDialog(targetEntry.id)}
-                      onDuplicate={() => duplicateEntry(targetEntry.id)}
-                      onMove={(direction) =>
-                        moveEntry(targetEntry.id, direction)
-                      }
-                      onOpenPlayback={() => openPlayback(targetEntry.id)}
+                      onOpenMenu={() => openSectionDialog(targetEntry.id, true)}
                       onPlayCountChange={(playCount) =>
                         actions.setPlayCount(
                           arrangementId,
@@ -453,7 +452,6 @@ export function ArrangementUnifiedWorkspace({
                           playCount,
                         )
                       }
-                      onRemove={() => removeEntry(targetEntry.id)}
                     />
                     {targetSession?.parts.length === 0 ? (
                       <Text as="p" size="xs" variant="muted">
@@ -518,7 +516,30 @@ export function ArrangementUnifiedWorkspace({
             entryId={playbackDialogEntry.id}
             isOpen={playbackDialogOpen}
             sectionNumber={String(playbackDialogIndex + 1)}
-            title={`Playback for ${getTitle(playbackDialogEntry.sectionId)}`}
+            editActions={
+              playbackDialogEdits ? (
+                <ArrangementSectionEditGroup
+                  entryIndex={playbackDialogIndex}
+                  sectionCount={entries.length}
+                  onDuplicate={() => {
+                    setPlaybackDialogOpen(false);
+                    duplicateEntry(playbackDialogEntry.id);
+                  }}
+                  onMove={(direction) =>
+                    moveEntry(playbackDialogEntry.id, direction)
+                  }
+                  onRemove={() => {
+                    setPlaybackDialogOpen(false);
+                    removeEntry(playbackDialogEntry.id);
+                  }}
+                />
+              ) : undefined
+            }
+            title={
+              playbackDialogEdits
+                ? getTitle(playbackDialogEntry.sectionId)
+                : `Playback for ${getTitle(playbackDialogEntry.sectionId)}`
+            }
             onClose={() => setPlaybackDialogOpen(false)}
           />
         ) : null}

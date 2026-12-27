@@ -135,24 +135,29 @@
   min-inline-size: 0;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
 }
 
-.changeSession {
+/* Each group fills its own row until both fit on one. */
+.toolbarGroup {
+  display: flex;
+  min-inline-size: 0;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.toolbarGroup:first-child {
+  flex-wrap: wrap;
+}
+
+.toolbarButton {
   --button-padding-inline: var(--space-3);
+  --button-icon-size: var(--text-lg);
 
   flex: 1 1 auto;
   white-space: nowrap;
-}
-
-.toolbarActions {
-  /* These tokens normally come from an enclosing ControlHeader. */
-  --control-header-peer-gap: var(--space-1);
-  --control-header-wrap-gap: var(--space-2);
-  --control-header-cluster-gap: var(--space-3);
-
-  flex: 1 0 100%;
-  justify-content: space-between;
 }
 
 .playAlong {
@@ -161,6 +166,8 @@
   inset-block-start: var(--space-2);
   display: flex;
   min-inline-size: 0;
+  /* Holds its height whether or not Stop is showing. */
+  min-block-size: calc(var(--control-size-lg) + var(--space-2_5));
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
@@ -214,16 +221,17 @@
   .sequence {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
 
-  .changeSession {
-    --button-padding-inline: var(--space-4);
-
+@container (width >= 42rem) {
+  .toolbarGroup {
     flex: 0 0 auto;
   }
 
-  .toolbarActions {
+  .toolbarButton {
+    --button-padding-inline: var(--space-4);
+
     flex: 0 0 auto;
-    margin-inline-start: auto;
   }
 }
 

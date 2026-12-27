@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   Disc3,
+  Ellipsis,
   Gauge,
   Infinity,
   ListVideo,
@@ -26,6 +27,7 @@ import { formatValueSummary } from "@/utils/valueSummary";
 
 export function ArrangementSectionPlaybackDialog({
   arrangementId,
+  editActions,
   entryId,
   isOpen,
   onClose,
@@ -33,6 +35,8 @@ export function ArrangementSectionPlaybackDialog({
   title = `Playback for Section ${sectionNumber}`,
 }: {
   arrangementId: string;
+  /** Editing choices that take the place of the playback ones. */
+  editActions?: ReactNode;
   entryId: string;
   isOpen: boolean;
   onClose: () => void;
@@ -79,7 +83,7 @@ export function ArrangementSectionPlaybackDialog({
 
   return (
     <ObjectMenuDialog
-      icon={<Disc3 />}
+      icon={editActions ? <Ellipsis /> : <Disc3 />}
       isOpen={isOpen}
       size="standard"
       title={title}
@@ -96,7 +100,7 @@ export function ArrangementSectionPlaybackDialog({
           isOpen={tempoOpen}
           label="Tempo"
           preview={formatValueSummary([
-            hasOverride ? "Override" : "Arrangement Tempo",
+            hasOverride ? "Override" : undefined,
             `${effectiveTempo} BPM`,
           ])}
           onToggle={() => {
@@ -140,38 +144,40 @@ export function ArrangementSectionPlaybackDialog({
           </DisclosureList>
         </DisclosureListItem>
       </DisclosureListGroup>
-      <DisclosureListGroup aria-label="Playback" role="group">
-        <DisclosureListAction
-          aria-label={
-            playFromHereTransport.isActive
-              ? "Stop Arrangement"
-              : `Play Arrangement from Section ${sectionNumber}`
-          }
-          disabled={!playFromHereTransport.canPlay}
-          icon={playFromHereTransport.isActive ? <Square /> : <ListVideo />}
-          label={
-            playFromHereTransport.isActive
-              ? "Stop Arrangement"
-              : "Play From Here"
-          }
-          selected={playFromHereTransport.isActive}
-          onClick={playFromHereTransport.togglePlayback}
-        />
-        <DisclosureListAction
-          aria-label={
-            loopTransport.isActive
-              ? "Stop Section Loop"
-              : `Loop Section ${sectionNumber}`
-          }
-          disabled={!loopTransport.canPlay}
-          icon={loopTransport.isActive ? <Square /> : <Infinity />}
-          label={
-            loopTransport.isActive ? "Stop Section Loop" : "Loop This Section"
-          }
-          selected={loopTransport.isActive}
-          onClick={loopTransport.togglePlayback}
-        />
-      </DisclosureListGroup>
+      {editActions ?? (
+        <DisclosureListGroup aria-label="Playback" role="group">
+          <DisclosureListAction
+            aria-label={
+              playFromHereTransport.isActive
+                ? "Stop Arrangement"
+                : `Play Arrangement from Section ${sectionNumber}`
+            }
+            disabled={!playFromHereTransport.canPlay}
+            icon={playFromHereTransport.isActive ? <Square /> : <ListVideo />}
+            label={
+              playFromHereTransport.isActive
+                ? "Stop Arrangement"
+                : "Play From Here"
+            }
+            selected={playFromHereTransport.isActive}
+            onClick={playFromHereTransport.togglePlayback}
+          />
+          <DisclosureListAction
+            aria-label={
+              loopTransport.isActive
+                ? "Stop Section Loop"
+                : `Loop Section ${sectionNumber}`
+            }
+            disabled={!loopTransport.canPlay}
+            icon={loopTransport.isActive ? <Square /> : <Infinity />}
+            label={
+              loopTransport.isActive ? "Stop Section Loop" : "Loop This Section"
+            }
+            selected={loopTransport.isActive}
+            onClick={loopTransport.togglePlayback}
+          />
+        </DisclosureListGroup>
+      )}
     </ObjectMenuDialog>
   );
 }

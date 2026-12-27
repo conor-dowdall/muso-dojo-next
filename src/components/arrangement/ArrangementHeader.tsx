@@ -53,19 +53,17 @@ export function ArrangementHeader({
   transport,
   viewMode,
   onViewModeChange,
-  interfaceSwitch,
+  onUseUnifiedInterface,
 }: {
   arrangementId: string;
-  canAddSection?: boolean;
-  /** Omitted by the unified workspace, where adding belongs to the tiles. */
-  onAddSection?: () => void;
+  canAddSection: boolean;
+  onAddSection: () => void;
   onOpenLibrary: (returnFocusTo?: HTMLElement | null) => void;
-  /** Omitted by the unified workspace, which has no views to choose from. */
-  onViewModeChange?: (mode: ArrangementWorkspaceViewMode) => void;
+  onViewModeChange: (mode: ArrangementWorkspaceViewMode) => void;
   transport: ReturnType<typeof useArrangementTransport>;
-  viewMode?: ArrangementWorkspaceViewMode;
-  /** Temporary: moves between the unified and previous interfaces. */
-  interfaceSwitch?: { label: string; onSwitch: () => void };
+  viewMode: ArrangementWorkspaceViewMode;
+  /** Temporary: returns to the unified interface. */
+  onUseUnifiedInterface: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
@@ -101,9 +99,7 @@ export function ArrangementHeader({
     2,
     String(arrangement.entries.length).length,
   );
-  // The unified workspace keeps the name and shows progress by the chart.
   const playbackReadout: PracticeBandReadoutModel | null =
-    viewMode !== undefined &&
     transport.isActive &&
     activeEntryIndex >= 0 &&
     activeSessionName !== undefined
@@ -216,14 +212,12 @@ export function ArrangementHeader({
                 setTempoOpen(true);
               }}
             />
-            {viewMode !== undefined ? (
-              <IconButton
-                aria-label={`Choose view. Current: ${viewModeLabel}`}
-                icon={<GalleryThumbnails />}
-                size="sm"
-                onClick={openViewDialog}
-              />
-            ) : null}
+            <IconButton
+              aria-label={`Choose view. Current: ${viewModeLabel}`}
+              icon={<GalleryThumbnails />}
+              size="sm"
+              onClick={openViewDialog}
+            />
             <OverflowMenuButton
               ref={menuButtonRef}
               aria-label="Arrangement menu"
@@ -292,13 +286,11 @@ export function ArrangementHeader({
             label="Dojo Settings"
             onClick={() => requestMenuHandoff("settings")}
           />
-          {interfaceSwitch ? (
-            <DisclosureListAction
-              icon={<GalleryThumbnails />}
-              label={interfaceSwitch.label}
-              onClick={interfaceSwitch.onSwitch}
-            />
-          ) : null}
+          <DisclosureListAction
+            icon={<GalleryThumbnails />}
+            label="New Interface"
+            onClick={onUseUnifiedInterface}
+          />
         </DisclosureListGroup>
       </ObjectMenuDialog>
       <ObjectMenuDialog
@@ -316,7 +308,7 @@ export function ArrangementHeader({
             selected={viewMode === "build"}
             selectedPreviewKind="current"
             onClick={() => {
-              onViewModeChange?.("build");
+              onViewModeChange("build");
               setViewOpen(false);
             }}
           />
@@ -328,7 +320,7 @@ export function ArrangementHeader({
             selected={viewMode === "chart"}
             selectedPreviewKind="current"
             onClick={() => {
-              onViewModeChange?.("chart");
+              onViewModeChange("chart");
               setViewOpen(false);
             }}
           />
