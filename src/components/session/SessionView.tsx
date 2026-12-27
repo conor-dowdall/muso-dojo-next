@@ -51,8 +51,22 @@ interface SessionChartBar {
   accessibleLabel: string;
   id: string;
   label: string;
-  meterLabel?: string;
   parts: SessionChartPart[];
+  /** Shown when one box stands for several bars, as in "3/4 × 2". */
+  repeatLabel?: string;
+  timeSignature?: { beats: string; unit: string };
+}
+
+/** Splits "3/4 × 2" into the parts that notation writes separately. */
+function parseMeterLabel(meterLabel = "") {
+  const [signature = "", repeats] = meterLabel.split(" × ");
+  const [beats, unit] = signature.split("/");
+
+  return {
+    ...(repeats ? { repeatLabel: `×${repeats}` } : {}),
+    signature,
+    ...(beats && unit ? { timeSignature: { beats, unit } } : {}),
+  };
 }
 
 export function SessionView({
@@ -239,37 +253,44 @@ export function SessionChart({
   const bars = useMemo((): SessionChartBar[] => {
     const barPlan = createSessionBarPlan(parts, backingBand);
 
-    return barPlan.entries.map((bar, index) => ({
-      accessibleLabel: `${barPlan.positionLabel} ${bar.accessibleLabel} of ${barPlan.totalAccessibleLabel}${bar.meterLabel ? `. ${bar.meterLabel}` : ""}`,
-      id: bar.segments[0]?.part.id ?? bar.label,
-      label: bar.label,
-      // As on a lead sheet, a bar repeats its meter only when it changes. A
-      // Part's label also gives its length, so that is always shown.
-      ...(bar.meterLabel &&
-      (barPlan.positionLabel === "Part" ||
-        bar.meterLabel !== barPlan.entries[index - 1]?.meterLabel)
-        ? { meterLabel: bar.meterLabel }
-        : {}),
-      parts: bar.segments.map((segment) => {
-        const summary = getPartLeadSheetSummary(segment.part, backingBand);
-        const segmentDescription = segment.segmentLabel
-          ? `Segment ${segment.segmentLabel}. `
-          : "";
-        const romanAnalysisDescription = summary.romanAnalysis
-          ? `. Roman numeral ${summary.romanAnalysis}`
-          : "";
+    return barPlan.entries.map((bar, index) => {
+      const { repeatLabel, signature, timeSignature } = parseMeterLabel(
+        bar.meterLabel,
+      );
+      // As on a lead sheet, a bar repeats its time signature only when it
+      // changes. A Part's also gives its length, so that is always shown.
+      const showsTimeSignature =
+        barPlan.positionLabel === "Part" ||
+        signature !==
+          parseMeterLabel(barPlan.entries[index - 1]?.meterLabel).signature;
 
-        return {
-          accessibleLabel: `${segmentDescription}${summary.identityAccessibleLabel}${romanAnalysisDescription}. ${summary.meterDetail}`,
-          chartSpanUnits: segment.chartSpanUnits,
-          id: segment.part.id,
-          identityLabel: summary.identityLabel,
-          ...(summary.romanAnalysis
-            ? { romanAnalysis: summary.romanAnalysis }
-            : {}),
-        };
-      }),
-    }));
+      return {
+        accessibleLabel: `${barPlan.positionLabel} ${bar.accessibleLabel} of ${barPlan.totalAccessibleLabel}${bar.meterLabel ? `. ${bar.meterLabel}` : ""}`,
+        id: bar.segments[0]?.part.id ?? bar.label,
+        label: bar.label,
+        ...(repeatLabel ? { repeatLabel } : {}),
+        ...(timeSignature && showsTimeSignature ? { timeSignature } : {}),
+        parts: bar.segments.map((segment) => {
+          const summary = getPartLeadSheetSummary(segment.part, backingBand);
+          const segmentDescription = segment.segmentLabel
+            ? `Segment ${segment.segmentLabel}. `
+            : "";
+          const romanAnalysisDescription = summary.romanAnalysis
+            ? `. Roman numeral ${summary.romanAnalysis}`
+            : "";
+
+          return {
+            accessibleLabel: `${segmentDescription}${summary.identityAccessibleLabel}${romanAnalysisDescription}. ${summary.meterDetail}`,
+            chartSpanUnits: segment.chartSpanUnits,
+            id: segment.part.id,
+            identityLabel: summary.identityLabel,
+            ...(summary.romanAnalysis
+              ? { romanAnalysis: summary.romanAnalysis }
+              : {}),
+          };
+        }),
+      };
+    });
   }, [backingBand, parts]);
 
   return (
@@ -345,11 +366,28 @@ function BandSessionView({
       className={styles.bandView}
       data-prominence={prominence}
       style={
-        prominence === "large"
-          ? ({
-              "--chart-widest-word": getWidestIdentityWord(bars),
-            } as CSSProperties)
-          : undefined
+        {
+          "--time-signature-digits": Math.max(
+            1,
+            ...bars.map(({ timeSignature }) =>
+              timeSignature
+                ? Math.max(
+                    timeSignature.beats.length,
+                    timeSignature.unit.length,
+                  )
+                : 1,
+            ),
+          ),
+          ...(prominence === "large"
+            ? {
+                "--chart-widest-word": getWidestIdentityWord(bars),
+                "--chart-widest-word-after-time-signature":
+                  getWidestIdentityWord(
+                    bars.filter(({ timeSignature }) => timeSignature),
+                  ),
+              }
+            : {}),
+        } as CSSProperties
       }
     >
       <ol className={styles.bandGrid}>
@@ -358,13 +396,20 @@ function BandSessionView({
             key={bar.id}
             aria-label={bar.accessibleLabel}
             className={styles.bandBar}
+            data-time-signature={bar.timeSignature ? "" : undefined}
           >
             <div aria-hidden="true" className={styles.bandBarHeader}>
               <span className={styles.bandBarNumber}>{bar.label}</span>
-              {bar.meterLabel ? (
-                <span className={styles.bandBarMeter}>{bar.meterLabel}</span>
+              {bar.repeatLabel ? (
+                <span className={styles.bandBarNumber}>{bar.repeatLabel}</span>
               ) : null}
             </div>
+            {bar.timeSignature ? (
+              <div aria-hidden="true" className={styles.bandBarTimeSignature}>
+                <span>{bar.timeSignature.beats}</span>
+                <span>{bar.timeSignature.unit}</span>
+              </div>
+            ) : null}
             <div
               className={styles.bandBarSegments}
               style={
