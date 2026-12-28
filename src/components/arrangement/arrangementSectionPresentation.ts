@@ -78,7 +78,8 @@ export function getArrangementFinish({
   return ending ? "ending" : "none";
 }
 
-export function getArrangementEndingNoteLabel(
+/** What the Ending plays, or nothing when the song will not reach one. */
+export function getArrangementEndingSummary(
   arrangement: Pick<
     ArrangementConfig,
     "ending" | "entries" | "playbackMode" | "sections"
@@ -86,10 +87,13 @@ export function getArrangementEndingNoteLabel(
 ) {
   const ending = resolveArrangementEnding(arrangement);
   return ending && getArrangementFinish(arrangement) === "ending"
-    ? formatNoteNameWithMidiOctave(
-        ending.rootNote,
-        getArrangementEndingMidi(ending),
-      )
+    ? {
+        lengthSeconds: ending.lengthSeconds,
+        noteLabel: formatNoteNameWithMidiOctave(
+          ending.rootNote,
+          getArrangementEndingMidi(ending),
+        ),
+      }
     : undefined;
 }
 

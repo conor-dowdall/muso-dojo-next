@@ -43,27 +43,27 @@ function getBarLabels(beats: readonly number[]) {
     .split("<li")
     .slice(1)
     .map((bar) =>
-      [...bar.matchAll(/<span[^>]*>([\d×]+)<\/span>/g)].map(
+      [...bar.matchAll(/<span[^>]*>([\d×/]+)<\/span>/g)].map(
         ([, label]) => label,
       ),
     );
 }
 
 describe("SessionChart", () => {
-  it("stacks a time signature only where it changes", () => {
+  it("shows a time signature only where it changes", () => {
     expect(getBarLabels([4, 4, 3, 3, 4])).toEqual([
-      ["01", "4", "4"],
-      ["02"],
-      ["03", "3", "4"],
-      ["04"],
-      ["05", "4", "4"],
+      ["1", "4/4"],
+      ["2"],
+      ["3", "3/4"],
+      ["4"],
+      ["5", "4/4"],
     ]);
   });
 
   it("marks a box that stands for several bars apart from its time signature", () => {
     expect(getBarLabels([3, 6])).toEqual([
-      ["01", "3", "4"],
-      ["02", "×2"],
+      ["1", "3/4"],
+      ["2", "×2"],
     ]);
   });
 });

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ArrangementSectionTile } from "@/components/arrangement/ArrangementSectionTile";
 import {
   formatSourceNotice,
-  getArrangementEndingNoteLabel,
+  getArrangementEndingSummary,
   getArrangementFinish,
   getSectionPass,
   getSectionSourceStatusLabel,
@@ -39,6 +39,21 @@ describe("Arrangement Section tile", () => {
     expect(markup).toContain('aria-label="Section 2, Chorus, plays 2 times"');
   });
 
+  it("titles itself with its number, own tempo, then repeats", () => {
+    const getTitle = (markup: string) =>
+      [...markup.matchAll(/<span[^>]*>([^<]+)<\/span>/g)].map(
+        ([, text]) => text,
+      );
+
+    expect(getTitle(renderTile({ tempoOverrideBpm: 100 }))).toEqual([
+      "2",
+      "100bpm",
+      "×2",
+      "Chorus",
+    ]);
+    expect(getTitle(renderTile({ playCount: 1 }))).toEqual(["2", "Chorus"]);
+  });
+
   it("marks only the sounding Section as current", () => {
     const current = renderTile({ current: true, playbackActive: true });
     const upcoming = renderTile({ playbackActive: true, upcoming: true });
@@ -53,15 +68,15 @@ describe("Arrangement Section tile", () => {
     expect(upcoming).not.toContain("data-active");
   });
 
-  it("shows the current pass where the play count was", () => {
+  it("keeps its play count while playing, and announces the pass", () => {
     const markup = renderTile({
       current: true,
       pass: { current: 1, total: 2 },
       playbackActive: true,
     });
 
-    expect(markup).toContain(">1/2<");
-    expect(markup).not.toContain("×2");
+    expect(markup).toContain(">×2<");
+    expect(markup).not.toContain("1/2");
     expect(markup).toContain("play 1 of 2");
   });
 
@@ -108,7 +123,7 @@ describe("Arrangement Section presentation", () => {
     );
   });
 
-  it("names the final note only when the song will play it", () => {
+  it("describes the Ending only when the song will play it", () => {
     const ending = {
       audioPresetId: "acoustic-bass",
       octaveOffset: -1,
@@ -125,10 +140,10 @@ describe("Arrangement Section presentation", () => {
     );
     expect(getArrangementFinish({ playbackMode: "once" })).toBe("none");
     expect(
-      getArrangementEndingNoteLabel({ ...song, ending, playbackMode: "once" }),
-    ).toMatch(/^C\d$/);
+      getArrangementEndingSummary({ ...song, ending, playbackMode: "once" }),
+    ).toEqual({ lengthSeconds: 5, noteLabel: "C2" });
     expect(
-      getArrangementEndingNoteLabel({ ...song, ending, playbackMode: "loop" }),
+      getArrangementEndingSummary({ ...song, ending, playbackMode: "loop" }),
     ).toBeUndefined();
   });
 });

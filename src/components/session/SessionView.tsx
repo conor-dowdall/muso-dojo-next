@@ -10,6 +10,11 @@ import { useShallow } from "zustand/react/shallow";
 import { Plus } from "lucide-react";
 import { partSequenceCoordinator } from "@/audio";
 import { NoteColorProvider } from "@/components/note-colors/NoteColorProvider";
+import {
+  ChartBoxContent,
+  ChartBoxTitle,
+  chartBoxStyles,
+} from "@/components/ui/chart-box/ChartBox";
 import { ChartPlaybackContext } from "@/components/chart/ChartPlaybackContext";
 import { Button } from "@/components/ui/buttons/Button";
 import { WorkspaceEmptyState } from "@/components/workspace/WorkspaceEmptyState";
@@ -54,19 +59,14 @@ interface SessionChartBar {
   parts: SessionChartPart[];
   /** Shown when one box stands for several bars, as in "3/4 × 2". */
   repeatLabel?: string;
-  timeSignature?: { beats: string; unit: string };
+  timeSignature?: string;
 }
 
-/** Splits "3/4 × 2" into the parts that notation writes separately. */
+/** Splits "3/4 × 2" into its time signature and how many bars it covers. */
 function parseMeterLabel(meterLabel = "") {
-  const [signature = "", repeats] = meterLabel.split(" × ");
-  const [beats, unit] = signature.split("/");
+  const [timeSignature = "", repeats] = meterLabel.split(" × ");
 
-  return {
-    ...(repeats ? { repeatLabel: `×${repeats}` } : {}),
-    signature,
-    ...(beats && unit ? { timeSignature: { beats, unit } } : {}),
-  };
+  return { repeatLabel: repeats ? `×${repeats}` : undefined, timeSignature };
 }
 
 export function SessionView({
@@ -254,20 +254,18 @@ export function SessionChart({
     const barPlan = createSessionBarPlan(parts, backingBand);
 
     return barPlan.entries.map((bar, index) => {
-      const { repeatLabel, signature, timeSignature } = parseMeterLabel(
-        bar.meterLabel,
-      );
+      const { repeatLabel, timeSignature } = parseMeterLabel(bar.meterLabel);
       // As on a lead sheet, a bar repeats its time signature only when it
       // changes. A Part's also gives its length, so that is always shown.
       const showsTimeSignature =
         barPlan.positionLabel === "Part" ||
-        signature !==
-          parseMeterLabel(barPlan.entries[index - 1]?.meterLabel).signature;
+        timeSignature !==
+          parseMeterLabel(barPlan.entries[index - 1]?.meterLabel).timeSignature;
 
       return {
         accessibleLabel: `${barPlan.positionLabel} ${bar.accessibleLabel} of ${barPlan.totalAccessibleLabel}${bar.meterLabel ? `. ${bar.meterLabel}` : ""}`,
         id: bar.segments[0]?.part.id ?? bar.label,
-        label: bar.label,
+        label: bar.accessibleLabel,
         ...(repeatLabel ? { repeatLabel } : {}),
         ...(timeSignature && showsTimeSignature ? { timeSignature } : {}),
         parts: bar.segments.map((segment) => {
@@ -366,50 +364,24 @@ function BandSessionView({
       className={styles.bandView}
       data-prominence={prominence}
       style={
-        {
-          "--time-signature-digits": Math.max(
-            1,
-            ...bars.map(({ timeSignature }) =>
-              timeSignature
-                ? Math.max(
-                    timeSignature.beats.length,
-                    timeSignature.unit.length,
-                  )
-                : 1,
-            ),
-          ),
-          ...(prominence === "large"
-            ? {
-                "--chart-widest-word": getWidestIdentityWord(bars),
-                "--chart-widest-word-after-time-signature":
-                  getWidestIdentityWord(
-                    bars.filter(({ timeSignature }) => timeSignature),
-                  ),
-              }
-            : {}),
-        } as CSSProperties
+        prominence === "large"
+          ? ({
+              "--chart-widest-word": getWidestIdentityWord(bars),
+            } as CSSProperties)
+          : undefined
       }
     >
-      <ol className={styles.bandGrid}>
+      <ol className={chartBoxStyles.grid}>
         {bars.map((bar) => (
           <li
             key={bar.id}
             aria-label={bar.accessibleLabel}
             className={styles.bandBar}
-            data-time-signature={bar.timeSignature ? "" : undefined}
           >
-            <div aria-hidden="true" className={styles.bandBarHeader}>
-              <span className={styles.bandBarNumber}>{bar.label}</span>
-              {bar.repeatLabel ? (
-                <span className={styles.bandBarNumber}>{bar.repeatLabel}</span>
-              ) : null}
-            </div>
-            {bar.timeSignature ? (
-              <div aria-hidden="true" className={styles.bandBarTimeSignature}>
-                <span>{bar.timeSignature.beats}</span>
-                <span>{bar.timeSignature.unit}</span>
-              </div>
-            ) : null}
+            <ChartBoxTitle
+              details={[bar.timeSignature, bar.repeatLabel]}
+              number={bar.label}
+            />
             <div
               className={styles.bandBarSegments}
               style={
@@ -430,16 +402,10 @@ function BandSessionView({
                 const isSelected =
                   !playbackActive && selectedPartId === part.id;
                 const content = (
-                  <span className={styles.bandPartContent}>
-                    <span className={styles.bandPartIdentity}>
-                      {part.identityLabel}
-                    </span>
-                    {part.romanAnalysis ? (
-                      <span className={styles.bandPartAnalysis}>
-                        {part.romanAnalysis}
-                      </span>
-                    ) : null}
-                  </span>
+                  <ChartBoxContent
+                    name={part.identityLabel}
+                    subtitle={part.romanAnalysis}
+                  />
                 );
 
                 return onSelectPart ? (

@@ -263,14 +263,18 @@ test("one screen edits, orders, and repeats Sections", async ({ page }) => {
   await seedDojoWorkspace(page, createTwoSessionArrangement());
   await page.goto("/dojo");
   const tiles = page.getByRole("list", { name: "Sections" });
+  // Each Section reads as its number, its repeats, then its name.
   const expectOrder = (titles: string[]) =>
-    expect(tiles.getByRole("button", { name: /^Section / })).toHaveText(titles);
+    expect(tiles.getByRole("button", { name: /^Section / })).toHaveText(
+      titles.map((title, index) => `${index + 1}${title}`),
+    );
 
   await expectOrder(["Verse"]);
   await expect(page.getByText("§")).toHaveCount(0);
 
   // Adding always asks, and lands on the Section it added.
   await page.getByRole("button", { name: "Add Section to end" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expectOrder(["Verse"]);
   await page.getByRole("button", { name: "Add Section to end" }).click();
@@ -300,19 +304,19 @@ test("one screen edits, orders, and repeats Sections", async ({ page }) => {
       .click();
   await openMenu(2);
   await page.getByRole("button", { name: "Duplicate Section 2" }).click();
-  await expectOrder(["Verse", "Chorus×2", "Chorus×2"]);
+  await expectOrder(["Verse", "×2Chorus", "×2Chorus"]);
 
   // The selection travels with the Section being moved.
   // The menu stays open, so one visit can move it several places.
   await openMenu(3);
   await page.getByRole("button", { name: "Move Section 3 earlier" }).click();
   await page.getByRole("button", { name: "Move Section 2 earlier" }).click();
-  await expectOrder(["Chorus×2", "Verse", "Chorus×2"]);
+  await expectOrder(["×2Chorus", "Verse", "×2Chorus"]);
   await expect(
     page.getByRole("button", { name: "Move Section 1 earlier" }),
   ).toBeDisabled();
   await page.getByRole("button", { name: "Move Section 1 later" }).click();
-  await expectOrder(["Verse", "Chorus×2", "Chorus×2"]);
+  await expectOrder(["Verse", "×2Chorus", "×2Chorus"]);
 
   await page.getByRole("button", { name: "Close", exact: true }).click();
 
@@ -320,7 +324,7 @@ test("one screen edits, orders, and repeats Sections", async ({ page }) => {
   await page
     .getByRole("button", { name: "Remove Section 2 from Arrangement" })
     .click();
-  await expectOrder(["Verse", "Chorus×2"]);
+  await expectOrder(["Verse", "×2Chorus"]);
   await expect(
     page.getByRole("button", { name: /^Section 2, Chorus/ }),
   ).toBeFocused();

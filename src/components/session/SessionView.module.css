@@ -9,23 +9,9 @@
   container-type: inline-size;
 }
 
-.bandGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  row-gap: var(--space-3);
-  column-gap: var(--space-4);
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-
 .bandBar {
-  --bar-label-space: var(--control-size-xs);
-  --bar-foot-space: var(--space-4);
-  --time-signature-size: var(--text-lg);
-  --time-signature-space: calc(
-    var(--time-signature-size) * 0.65 * var(--time-signature-digits) + 1rem
-  );
+  --chart-box-name-size: clamp(var(--text-lg), 10cqi, var(--text-2xl));
+  --chart-box-subtitle-size: clamp(var(--text-xs), 5cqi, var(--text-sm));
 
   position: relative;
   display: grid;
@@ -36,41 +22,6 @@
   background: var(--color-panel-background);
   list-style: none;
   container-type: inline-size;
-}
-
-/* Sits in the bar's top corners, so the bar itself reads as one space. */
-.bandBarHeader {
-  position: absolute;
-  z-index: 1;
-  inset-block-start: 0;
-  inset-inline: 0;
-  display: flex;
-  min-inline-size: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-2_5);
-  pointer-events: none;
-}
-
-/* Opens the bar as it does in written music: stacked, level with the chords,
-   and just inside the left edge. */
-.bandBarTimeSignature {
-  position: absolute;
-  z-index: 1;
-  inset-block: var(--bar-label-space) var(--bar-foot-space);
-  inset-inline-start: 0;
-  display: grid;
-  inline-size: var(--time-signature-space);
-  align-content: center;
-  justify-items: center;
-  color: var(--color-text-muted);
-  font-size: var(--time-signature-size);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--font-semibold);
-  letter-spacing: 0;
-  line-height: var(--leading-none);
-  pointer-events: none;
 }
 
 .bandBarSegments {
@@ -87,13 +38,13 @@
 .bandPart {
   position: relative;
   display: grid;
-  min-block-size: calc(var(--space-20) + var(--bar-label-space));
+  min-block-size: 5rem;
   min-inline-size: 0;
   box-sizing: border-box;
   flex: var(--chart-span) 1 0;
   isolation: isolate;
   place-items: center;
-  padding: var(--bar-label-space) var(--space-2) var(--bar-foot-space);
+  padding: 0 var(--space-2);
   border: var(--border-width-base) solid transparent;
   background: var(--color-chart-item-background);
   color: var(--color-text);
@@ -129,13 +80,6 @@ button.bandPart:focus-visible {
   border-inline-end-color: var(--color-border-subtle);
 }
 
-/* The chords share out the bar that is left after the time signature, while the
-   first one's highlight still reaches the bar's edge. */
-.bandBar[data-time-signature] .bandPart:first-child {
-  flex-basis: var(--time-signature-space);
-  padding-inline: var(--time-signature-space) var(--space-0_5);
-}
-
 .bandPart > * {
   position: relative;
   z-index: 1;
@@ -147,95 +91,23 @@ button.bandPart:focus-visible {
   box-shadow: inset 0 0 0 var(--space-px) var(--color-accent);
 }
 
-.bandBarNumber {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  overflow: hidden;
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--font-semibold);
-  letter-spacing: 0;
-  line-height: var(--leading-tight);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.bandPartContent {
-  display: grid;
-  block-size: 100%;
-  inline-size: 100%;
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  min-block-size: 0;
-  box-sizing: border-box;
-  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
-  justify-items: center;
-  overflow: hidden;
-}
-
-.bandPartIdentity {
-  grid-row: 2;
-  inline-size: 100%;
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  overflow: hidden;
-  padding-inline: 0;
-  font-size: clamp(var(--text-lg), 10cqi, var(--text-2xl));
-  font-weight: var(--font-semibold);
-  line-height: var(--leading-tightest);
-  text-align: center;
-  text-overflow: ellipsis;
-  text-wrap: balance;
-}
-
-.bandPartAnalysis {
-  align-self: center;
-  grid-row: 3;
-  max-inline-size: 100%;
-  overflow: hidden;
-  color: var(--color-text-muted);
-  font-size: clamp(var(--text-xs), 5cqi, var(--text-sm));
-  font-weight: var(--font-medium);
-  line-height: var(--leading-none);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Read from a music stand: chord names grow with the bar, up to a cap, and
    shrink together when the widest word would not fit. */
 .bandView[data-prominence="large"] .bandBar {
+  --chart-box-name-size: clamp(
+    var(--text-lg),
+    calc((100cqi - var(--space-6)) / var(--chart-widest-word)),
+    min(13cqi, 2rem)
+  );
+  --chart-box-subtitle-size: clamp(var(--text-xs), 6cqi, var(--text-base));
+
   /* Keeps the sticky readout above, and the next row below, in view. */
   scroll-margin-block: 9rem 8rem;
-
-  --time-signature-size: clamp(var(--text-lg), 11cqi, 1.75rem);
-  --chart-chord-size: clamp(
-    var(--text-lg),
-    min(
-      (100cqi - var(--space-6)) / var(--chart-widest-word),
-      (100cqi - var(--space-6) - var(--time-signature-space)) /
-        var(--chart-widest-word-after-time-signature)
-    ),
-    min(20cqi, 3.25rem)
-  );
-}
-
-.bandView[data-prominence="large"] .bandBarTimeSignature {
-  /* Never larger than the chords it introduces. */
-  font-size: min(var(--time-signature-size), var(--chart-chord-size));
 }
 
 .bandView[data-prominence="large"] .bandPart {
-  min-block-size: calc(clamp(5rem, 42cqi, 7.5rem) + var(--bar-label-space));
-  padding: var(--bar-label-space) var(--space-1) var(--bar-foot-space);
-}
-
-.bandView[data-prominence="large"] .bandPartIdentity {
-  font-size: var(--chart-chord-size);
-}
-
-.bandView[data-prominence="large"] .bandPartAnalysis {
-  font-size: clamp(var(--text-sm), 8cqi, var(--text-xl));
+  min-block-size: clamp(5rem, 32cqi, 5.75rem);
+  padding-inline: var(--space-1);
 }
 
 .partsView {
@@ -247,16 +119,4 @@ button.bandPart:focus-visible {
 
 .partHost {
   min-inline-size: 0;
-}
-
-@container (width < 18rem) {
-  .bandGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@container (width >= 34rem) {
-  .bandGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }

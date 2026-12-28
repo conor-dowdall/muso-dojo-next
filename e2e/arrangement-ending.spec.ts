@@ -59,7 +59,8 @@ test("configures and persists a Band Ending from the end of the song", async ({
   await expect(finish).toContainText("Stops after Browser Session");
 
   await finish.getByRole("button", { name: "Finish with an Ending" }).click();
-  await expect(endingTile).toHaveText("EndingC2");
+  // Titled with its note, C2, and its length, 5s.
+  await expect(endingTile).toHaveText("C25sEnding");
   await expect(finish).toContainText("Follows song");
   await finish
     .getByRole("button", { name: /^Change ending note. Current: C/ })
@@ -72,7 +73,7 @@ test("configures and persists a Band Ending from the end of the song", async ({
       name: "Change ending note. Current: G, fixed",
     }),
   ).toBeFocused();
-  await expect(endingTile).toHaveText("EndingG2");
+  await expect(endingTile).toHaveText("G25sEnding");
   await expectWorkspacePersisted(
     page,
     (snapshot) =>
@@ -93,7 +94,7 @@ test("configures and persists a Band Ending from the end of the song", async ({
   await noteDialog
     .getByRole("button", { name: "Follow the first Section, C" })
     .click();
-  await expect(endingTile).toHaveText("EndingC2");
+  await expect(endingTile).toHaveText("C26sEnding");
 
   // Hearing it keeps the choices on screen.
   await panel.getByRole("button", { name: "Play Ending" }).click();
@@ -107,7 +108,7 @@ test("configures and persists a Band Ending from the end of the song", async ({
   ).toHaveAttribute("aria-pressed", "true");
   await expect(finish).toContainText("Goes back to Browser Session");
   await finish.getByRole("button", { name: "Finish with an Ending" }).click();
-  await expect(endingTile).toHaveText("EndingC2");
+  await expect(endingTile).toHaveText("C26sEnding");
 
   // The three ways to finish stay put, whichever is chosen and at any size.
   for (const width of [1280, 844, 390, 320]) {

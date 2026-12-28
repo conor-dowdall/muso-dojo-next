@@ -1,7 +1,9 @@
 import { OptionButton } from "@/components/ui/buttons/OptionButton";
+import {
+  ChartBoxContent,
+  ChartBoxTitle,
+} from "@/components/ui/chart-box/ChartBox";
 import { formatTempo } from "@/utils/formatTempo";
-import { formatValueSummary } from "@/utils/valueSummary";
-import { formatPass } from "./arrangementSectionPresentation";
 import styles from "./ArrangementWorkspace.module.css";
 
 /**
@@ -31,7 +33,7 @@ export function ArrangementSectionTile({
   playbackActive: boolean;
   selected: boolean;
   statusLabel?: string;
-  /** Only a Section's own tempo is worth space here. */
+  /** Shown only when it differs from the Arrangement's. */
   tempoOverrideBpm?: number;
   title: string;
   upcoming: boolean;
@@ -53,11 +55,6 @@ export function ArrangementSectionTile({
     .filter((value) => value !== undefined)
     .join(", ");
 
-  const subtitle = formatValueSummary([
-    tempoOverrideBpm === undefined ? undefined : formatTempo(tempoOverrideBpm),
-    statusLabel,
-  ]);
-
   return (
     <OptionButton
       aria-current={current ? "step" : undefined}
@@ -65,21 +62,26 @@ export function ArrangementSectionTile({
       aria-label={accessibleLabel}
       className={styles.tile}
       data-active={current || undefined}
-      data-repeats={playCount > 1 || undefined}
       data-upcoming={upcoming || undefined}
       label={
         <>
-          <span className={styles.tileTitle}>{title}</span>
-          {playCount > 1 ? (
-            <span className={styles.tilePlayCount}>
-              {pass ? formatPass(pass) : `×${playCount}`}
-            </span>
-          ) : null}
+          <ChartBoxTitle
+            details={[
+              tempoOverrideBpm === undefined
+                ? undefined
+                : formatTempo(tempoOverrideBpm),
+              playCount > 1 ? `×${playCount}` : undefined,
+            ]}
+            number={String(entryIndex + 1)}
+          />
+          <ChartBoxContent
+            name={<span className={styles.tileTitle}>{title}</span>}
+            subtitle={statusLabel}
+          />
         </>
       }
       presentation="tile"
       selected={playbackActive ? undefined : selected}
-      subtitle={subtitle || undefined}
       onClick={playbackActive ? onOpenPlayback : onSelect}
     />
   );

@@ -1,22 +1,25 @@
-import { FlagTriangleRight, Infinity } from "lucide-react";
 import { OptionButton } from "@/components/ui/buttons/OptionButton";
+import {
+  ChartBoxContent,
+  ChartBoxTitle,
+} from "@/components/ui/chart-box/ChartBox";
 import { type ArrangementFinish } from "./arrangementSectionPresentation";
 import styles from "./ArrangementWorkspace.module.css";
 
-/** The end of the song, selected like any Section. */
+/** The end of the song, selected like any Section but not counted as one. */
 export function ArrangementEndingTile({
   current,
   finish,
-  noteLabel,
   playbackActive,
   selected,
+  summary,
   onSelect,
 }: {
   current: boolean;
   finish: ArrangementFinish;
-  noteLabel?: string;
   playbackActive: boolean;
   selected: boolean;
+  summary?: { lengthSeconds: number; noteLabel: string };
   onSelect: () => void;
 }) {
   const label = { ending: "Ending", none: "No Ending", repeat: "Repeat" }[
@@ -27,18 +30,19 @@ export function ArrangementEndingTile({
     <OptionButton
       aria-current={current ? "step" : undefined}
       aria-disabled={playbackActive || undefined}
-      aria-label={`After the last Section: ${label}${noteLabel ? `, ${noteLabel}` : ""}`}
+      aria-label={`After the last Section: ${label}${summary ? `, ${summary.noteLabel}, rings for ${summary.lengthSeconds} seconds` : ""}`}
       className={styles.endingTile}
       data-active={current || undefined}
+      data-finish={finish}
       label={
-        <span className={styles.endingLabel}>
-          {finish === "repeat" ? <Infinity /> : null}
-          {finish === "ending" ? <FlagTriangleRight /> : null}
-          {label}
-          {noteLabel ? (
-            <span className={styles.endingNote}>{noteLabel}</span>
+        <>
+          {summary ? (
+            <ChartBoxTitle
+              details={[summary.noteLabel, `${summary.lengthSeconds}s`]}
+            />
           ) : null}
-        </span>
+          <ChartBoxContent name={label} />
+        </>
       }
       presentation="tile"
       selected={playbackActive ? undefined : selected}

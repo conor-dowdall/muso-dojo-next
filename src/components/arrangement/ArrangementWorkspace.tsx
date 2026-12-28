@@ -8,6 +8,7 @@ import { NoteColorProvider } from "@/components/note-colors/NoteColorProvider";
 import { SessionChart } from "@/components/session/SessionView";
 import { Button } from "@/components/ui/buttons/Button";
 import { OptionButton } from "@/components/ui/buttons/OptionButton";
+import { chartBoxStyles } from "@/components/ui/chart-box/ChartBox";
 import { ControlHeader } from "@/components/ui/control-header/ControlHeader";
 import { Text } from "@/components/ui/typography/Text";
 import { WorkspaceEmptyState } from "@/components/workspace/WorkspaceEmptyState";
@@ -29,7 +30,7 @@ import { ArrangementTempoDialog } from "./ArrangementTempoDialog";
 import { ArrangementTopBar } from "./ArrangementTopBar";
 import {
   formatSourceNotice,
-  getArrangementEndingNoteLabel,
+  getArrangementEndingSummary,
   getArrangementFinish,
   getArrangementSectionTitle,
   getSectionPass,
@@ -169,7 +170,6 @@ export function ArrangementWorkspace({
     return section ? getArrangementSectionTitle(section, sessions) : "Section";
   };
 
-  const endingNoteLabel = getArrangementEndingNoteLabel(arrangement);
   // The bar names whatever the chart shows, including an early turn.
   const barIndex = Math.max(
     0,
@@ -358,7 +358,7 @@ export function ArrangementWorkspace({
             <ol
               ref={sequenceRef}
               aria-label="Sections"
-              className={styles.sequence}
+              className={`${chartBoxStyles.grid} ${styles.sequence}`}
               {...reorder}
             >
               {entries.map((entry, entryIndex) => (
@@ -410,7 +410,7 @@ export function ArrangementWorkspace({
                 <ArrangementEndingTile
                   current={isEnding}
                   finish={getArrangementFinish(arrangement)}
-                  noteLabel={endingNoteLabel}
+                  summary={getArrangementEndingSummary(arrangement)}
                   playbackActive={transport.isActive}
                   selected={showsEnding}
                   onSelect={() => setIsEndingSelected(true)}
