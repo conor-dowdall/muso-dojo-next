@@ -13,6 +13,10 @@ import {
   getRhythmSelectionRecipe,
   type RhythmSelection,
 } from "@/utils/rhythm/rhythmConfig";
+import {
+  getBarMeterQuarterNotes,
+  getBarMeterRhythm,
+} from "@/utils/rhythm/barMeter";
 import { getSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
 import { getPartBandConfig, getPartBandModules } from "./partBand";
 
@@ -24,6 +28,7 @@ const PART_LENGTH_PRECISION = 1_000_000;
 export interface PartBackingBandInput {
   automaticRhythm?: AutomaticRhythmConfig;
   band?: PartBandConfig;
+  barMeter?: MusicPartConfig["barMeter"];
   durationInBars?: number;
   modules?: readonly PartModuleConfig[];
 }
@@ -39,6 +44,8 @@ interface ResolvedBackingBandLane<
 export interface ResolvedPartBackingBand {
   backingNotes: ResolvedBackingBandLane<ExerciseLooperPartModuleConfig>;
   band: PartBandConfig;
+  /** Drums for the whole bar, when it has its own time signature. */
+  barRhythm?: RhythmSelection;
   durationBeats: number;
   perPartDurationBeats: number;
   rhythm: ResolvedBackingBandLane<RhythmPartModuleConfig> & {
@@ -64,7 +71,27 @@ export function normalizePartLengthBeats(value: unknown) {
   return roundPartLength(value);
 }
 
+/** How many of its bar's own beats a Part lasts, ignoring stored rounding. */
+function getBarMeterBeatCount(
+  { beats }: NonNullable<PartBackingBandInput["barMeter"]>,
+  durationInBars = 1,
+) {
+  const beatCount = beats * durationInBars;
+  const wholeBeats = Math.round(beatCount);
+
+  return Math.abs(beatCount - wholeBeats) < 0.0001 ? wholeBeats : beatCount;
+}
+
 export function getPerPartRhythmBeats(part: PartBackingBandInput) {
+  if (part.barMeter) {
+    return roundPartLength(
+      getBarMeterQuarterNotes({
+        ...part.barMeter,
+        beats: getBarMeterBeatCount(part.barMeter, part.durationInBars),
+      }),
+    );
+  }
+
   return (
     normalizePartLengthBeats(
       part.durationInBars === undefined
@@ -109,19 +136,32 @@ export function resolvePartBackingBand(
   const selectedRhythmModule =
     rhythmModule?.type === "rhythm" ? rhythmModule : undefined;
   const perPartDurationBeats = getPerPartRhythmBeats(input);
-  const durationBeats = selectedRhythmModule
-    ? getRhythmSelectionRecipe(selectedRhythmModule.rhythm).beats
-    : band.rhythm.mode === "session" && session.rhythm.mode === "custom"
-      ? getRhythmSelectionRecipe(session.rhythm.selection).beats
-      : perPartDurationBeats;
-  const rhythmSelection =
+  const chosenDrums =
     selectedRhythmModule?.rhythm ??
     (band.rhythm.mode === "session" && session.rhythm.mode === "custom"
       ? session.rhythm.selection
-      : getAutomaticRhythmSelection(
-          input.automaticRhythm?.style,
-          durationBeats,
-        ));
+      : undefined);
+  const durationBeats = input.barMeter
+    ? perPartDurationBeats
+    : chosenDrums
+      ? getRhythmSelectionRecipe(chosenDrums).beats
+      : perPartDurationBeats;
+  const drums =
+    chosenDrums ??
+    getAutomaticRhythmSelection(
+      input.automaticRhythm?.style,
+      input.barMeter ? undefined : durationBeats,
+    );
+  const barRhythm = input.barMeter
+    ? getBarMeterRhythm(input.barMeter, drums)
+    : undefined;
+  const rhythmSelection = input.barMeter
+    ? getBarMeterRhythm(
+        input.barMeter,
+        drums,
+        getBarMeterBeatCount(input.barMeter, input.durationInBars),
+      )
+    : drums;
 
   return {
     backingNotes: {
@@ -134,6 +174,7 @@ export function resolvePartBackingBand(
       source: band.backingNotes,
     },
     band,
+    ...(barRhythm ? { barRhythm } : {}),
     durationBeats,
     perPartDurationBeats,
     rhythm: {

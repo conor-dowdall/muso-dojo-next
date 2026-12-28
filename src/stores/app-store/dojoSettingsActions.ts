@@ -198,6 +198,7 @@ export function createDojoSettingsActions(
         }
 
         const progression = normalizeSavedChordProgressionInput({
+          barMeters: source.barMeters,
           editingGridPositionCount: source.editingGridPositionCount,
           name: createUniqueEntityName(
             createEntityCopyName(source.name),

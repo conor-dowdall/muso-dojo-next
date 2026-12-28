@@ -33,6 +33,7 @@ import {
   type CollectionRangeBoundary,
   type ExercisePattern,
 } from "@/utils/exercise-looper/exerciseSequence";
+import { type RhythmMeter } from "@/data/rhythmPresets";
 import { type RhythmSelection } from "@/utils/rhythm/rhythmConfig";
 import { type SessionWorkspaceViewMode } from "@/types/session-view";
 import {
@@ -263,6 +264,11 @@ export interface MusicPartConfig {
   band?: PartBandConfig;
   /** Fallback feel used when no Rhythm module owns the band. */
   automaticRhythm?: AutomaticRhythmConfig;
+  /**
+   * The bar's own time signature, shared by every Part in it. Without one, the
+   * drums decide the bar's length.
+   */
+  barMeter?: RhythmMeter;
   /**
    * Optional authored chart duration. It determines automatic Rhythm length;
    * ordinary Parts without an authored duration use four beats.

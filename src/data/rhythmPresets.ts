@@ -87,6 +87,11 @@ export interface RhythmTimekeeperRecipe {
 }
 
 export interface RhythmRecipe {
+  /**
+   * A beat's length in quarter notes, present only on drums fitted to a bar's
+   * own time signature. Saved drums always count quarter notes.
+   */
+  beatLength?: 0.5 | 1.5;
   beats: number;
   groove: RhythmGroove;
   grouping: RhythmGrouping;
@@ -1015,6 +1020,21 @@ function sortHits(hits: RhythmHit[]) {
 export function createRhythmPatternFromRecipe(
   recipe: RhythmRecipe,
 ): RhythmPattern {
+  if (recipe.beatLength !== undefined) {
+    const { beatLength, ...quarterNoteRecipe } = recipe;
+    const pattern = createRhythmPatternFromRecipe(quarterNoteRecipe);
+
+    return {
+      ...pattern,
+      cycleTicks: pattern.cycleTicks * beatLength,
+      hits: pattern.hits.map((hit) => ({
+        ...hit,
+        atTicks: hit.atTicks * beatLength,
+      })),
+      meter: { beats: recipe.beats * beatLength * 2, beatUnit: 8 },
+    };
+  }
+
   const repeatedBarBeatCount = getRepeatedSimpleBarBeatCount(recipe);
 
   if (repeatedBarBeatCount !== undefined) {
@@ -1082,7 +1102,10 @@ export function getRhythmTheoryReadout(
   ].filter((detail): detail is string => Boolean(detail));
 
   return {
-    title: meter.title,
+    title:
+      recipe.beatLength === undefined
+        ? meter.title
+        : `${recipe.beats * recipe.beatLength * 2}/8`,
     detail: details.join(" • "),
   };
 }

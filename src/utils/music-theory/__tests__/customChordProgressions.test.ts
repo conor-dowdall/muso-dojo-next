@@ -13,6 +13,7 @@ import {
   normalizeSavedChordProgressions,
   removeCustomProgressionDraftChord,
   selectCustomProgressionBarPosition,
+  setCustomProgressionBarMeter,
 } from "@/utils/music-theory/customChordProgressions";
 
 describe("customChordProgressions", () => {
@@ -357,5 +358,65 @@ describe("customChordProgressions", () => {
       { editingGridPositionCount: 4, id: "legacy" },
       { editingGridPositionCount: 4, id: "invalid-grid" },
     ]);
+  });
+
+  it("moves chords to the nearest beats when a bar's time signature changes", () => {
+    const chord = (degree: "1" | "4" | "5", durationInBars: number) => ({
+      chordCollectionKey: "major" as const,
+      degree,
+      durationInBars,
+    });
+    const bar = {
+      chords: [chord("1", 0.5), chord("4", 0.25), chord("5", 0.25)],
+    };
+    const sevenEight = setCustomProgressionBarMeter(
+      bar,
+      { beats: 7, beatUnit: 8 },
+      4,
+    )!;
+
+    expect(
+      sevenEight.chords.map(({ durationInBars }) =>
+        Math.round(durationInBars * 7),
+      ),
+    ).toEqual([4, 1, 2]);
+    expect(sevenEight.chords.map(({ degree }) => degree)).toEqual([
+      "1",
+      "4",
+      "5",
+    ]);
+    expect(setCustomProgressionBarMeter(sevenEight, undefined, 4)).toEqual(bar);
+    expect(
+      setCustomProgressionBarMeter(bar, { beats: 3, beatUnit: 4 }, 4)?.chords,
+    ).toHaveLength(3);
+    expect(
+      setCustomProgressionBarMeter(bar, { beats: 2, beatUnit: 4 }, 4),
+    ).toBeUndefined();
+  });
+
+  it("saves one time signature per bar and drops unusable ones", () => {
+    const saved = {
+      id: "riff",
+      name: "Riff",
+      progression: {
+        chords: ["4", "1", "5"].map((degree) => ({
+          chordCollectionKey: "major",
+          degree,
+          durationInBars: 1,
+        })),
+      },
+    };
+    const barMeters = [
+      { beats: 3, beatUnit: 8 },
+      { beats: 11, beatUnit: 8 },
+    ];
+
+    expect(
+      normalizeSavedChordProgressions([{ ...saved, barMeters }])?.[0]
+        ?.barMeters,
+    ).toEqual([{ beats: 3, beatUnit: 8 }, null, null]);
+    expect(
+      normalizeSavedChordProgressions([{ ...saved, barMeters: [null] }])?.[0],
+    ).not.toHaveProperty("barMeters");
   });
 });

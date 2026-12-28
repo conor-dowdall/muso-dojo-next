@@ -108,8 +108,10 @@ export function CustomChordProgressionsDialog({
     name: string,
     progression: ChordProgression,
     editingGridPositionCount: number,
+    barMeters: SavedChordProgression["barMeters"],
   ) => {
     const id = addProgression({
+      barMeters,
       editingGridPositionCount,
       name,
       progression,
@@ -120,7 +122,13 @@ export function CustomChordProgressionsDialog({
     setNewEditorVersion((version) => version + 1);
 
     if (mode === "choose") {
-      onSelect?.({ editingGridPositionCount, id, name, progression });
+      onSelect?.({
+        barMeters,
+        editingGridPositionCount,
+        id,
+        name,
+        progression,
+      });
       onClose();
     }
 
@@ -228,6 +236,7 @@ export function CustomChordProgressionsDialog({
                           >
                             <CustomChordProgressionEditor
                               key={`${progression.id}-${progression.name}`}
+                              initialBarMeters={progression.barMeters}
                               initialEditingGridPositionCount={
                                 progression.editingGridPositionCount
                               }
@@ -244,10 +253,12 @@ export function CustomChordProgressionsDialog({
                                 name,
                                 nextProgression,
                                 editingGridPositionCount,
+                                barMeters,
                               ) => {
                                 const wasUpdated = updateProgression(
                                   progression.id,
                                   {
+                                    barMeters,
                                     editingGridPositionCount,
                                     name,
                                     progression: nextProgression,

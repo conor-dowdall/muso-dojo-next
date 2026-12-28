@@ -4,6 +4,7 @@ import {
   type ChordProgression,
   type ChordProgressionKey,
 } from "@musodojo/music-theory-data";
+import { type SavedChordProgression } from "@/types/custom-chord-progression";
 import { RHYTHM_MAX_BEATS } from "@/data/rhythmPresets";
 
 const DURATION_EPSILON = 0.000_001;
@@ -84,15 +85,26 @@ export function getRequiredBarDivisionForDurations(
 
 export function getChordProgressionRhythmProfile(
   progressionOrKey: ChordProgression | ChordProgressionKey,
+  barMeters: SavedChordProgression["barMeters"] = [],
 ): ChordProgressionRhythmProfile {
   const timing = chordProgression.getTiming(progressionOrKey);
+  // Bars with their own time signature don't depend on the chosen drums.
+  const requiredBarDivision = barMeters.some(Boolean)
+    ? getRequiredBarDivisionForDurations(
+        timing.bars.flatMap((bar, barIndex) =>
+          barMeters[barIndex]
+            ? []
+            : bar.segments.map((segment) => segment.durationInBars),
+        ),
+      )
+    : timing.requiredBarDivision;
 
   return {
-    hasSplitBars: timing.requiredBarDivision > 1,
+    hasSplitBars: requiredBarDivision > 1,
     preferredRhythmStarterId: progressionPrefersSwing(progressionOrKey)
       ? "swing"
       : "4-4",
-    requiredBarDivision: timing.requiredBarDivision,
+    requiredBarDivision,
     totalBars: timing.totalDurationInBars,
   };
 }

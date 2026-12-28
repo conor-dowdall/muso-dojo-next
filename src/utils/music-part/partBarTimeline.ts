@@ -26,6 +26,8 @@ export interface PartBarTimeline {
   totalAccessibleLabel: string;
 }
 
+const BARLINE_TOLERANCE = 0.000_01;
+
 interface PendingPartBarTimelineEntry {
   barNumber: number;
   durationInBars: number;
@@ -135,7 +137,13 @@ export function createPartBarTimeline(
       BAR_EPSILON;
     const isPartialBar = durationInBars < 1 - BAR_EPSILON || startsInsideBar;
 
-    currentPosition = roundBarValue(currentPosition + durationInBars);
+    // Stored lengths are rounded, so sevenths fall just short of the barline.
+    const nextPosition = roundBarValue(currentPosition + durationInBars);
+    const nearestBarline = Math.round(nextPosition);
+    currentPosition =
+      Math.abs(nextPosition - nearestBarline) < BARLINE_TOLERANCE
+        ? nearestBarline
+        : nextPosition;
 
     return {
       barNumber,

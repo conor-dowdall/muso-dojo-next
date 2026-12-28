@@ -7,7 +7,10 @@ import {
   type ChordProgressionKey,
 } from "@musodojo/music-theory-data";
 import { createChordProgressionParts } from "@/utils/music-part/createChordProgressionParts";
-import { getAutomaticRhythmBeats } from "@/utils/music-part/partLength";
+import {
+  getAutomaticRhythmBeats,
+  getPartLengthBeats,
+} from "@/utils/music-part/partLength";
 
 describe("createChordProgressionParts", () => {
   it("uses practical Part roots while retaining theoretical progression spelling", () => {
@@ -574,5 +577,34 @@ describe("createChordProgressionParts", () => {
       rootNote: "G",
     });
     expect(parts[1]?.durationInBars).toBeCloseTo(2 / 3);
+  });
+
+  it("gives each Part its bar's time signature, whichever drums are chosen", () => {
+    const createParts = (
+      moduleRequests: Parameters<
+        typeof createChordProgressionParts
+      >[0]["moduleRequests"],
+    ) =>
+      createChordProgressionParts({
+        barMeters: [{ beats: 3, beatUnit: 8 }, null, { beats: 7, beatUnit: 8 }],
+        chordListMode: "full-song-order",
+        moduleRequests,
+        progression: {
+          chords: [
+            { chordCollectionKey: "major", degree: "4", durationInBars: 1 },
+            { chordCollectionKey: "major", degree: "1", durationInBars: 1 },
+            { chordCollectionKey: "major", degree: "5", durationInBars: 4 / 7 },
+            { chordCollectionKey: "major", degree: "1", durationInBars: 3 / 7 },
+          ],
+        },
+        progressionName: "Riff",
+        rootNote: "D",
+      });
+
+    for (const parts of [createParts([]), createParts([{ type: "rhythm" }])]) {
+      expect(parts.map((part) => getPartLengthBeats(part))).toEqual([
+        1.5, 4, 2, 1.5,
+      ]);
+    }
   });
 });

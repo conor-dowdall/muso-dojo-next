@@ -4,6 +4,7 @@ import {
   type SessionBackingBandConfig,
 } from "@/types/session";
 import { getAutomaticRhythmSelection } from "@/utils/rhythm/automaticRhythm";
+import { barMetersAreEqual, formatBarMeter } from "@/utils/rhythm/barMeter";
 import {
   getRhythmSelectionPattern,
   getRhythmSelectionRecipe,
@@ -24,7 +25,7 @@ import {
   type ResolvedPartBackingBand,
 } from "./resolvePartBackingBand";
 
-const DURATION_EPSILON = 0.000_001;
+const DURATION_EPSILON = 0.000_01;
 
 export interface SessionBarPlanSegment {
   chartSpanUnits: number;
@@ -119,6 +120,7 @@ function isAuthoredSplit(entry: PendingBarEntry) {
 
 function getSessionCustomSegmentBeats(segment: SessionBarPlanSegment) {
   if (
+    segment.part.barMeter ||
     segment.resolvedBand.rhythm.source.mode !== "session" ||
     segment.resolvedBand.session.rhythm.mode !== "custom"
   ) {
@@ -134,6 +136,7 @@ function getSessionCustomSegmentBeats(segment: SessionBarPlanSegment) {
 
 function sessionCustomReplacesFraction(segment: SessionBarPlanSegment) {
   return (
+    !segment.part.barMeter &&
     segment.resolvedBand.rhythm.source.mode === "session" &&
     segment.resolvedBand.session.rhythm.mode === "custom" &&
     getSessionCustomSegmentBeats(segment) === undefined
@@ -143,6 +146,13 @@ function sessionCustomReplacesFraction(segment: SessionBarPlanSegment) {
 function authoredDurationsRemainProportional(entry: PendingBarEntry) {
   if (!isAuthoredSplit(entry)) {
     return true;
+  }
+
+  if (entry.segments.some(({ part }) => part.barMeter)) {
+    const barMeter = entry.segments[0]?.part.barMeter;
+    return entry.segments.every(({ part }) =>
+      barMetersAreEqual(part.barMeter, barMeter),
+    );
   }
 
   if (entry.segments.some(sessionCustomReplacesFraction)) {
@@ -424,7 +434,44 @@ function getBarMeterSelection(
     : undefined;
 }
 
+/** One rhythm across the chords that share a bar with its own time signature. */
+function getMeteredBarRhythmSelection(entry: PendingBarEntry) {
+  const [first, ...remaining] = entry.segments;
+  const barRhythm = first?.resolvedBand.barRhythm;
+
+  return barRhythm &&
+    remaining.length > 0 &&
+    segmentsFillOneAuthoredBar(entry) &&
+    entry.segments.every(
+      ({ resolvedBand }) =>
+        resolvedBand.rhythm.enabled &&
+        resolvedBand.barRhythm !== undefined &&
+        rhythmSelectionsAreEqual(resolvedBand.barRhythm, barRhythm),
+    )
+    ? barRhythm
+    : undefined;
+}
+
 function completeBarEntry(entry: PendingBarEntry): SessionBarPlanEntry {
+  const barMeter = entry.segments[0]?.part.barMeter;
+
+  if (barMeter) {
+    const rhythm = getMeteredBarRhythmSelection(entry);
+
+    return {
+      accessibleLabel: entry.accessibleLabel,
+      ...(rhythm
+        ? {
+            continuousRhythmScope: "bar" as const,
+            continuousRhythmSelection: rhythm,
+          }
+        : {}),
+      label: entry.label,
+      meterLabel: formatBarMeter(barMeter),
+      segments: entry.segments,
+    };
+  }
+
   const sessionCustomRhythmSelection =
     getSessionCustomBarRhythmSelection(entry);
   const automaticRhythmSelection = sessionCustomRhythmSelection

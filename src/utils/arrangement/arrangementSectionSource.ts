@@ -36,11 +36,13 @@ function createArrangementRelevantSignature(
     chart: parts.map(
       ({
         authoredProgression,
+        barMeter,
         durationInBars,
         noteCollectionKey,
         rootNote,
       }) => ({
         authoredProgression,
+        barMeter,
         durationInBars,
         noteCollectionKey,
         rootNote,

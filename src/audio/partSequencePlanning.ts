@@ -203,7 +203,12 @@ function createExerciseRequest({
     id: module?.id ?? `${PART_SEQUENCE_DEFAULT_EXERCISE_ID_PREFIX}:${part.id}`,
     metronomeEnabled,
     steps: sequence.steps,
-    subdivision: module?.subdivision ?? DEFAULT_EXERCISE_SUBDIVISION,
+    // Automatic notes follow the beat, so eighth-note bars get eighths.
+    subdivision:
+      module?.subdivision ??
+      (!module && part.barMeter?.beatUnit === 8
+        ? "2-per-beat"
+        : DEFAULT_EXERCISE_SUBDIVISION),
     tempoBpm,
   });
 

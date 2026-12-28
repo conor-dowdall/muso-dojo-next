@@ -20,6 +20,7 @@ import {
   type PartModuleCreationRequest,
   type PartModuleType,
 } from "@/types/session";
+import { type SavedChordProgression } from "@/types/custom-chord-progression";
 import { getChordProgressionRhythmProfile } from "@/utils/music-theory/chordProgressionRhythm";
 import { DEFAULT_PART_ROOT_NOTE } from "@/utils/session/sessionDefaults";
 import {
@@ -51,6 +52,8 @@ type CreateChordProgressionPartsOptions<
   T extends PartModuleType = PartModuleType,
 > = ChordProgressionCreationSelection & {
   rootNote: string;
+  /** Bars with their own time signature. Used in full song order only. */
+  barMeters?: SavedChordProgression["barMeters"];
   chordListMode?: ChordProgressionChordListMode;
   moduleRequests: PartModuleCreationRequest<T>[];
 };
@@ -61,6 +64,7 @@ function createProgressionPartId(progressionIdentity: string, index: number) {
 
 interface ProgressionPartReference {
   authoredProgression?: AuthoredChordProgressionConfig;
+  barMeter?: MusicPartConfig["barMeter"];
   durationInBars?: number;
   reference: ChordProgressionChordReference;
   rhythmBeatCount?: number;
@@ -83,11 +87,14 @@ function createFullProgressionPartReferences(
   progressionSource: AuthoredChordProgressionConfig["source"],
   progressionInstanceId: string,
   beatsPerBar = PART_DURATION_BEATS_PER_BAR,
+  barMeters: SavedChordProgression["barMeters"] = [],
 ): ProgressionPartReference[] {
   const resolved = chordProgression.resolve(rootNote, progression);
 
-  return resolved.bars.flatMap((bar) =>
-    bar.segments.map((segment) => {
+  return resolved.bars.flatMap((bar, barIndex) => {
+    const barMeter = barMeters[barIndex] ?? undefined;
+
+    return bar.segments.map((segment) => {
       const event = resolved.events[segment.eventIndex];
 
       if (!event) {
@@ -97,10 +104,9 @@ function createFullProgressionPartReferences(
       }
 
       const durationInBars = segment.durationInBars;
-      const rhythmBeatCount = getRhythmBeatCountForSegmentWithBarBeats(
-        durationInBars,
-        beatsPerBar,
-      );
+      const rhythmBeatCount = barMeter
+        ? undefined
+        : getRhythmBeatCountForSegmentWithBarBeats(durationInBars, beatsPerBar);
 
       return {
         authoredProgression: {
@@ -112,14 +118,15 @@ function createFullProgressionPartReferences(
           rootNote: event.reference.rootNote,
           tonalCenter: rootNote,
         },
+        ...(barMeter ? { barMeter } : {}),
         reference: event.reference,
         ...(Math.abs(durationInBars - BAR_DURATION_IN_BARS) > DURATION_EPSILON
           ? { durationInBars }
           : {}),
         ...(rhythmBeatCount !== undefined ? { rhythmBeatCount } : {}),
       };
-    }),
-  );
+    });
+  });
 }
 
 function createUniqueProgressionPartReferences(
@@ -181,6 +188,7 @@ function createPartFromReference<T extends PartModuleType>({
     rootNote: partReference.reference.practicalRootNote,
     noteCollectionKey: partReference.reference.chordCollectionKey,
     authoredProgression: partReference.authoredProgression,
+    barMeter: partReference.barMeter,
     durationInBars: partReference.durationInBars,
     automaticRhythm: {
       style: automaticRhythm,
@@ -202,6 +210,7 @@ export function createChordProgressionParts<
   progression,
   progressionKey,
   progressionName,
+  barMeters,
   chordListMode = "each-chord-once",
   moduleRequests,
 }: CreateChordProgressionPartsOptions<T>): MusicPartConfig[] {
@@ -227,6 +236,7 @@ export function createChordProgressionParts<
           progressionSource,
           createEntityId(`progression-${progressionIdentity}`),
           rhythmBeatsPerBar,
+          barMeters,
         )
       : createUniqueProgressionPartReferences(
           normalizedRootNote,

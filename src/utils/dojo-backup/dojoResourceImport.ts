@@ -191,6 +191,9 @@ export function mergeDojoBackupResources(
     ] as SavedFretboardTuning["openMidiNotes"],
   }));
   const importedProgressions = selectedProgressions.map((candidate) => ({
+    ...(candidate.resource.barMeters
+      ? { barMeters: candidate.resource.barMeters }
+      : {}),
     editingGridPositionCount: candidate.resource.editingGridPositionCount,
     id: createId("progression"),
     name: candidate.keepBothName ?? candidate.resource.name,

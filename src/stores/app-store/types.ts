@@ -224,6 +224,12 @@ export interface PartActions {
     partId: string,
     noteCollectionKey: SettingValue<NoteCollectionKey>,
   ) => void;
+  /** Sets the time signature of the whole bar that holds this Part. */
+  setPartBarMeter: (
+    sessionId: string,
+    partId: string,
+    barMeter: MusicPartConfig["barMeter"],
+  ) => void;
   setPartBandSource: (
     sessionId: string,
     partId: string,

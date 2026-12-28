@@ -44,6 +44,7 @@ export function MusicPartView({
         ? {
             automaticRhythm: part.automaticRhythm,
             band: part.band,
+            barMeter: part.barMeter,
             durationInBars: part.durationInBars,
             noteCollectionKey: part.noteCollectionKey,
             rootNote: part.rootNote,
@@ -101,6 +102,7 @@ export function MusicPartView({
             {
               automaticRhythm: partSource.automaticRhythm,
               band: partSource.band,
+              barMeter: partSource.barMeter,
               durationInBars: partSource.durationInBars,
               modules: [...backingNotesModules, ...rhythmModules],
             },

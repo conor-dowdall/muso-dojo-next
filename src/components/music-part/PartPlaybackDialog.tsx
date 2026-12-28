@@ -1,7 +1,15 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { Disc3, Drum, Infinity, ListVideo, Music2, Square } from "lucide-react";
+import {
+  Disc3,
+  Drum,
+  Infinity,
+  ListVideo,
+  Music2,
+  Square,
+  Timer,
+} from "lucide-react";
 import {
   DisclosureList,
   DisclosureListAction,
@@ -19,6 +27,10 @@ import {
   getBackingNotesSummary,
   getBackingRhythmSummary,
 } from "@/components/session/backingBandSummaries";
+import { BarMeterPicker } from "@/components/rhythm/BarMeterPicker";
+import { useAppStore } from "@/stores/appStore";
+import { formatBarMeter, getBarMeterRhythm } from "@/utils/rhythm/barMeter";
+import { type RhythmSelection } from "@/utils/rhythm/rhythmConfig";
 import { getAutomaticRhythmSelection } from "@/utils/rhythm/automaticRhythm";
 import { type PartBandRole, type PartBandSourceConfig } from "@/types/session";
 import {
@@ -26,7 +38,7 @@ import {
   useOptionalMusicPart,
 } from "./MusicPartContext";
 
-type PlaybackChoice = "backingNotes" | "rhythm";
+type PlaybackChoice = "backingNotes" | "barMeter" | "rhythm";
 
 export type PartPlaybackDialogModel = Pick<
   MusicPartContextValue,
@@ -101,7 +113,19 @@ function ResolvedPartPlaybackDialog({
   );
   const { isOpen: isChoiceOpen, toggleChoice } =
     useDisclosureList<PlaybackChoice>(null);
-  const automaticRhythmSummary = getBackingRhythmSummary(
+  const barMeter = useAppStore((state) =>
+    part.sessionId
+      ? state.sessions[part.sessionId]?.parts.find(
+          ({ id }) => id === part.partId,
+        )?.barMeter
+      : undefined,
+  );
+  const setPartBarMeter = useAppStore((state) => state.setPartBarMeter);
+  const summarizeRhythm = (selection: RhythmSelection) =>
+    getBackingRhythmSummary(
+      barMeter ? getBarMeterRhythm(barMeter, selection) : selection,
+    );
+  const automaticRhythmSummary = summarizeRhythm(
     getAutomaticRhythmSelection(
       part.automaticRhythm.style,
       part.automaticLengthBeats,
@@ -114,8 +138,9 @@ function ResolvedPartPlaybackDialog({
     part.sessionBackingBand.rhythm.mode === "off"
       ? "Off"
       : part.sessionBackingBand.rhythm.mode === "custom"
-        ? getBackingRhythmSummary(part.sessionBackingBand.rhythm.selection)
+        ? summarizeRhythm(part.sessionBackingBand.rhythm.selection)
         : automaticRhythmSummary;
+  const barMeterLabel = barMeter ? formatBarMeter(barMeter) : "Default";
   const backingNotesPreview = getSourcePreview(part, "backingNotes");
   const rhythmPreview = getSourcePreview(part, "rhythm");
 
@@ -156,6 +181,28 @@ function ResolvedPartPlaybackDialog({
             onChoose={chooseSource}
             onToggle={() => toggleChoice("rhythm")}
           />
+        </DisclosureListGroup>
+      ) : null}
+      {part.sessionId ? (
+        <DisclosureListGroup>
+          <DisclosureListItem
+            ariaLabel={`Time Signature. Current: ${barMeterLabel}`}
+            icon={<Timer />}
+            isOpen={isChoiceOpen("barMeter")}
+            label="Time Signature"
+            panelVariant="menu"
+            preview={barMeterLabel}
+            onToggle={() => toggleChoice("barMeter")}
+          >
+            <BarMeterPicker
+              ariaLabel="Time signature for this bar"
+              value={barMeter}
+              onChange={(nextBarMeter) => {
+                setPartBarMeter(part.sessionId!, part.partId, nextBarMeter);
+                toggleChoice("barMeter");
+              }}
+            />
+          </DisclosureListItem>
         </DisclosureListGroup>
       ) : null}
       <DisclosureListGroup aria-label="Playback" role="group">

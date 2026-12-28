@@ -10,6 +10,7 @@ import {
 } from "@/utils/music-part/partDuration";
 import { formatPartLengthBeats } from "@/utils/music-part/partLength";
 import { getRhythmSelectionRecipe } from "@/utils/rhythm/rhythmConfig";
+import { formatBarMeter } from "@/utils/rhythm/barMeter";
 import { resolvePartBackingBand } from "./resolvePartBackingBand";
 import { getValidAuthoredRomanSymbol } from "./partProgressionAnalysis";
 
@@ -41,7 +42,9 @@ export function getPartLeadSheetSummary(
       : `${
           part.automaticRhythm?.style === "swing" ? "Swing" : "Straight"
         } Session rhythm`;
-  const meterLabel = meterReadout.title;
+  const meterLabel = part.barMeter
+    ? formatBarMeter(part.barMeter)
+    : meterReadout.title;
   const meterDetail = [
     !resolvedBand.rhythm.enabled
       ? "No band rhythm"

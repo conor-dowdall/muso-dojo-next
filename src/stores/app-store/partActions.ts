@@ -19,6 +19,8 @@ import {
 } from "./writeNormalization";
 import { type AppStoreGet, type AppStoreSet, type PartActions } from "./types";
 import { setPartBandSource as applyPartBandSource } from "@/utils/music-part/partBand";
+import { createPartBarTimeline } from "@/utils/music-part/partBarTimeline";
+import { barMetersAreEqual } from "@/utils/rhythm/barMeter";
 
 function resolveTargetSessionId(
   get: AppStoreGet,
@@ -236,6 +238,38 @@ export function createPartActions(
       get().updatePartSettings(sessionId, partId, {
         noteCollectionKey: nextNoteCollectionKey,
       });
+    },
+    setPartBarMeter: (sessionId, partId, barMeter) => {
+      const session = get().sessions[sessionId];
+      const part = findPartById(session, partId);
+
+      if (!session || !part || barMetersAreEqual(part.barMeter, barMeter)) {
+        return;
+      }
+
+      const { entries } = createPartBarTimeline(session.parts);
+      const barNumber = entries.find(
+        (entry) => entry.partId === partId,
+      )?.barNumber;
+      const partIds = new Set(
+        entries
+          .filter((entry) => entry.barNumber === barNumber)
+          .map((entry) => entry.partId),
+      );
+
+      set((state) =>
+        updateSessionById(state, sessionId, (currentSession) => ({
+          ...currentSession,
+          parts: currentSession.parts.map((candidate) => {
+            if (!partIds.has(candidate.id)) return candidate;
+
+            const { barMeter: _replaced, ...withoutBarMeter } = candidate;
+            return barMeter
+              ? { ...withoutBarMeter, barMeter }
+              : withoutBarMeter;
+          }),
+        })),
+      );
     },
     setPartBandSource: (sessionId, partId, role, source) => {
       const part = findPartById(get().sessions[sessionId], partId);

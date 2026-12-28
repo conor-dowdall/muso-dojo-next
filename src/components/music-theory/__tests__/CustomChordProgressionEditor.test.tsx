@@ -58,6 +58,50 @@ describe("CustomChordProgressionEditor", () => {
     );
     await user.click(saveButton);
 
-    expect(onSave).toHaveBeenCalledWith("My Changes", progression, 7);
+    expect(onSave).toHaveBeenCalledWith(
+      "My Changes",
+      progression,
+      7,
+      undefined,
+    );
+  });
+
+  it("gives a bar its own time signature with a position for every beat", async () => {
+    const onSave = vi.fn(() => true);
+    const user = userEvent.setup();
+    render(
+      <CustomChordProgressionEditor
+        initialName="Bridge"
+        initialProgression={progression}
+        onSave={onSave}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Time signature for bar 1. Current: Default",
+      }),
+    );
+    await user.click(await screen.findByRole("button", { name: "7/8" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("group", { name: "Chords in bar 1" }).children,
+      ).toHaveLength(7),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Duplicate bar 1" }));
+    await screen.findByRole("region", { name: "Bar 2" });
+    await user.click(screen.getAllByRole("button", { name: "Add Bar" })[0]!);
+    await screen.findByRole("region", { name: "Bar 3" });
+    await user.click(screen.getByRole("button", { name: "Save progression" }));
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith("Bridge", expect.anything(), 4, [
+        { beats: 7, beatUnit: 8 },
+        { beats: 7, beatUnit: 8 },
+        null,
+      ]),
+    );
   });
 });

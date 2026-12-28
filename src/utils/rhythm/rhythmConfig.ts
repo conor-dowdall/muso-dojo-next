@@ -327,6 +327,7 @@ export function rhythmSelectionsAreEqual(
   const rightRecipe = getRhythmSelectionRecipe(right);
 
   return (
+    leftRecipe.beatLength === rightRecipe.beatLength &&
     leftRecipe.beats === rightRecipe.beats &&
     leftRecipe.groove === rightRecipe.groove &&
     leftRecipe.grouping === rightRecipe.grouping &&

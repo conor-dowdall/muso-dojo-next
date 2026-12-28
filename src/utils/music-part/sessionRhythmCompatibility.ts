@@ -16,6 +16,7 @@ export function getSessionRhythmBarConstraint(
   const splitDurations = parts
     .filter(
       (part) =>
+        !part.barMeter &&
         getPartBandSource(part, "rhythm").mode === "session" &&
         getPartDurationInBars(part.durationInBars) < FULL_BAR_DURATION,
     )

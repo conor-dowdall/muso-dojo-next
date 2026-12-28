@@ -94,6 +94,7 @@ interface AddToSessionDialogProps {
           progressionName?: never;
         }
       | {
+          barMeters?: SavedChordProgression["barMeters"];
           progression: ChordProgression;
           progressionKey?: never;
           progressionName: string;
@@ -270,8 +271,12 @@ export function AddToSessionDialog({
   const selectedNoteCollectionName =
     noteCollection.getDisplayName(noteCollectionKey);
   const progressionRhythmProfile = useMemo(
-    () => getChordProgressionRhythmProfile(progressionInput),
-    [progressionInput],
+    () =>
+      getChordProgressionRhythmProfile(
+        progressionInput,
+        selectedCustomProgression?.barMeters,
+      ),
+    [progressionInput, selectedCustomProgression?.barMeters],
   );
   const rhythmBeatCountConstraint = useMemo(
     () =>
@@ -348,6 +353,7 @@ export function AddToSessionDialog({
             progressionKey: effectiveProgressionSelection.progressionKey,
           }
         : {
+            barMeters: selectedCustomProgression?.barMeters,
             progression: selectedProgression,
             progressionName:
               selectedCustomProgression?.name ?? "Custom Progression",

@@ -36,20 +36,27 @@ import {
   CUSTOM_CHORD_PROGRESSION_MAX_CHORDS_PER_BAR,
   CUSTOM_CHORD_PROGRESSION_MAX_GRID_POSITIONS,
   CUSTOM_CHORD_PROGRESSION_MIN_GRID_POSITIONS,
+  createCustomProgressionBarMeters,
   createCustomProgressionBars,
   createCustomProgressionFromBars,
   customChordProgressionFlatDegrees,
   customChordProgressionSharpDegrees,
+  getCustomProgressionBarPositionCount,
   getCustomProgressionCompatiblePositionCounts,
   normalizeCustomChordProgressionName,
   removeCustomProgressionDraftChord,
   resolveCustomProgressionEditingGridPositionCount,
   selectCustomProgressionBarPosition,
+  setCustomProgressionBarMeter,
   type CustomChordProgressionDraftBar,
 } from "@/utils/music-theory/customChordProgressions";
+import { type SavedChordProgression } from "@/types/custom-chord-progression";
+import { BarMeterPicker } from "@/components/rhythm/BarMeterPicker";
+import { barMetersAreEqual, formatBarMeter } from "@/utils/rhythm/barMeter";
 import styles from "./CustomChordProgressionEditor.module.css";
 
 interface CustomChordProgressionEditorProps {
+  initialBarMeters?: SavedChordProgression["barMeters"];
   initialEditingGridPositionCount?: number;
   initialName?: string;
   initialProgression?: ChordProgression;
@@ -58,6 +65,7 @@ interface CustomChordProgressionEditorProps {
     name: string,
     progression: ChordProgression,
     editingGridPositionCount: number,
+    barMeters: SavedChordProgression["barMeters"],
   ) => boolean;
 }
 
@@ -107,13 +115,17 @@ const tonicBar = {
 
 function cloneBars(bars: readonly CustomChordProgressionDraftBar[]) {
   return bars.map((bar) => ({
+    ...bar,
     chords: bar.chords.map((chord) => ({ ...chord })),
   }));
 }
 
-function getInitialBars(progression: ChordProgression | undefined) {
+function getInitialBars(
+  progression: ChordProgression | undefined,
+  barMeters: SavedChordProgression["barMeters"],
+) {
   return progression
-    ? cloneBars(createCustomProgressionBars(progression) ?? [])
+    ? cloneBars(createCustomProgressionBars(progression, barMeters) ?? [])
     : cloneBars([tonicBar]);
 }
 
@@ -123,6 +135,7 @@ function applySelectedChordDraft(
   positionCount: number,
 ) {
   const clonedBars = bars.map((bar, barIndex) => ({
+    ...bar,
     chords: bar.chords.map((chord, chordIndex) =>
       selectedChord?.kind === "existing" &&
       selectedChord.barIndex === barIndex &&
@@ -145,7 +158,7 @@ function applySelectedChordDraft(
 
   const selection = selectCustomProgressionBarPosition(
     bar,
-    positionCount,
+    getCustomProgressionBarPositionCount(bar, positionCount),
     selectedChord.positionIndex,
   );
   if (!selection?.inserted) return clonedBars;
@@ -180,6 +193,7 @@ function barsAreEqual(
     left.length === right.length &&
     left.every(
       (bar, barIndex) =>
+        barMetersAreEqual(bar.meter, right[barIndex]?.meter) &&
         bar.chords.length === right[barIndex]?.chords.length &&
         bar.chords.every((chord, chordIndex) => {
           const candidate = right[barIndex]?.chords[chordIndex];
@@ -240,13 +254,16 @@ function getChordIndexAtPosition(
 }
 
 export function CustomChordProgressionEditor({
+  initialBarMeters,
   initialEditingGridPositionCount,
   initialName = "",
   initialProgression,
   isNameAvailable = () => true,
   onSave,
 }: CustomChordProgressionEditorProps) {
-  const [initialBars] = useState(() => getInitialBars(initialProgression));
+  const [initialBars] = useState(() =>
+    getInitialBars(initialProgression, initialBarMeters),
+  );
   const [initialPositionCount] = useState(() =>
     resolveCustomProgressionEditingGridPositionCount(
       initialBars,
@@ -260,6 +277,7 @@ export function CustomChordProgressionEditor({
   const [selectedChord, setSelectedChord] = useState<SelectedChord | null>(
     null,
   );
+  const [meterBarIndex, setMeterBarIndex] = useState<number | null>(null);
   const [degreeSpelling, setDegreeSpelling] = useState<DegreeSpelling>("flat");
   const submissionPendingRef = useRef(false);
   const [submissionPending, setSubmissionPending] = useState(false);
@@ -289,7 +307,10 @@ export function CustomChordProgressionEditor({
     progression !== undefined &&
     (initialProgression === undefined || hasChanges);
   const compatiblePositionCounts = useMemo(
-    () => getCustomProgressionCompatiblePositionCounts(bars),
+    () =>
+      getCustomProgressionCompatiblePositionCounts(
+        bars.filter(({ meter }) => !meter),
+      ),
     [bars],
   );
   const positionChoices = Array.from(
@@ -308,6 +329,7 @@ export function CustomChordProgressionEditor({
       cloneBars([tonicBar])[0]!,
     ]);
     setSelectedChord(null);
+    setMeterBarIndex(null);
   };
 
   const updateSelectedChordDraft = (patch: SelectedChordDraftPatch) => {
@@ -322,6 +344,7 @@ export function CustomChordProgressionEditor({
         current.map((bar, barIndex) =>
           barIndex === selectedChord.barIndex
             ? {
+                ...bar,
                 chords: bar.chords.map((chord, chordIndex) =>
                   chordIndex === selectedChord.chordIndex
                     ? { ...chord, ...patch }
@@ -360,7 +383,7 @@ export function CustomChordProgressionEditor({
 
     const selection = selectCustomProgressionBarPosition(
       bar,
-      positionCount,
+      getCustomProgressionBarPositionCount(bar, positionCount),
       selectedChord.positionIndex,
     );
     if (!selection?.inserted) return false;
@@ -435,12 +458,13 @@ export function CustomChordProgressionEditor({
 
     const selection = selectCustomProgressionBarPosition(
       bar,
-      positionCount,
+      getCustomProgressionBarPositionCount(bar, positionCount),
       positionIndex,
     );
     if (!selection) return;
 
     setIsPositionCountOpen(false);
+    setMeterBarIndex(null);
 
     if (
       !selection.inserted &&
@@ -500,6 +524,26 @@ export function CustomChordProgressionEditor({
     setSelectedChord(null);
   };
 
+  const toggleMeterPicker = (barIndex: number) => {
+    closeSelectedChordEditor();
+    setIsPositionCountOpen(false);
+    setMeterBarIndex((current) => (current === barIndex ? null : barIndex));
+  };
+
+  const changeBarMeter = (
+    barIndex: number,
+    meter: CustomChordProgressionDraftBar["meter"],
+  ) => {
+    setBars((current) =>
+      current.map((bar, index) =>
+        index === barIndex
+          ? (setCustomProgressionBarMeter(bar, meter, positionCount) ?? bar)
+          : bar,
+      ),
+    );
+    setMeterBarIndex(null);
+  };
+
   const moveBar = (barIndex: number, direction: "earlier" | "later") => {
     const nextIndex = direction === "earlier" ? barIndex - 1 : barIndex + 1;
     if (nextIndex < 0 || nextIndex >= bars.length) return;
@@ -512,6 +556,7 @@ export function CustomChordProgressionEditor({
       return next;
     });
     setSelectedChord(null);
+    setMeterBarIndex(null);
   };
 
   const duplicateBar = (barIndex: number) => {
@@ -531,6 +576,7 @@ export function CustomChordProgressionEditor({
       ];
     });
     setSelectedChord(null);
+    setMeterBarIndex(null);
   };
 
   const removeBar = (barIndex: number) => {
@@ -540,6 +586,7 @@ export function CustomChordProgressionEditor({
       ),
     );
     setSelectedChord(null);
+    setMeterBarIndex(null);
     if (bars.length === 1) setIsPositionCountOpen(false);
   };
 
@@ -557,7 +604,12 @@ export function CustomChordProgressionEditor({
     submissionPendingRef.current = true;
     setSubmissionPending(true);
     try {
-      const wasSaved = onSave(normalizedName, progression, positionCount);
+      const wasSaved = onSave(
+        normalizedName,
+        progression,
+        positionCount,
+        createCustomProgressionBarMeters(savableBars),
+      );
 
       if (!wasSaved) {
         submissionPendingRef.current = false;
@@ -610,6 +662,7 @@ export function CustomChordProgressionEditor({
               preview={formatPositionCount(positionCount)}
               onToggle={() => {
                 closeSelectedChordEditor();
+                setMeterBarIndex(null);
                 setIsPositionCountOpen((current) => !current);
               }}
             >
@@ -649,16 +702,23 @@ export function CustomChordProgressionEditor({
 
           <div className={styles.barList}>
             {bars.map((bar, barIndex) => {
+              const barPositionCount = getCustomProgressionBarPositionCount(
+                bar,
+                positionCount,
+              );
+              const meterLabel = bar.meter
+                ? formatBarMeter(bar.meter)
+                : undefined;
               let elapsedDurationInBars = 0;
               const chordStartPositionIndexes = bar.chords.map((chord) => {
                 const startPositionIndex = Math.round(
-                  elapsedDurationInBars * positionCount,
+                  elapsedDurationInBars * barPositionCount,
                 );
                 elapsedDurationInBars += chord.durationInBars;
                 return startPositionIndex;
               });
               const barGridStyle = {
-                "--custom-progression-grid-columns": positionCount,
+                "--custom-progression-grid-columns": barPositionCount,
               } as CSSProperties;
 
               return (
@@ -670,9 +730,18 @@ export function CustomChordProgressionEditor({
                   <ControlHeader
                     className={styles.barHeader}
                     primary={
-                      <span aria-hidden="true" className={styles.barNumber}>
-                        {formatBarNumber(barIndex)}
-                      </span>
+                      <ControlHeaderCluster gap="cluster">
+                        <span aria-hidden="true" className={styles.barNumber}>
+                          {formatBarNumber(barIndex)}
+                        </span>
+                        <Button
+                          aria-expanded={meterBarIndex === barIndex}
+                          aria-label={`Time signature for bar ${barIndex + 1}. Current: ${meterLabel ?? "Default"}`}
+                          label={meterLabel ?? "Time"}
+                          size="sm"
+                          onClick={() => toggleMeterPicker(barIndex)}
+                        />
+                      </ControlHeaderCluster>
                     }
                     actions={
                       <ControlHeaderCluster gap="cluster">
@@ -720,6 +789,23 @@ export function CustomChordProgressionEditor({
                     }
                   />
 
+                  {meterBarIndex === barIndex ? (
+                    <div className={styles.meterEditor}>
+                      <BarMeterPicker
+                        ariaLabel={`Time signature choices for bar ${barIndex + 1}`}
+                        isAvailable={(meter) =>
+                          setCustomProgressionBarMeter(
+                            bar,
+                            meter,
+                            positionCount,
+                          ) !== undefined
+                        }
+                        value={bar.meter}
+                        onChange={(meter) => changeBarMeter(barIndex, meter)}
+                      />
+                    </div>
+                  ) : null}
+
                   <div
                     aria-label={`Chords in bar ${barIndex + 1}`}
                     className={styles.chordPositionGrid}
@@ -727,7 +813,7 @@ export function CustomChordProgressionEditor({
                     style={barGridStyle}
                   >
                     {positionChoices
-                      .slice(0, positionCount)
+                      .slice(0, barPositionCount)
                       .map((_, positionIndex) => {
                         const chordStartIndex =
                           chordStartPositionIndexes.indexOf(positionIndex);
