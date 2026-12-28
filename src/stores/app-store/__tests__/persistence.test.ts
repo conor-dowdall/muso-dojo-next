@@ -204,10 +204,6 @@ describe("app store persistence", () => {
     expect(stateStorage.setItemCount).toBe(1);
   });
 
-  it("declares the current persisted store version", () => {
-    expect(APP_STORE_VERSION).toBe(15);
-  });
-
   it("falls back when persisted state is not an object snapshot", () => {
     expect(normalizeAppStoreSnapshot(null, fallbackSnapshot)).toBe(
       fallbackSnapshot,

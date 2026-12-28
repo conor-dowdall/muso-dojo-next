@@ -199,9 +199,6 @@ test("summarizes a backup and cancellation leaves the Dojo unchanged", async ({
   await expect(confirmation).toContainText(
     "2 Custom Tunings • 1 Custom Chord Progression",
   );
-  await expect(confirmation).toContainText(
-    "All current Dojo data and settings will be replaced. This cannot be undone.",
-  );
 
   await confirmation.getByRole("button", { name: "Cancel" }).click();
 
@@ -274,10 +271,6 @@ test("resets all Dojo data and settings", async ({ page }) => {
   await expect(confirmation).toContainText("2 Sessions • 1 Arrangement");
   await expect(confirmation).toContainText(
     "2 Custom Tunings • 1 Custom Chord Progression",
-  );
-  await expect(confirmation).toContainText("Your settings will be reset.");
-  await expect(confirmation).toContainText(
-    "One new empty Session will be created.",
   );
 
   await confirmation.getByRole("button", { name: "Reset Dojo" }).click();

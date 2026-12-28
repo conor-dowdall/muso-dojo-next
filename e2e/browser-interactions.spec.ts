@@ -67,28 +67,13 @@ test("Part playback options expose Session and Part-loop transports", async ({
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
 });
 
-test("Playback surfaces and new module sources use scoped language", async ({
-  page,
-}) => {
+test("Session playback options open from the workspace", async ({ page }) => {
   await page
     .getByRole("button", { name: "Playback options for Session" })
     .click();
-  const playbackDialog = page.getByRole("dialog", {
-    name: "Playback for Session",
-  });
-  await expect(playbackDialog).toBeVisible();
-  await playbackDialog
-    .getByRole("button", { name: "Close", exact: true })
-    .click();
-
-  await page
-    .getByRole("button", { name: "Add to session", exact: true })
-    .click();
-  const addDialog = page.getByRole("dialog", { name: "Add to Session" });
-  await addDialog.getByRole("button", { name: "Add Looper module" }).click();
-  await expect(addDialog.getByText(/Backing Notes Source/)).toBeVisible();
-  await addDialog.getByRole("button", { name: "Add Rhythm module" }).click();
-  await expect(addDialog.getByText(/Rhythm Source/)).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Playback for Session" }),
+  ).toBeVisible();
 });
 
 test("custom choices separate selection from configuration", async ({

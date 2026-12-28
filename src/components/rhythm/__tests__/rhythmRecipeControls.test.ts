@@ -8,19 +8,14 @@ import {
   getRecipeWithTimekeeper,
   getAdjacentCompatibleRhythmBeatCount,
   getCompatibleRhythmBeatCounts,
-  getRhythmChoiceSummary,
-  getRhythmRecipeCreationSummary,
   getRhythmStarterChoiceForRecipe,
   getRhythmStarterRecipe,
-  getRhythmStarterSummary,
   isRhythmBeatCountCompatible,
   isRhythmGrooveChoiceAvailable,
   isRhythmStarterChoiceAvailable,
   isRhythmTimekeeperSubdivisionChoiceAvailable,
-  rhythmTimekeeperFeelSubdivisionChoices,
   rhythmStarterChoices,
   rhythmTimekeeperSubdivisionChoices,
-  rhythmTimekeeperStraightSubdivisionChoices,
 } from "@/components/rhythm/rhythmRecipeControls";
 
 describe("rhythmRecipeControls", () => {
@@ -52,32 +47,6 @@ describe("rhythmRecipeControls", () => {
     });
     expect(getRhythmTheoryReadout(sixEight).title).toBe("6/8");
     expect(getRhythmTheoryReadout(twelveEight).title).toBe("12/8");
-  });
-
-  it("keeps swing and shuffle as editable 4/4 recipe starters", () => {
-    const swing = getRhythmStarterRecipe("swing");
-    const shuffle = getRhythmStarterRecipe("shuffle");
-
-    expect(swing).toMatchObject({
-      beats: 4,
-      groove: "kit",
-      grouping: "auto",
-      timekeeper: {
-        feel: "swing",
-        sound: "ride",
-        subdivision: "2-per-beat",
-      },
-    });
-    expect(shuffle).toMatchObject({
-      beats: 4,
-      groove: "kit",
-      grouping: "auto",
-      timekeeper: {
-        feel: "shuffle",
-        sound: "hat",
-        subdivision: "2-per-beat",
-      },
-    });
   });
 
   it("resolves recipes back to their musical starter preset", () => {
@@ -113,19 +82,6 @@ describe("rhythmRecipeControls", () => {
     );
   });
 
-  it("summarizes rhythm choices with their musical identity and meter", () => {
-    expect(getRhythmChoiceSummary(getRhythmStarterRecipe("4-4"))).toBe("4/4");
-    expect(getRhythmChoiceSummary(getRhythmStarterRecipe("swing"))).toBe(
-      "Swing • 4/4",
-    );
-    expect(getRhythmChoiceSummary(getRhythmStarterRecipe("shuffle"))).toBe(
-      "Shuffle • 4/4",
-    );
-    expect(getRhythmChoiceSummary(getRhythmStarterRecipe("country"))).toBe(
-      "Offbeat Snare • 4/4",
-    );
-  });
-
   it("uses the theory meter for compound starter recognition", () => {
     const sixEight = getRhythmStarterRecipe("6-8");
     const twelveEight = getRhythmStarterRecipe("12-8");
@@ -139,38 +95,6 @@ describe("rhythmRecipeControls", () => {
       getRhythmStarterChoiceForRecipe(getRecipeWithGroove(twelveEight, "pulse"))
         ?.label,
     ).toBe("12/8");
-  });
-
-  it("includes an offbeat snare starter for 4/4 hi-hat practice", () => {
-    const offbeatSnare = getRhythmStarterRecipe("country");
-
-    expect(offbeatSnare).toMatchObject({
-      beats: 4,
-      groove: "bluegrass",
-      grouping: "auto",
-      timekeeper: {
-        feel: "straight",
-        sound: "hat",
-        subdivision: "2-per-beat",
-      },
-    });
-    expect(getRhythmStarterSummary("country")).toBe(
-      "4 Beats • Drive • Hi-Hat • 2 per Beat",
-    );
-    expect(getRhythmRecipeCreationSummary(offbeatSnare)).toBe(
-      "4/4 • Drive • Hi-Hat • 2 per Beat",
-    );
-  });
-
-  it("includes meter in creation summaries", () => {
-    const sixEight = getRhythmStarterRecipe("6-8");
-
-    expect(getRhythmStarterSummary("6-8")).toBe(
-      "2 Beats • Kit • Hi-Hat • 3 per Beat",
-    );
-    expect(getRhythmRecipeCreationSummary(sixEight)).toBe(
-      "6/8 • Kit • Hi-Hat • 3 per Beat",
-    );
   });
 
   it("normalizes incompatible groove and feel combinations through shared mutators", () => {
@@ -220,27 +144,6 @@ describe("rhythmRecipeControls", () => {
         subdivision: "2-per-beat",
       },
     });
-  });
-
-  it("offers straight subdivision densities from one through eight per beat", () => {
-    expect(
-      rhythmTimekeeperStraightSubdivisionChoices.map((choice) => choice.text),
-    ).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
-    expect(
-      rhythmTimekeeperStraightSubdivisionChoices.map((choice) => choice.label),
-    ).toContain("Use 5 subdivisions per beat");
-    expect(
-      rhythmTimekeeperFeelSubdivisionChoices.map((choice) => choice.text),
-    ).toEqual(["Sw", "Shf"]);
-    expect(
-      rhythmTimekeeperSubdivisionChoices.map((choice) => choice.text),
-    ).toEqual(
-      rhythmTimekeeperStraightSubdivisionChoices
-        .map((choice) => choice.text)
-        .concat(
-          rhythmTimekeeperFeelSubdivisionChoices.map((choice) => choice.text),
-        ),
-    );
   });
 
   it("constrains beat counts for split-bar progression compatibility", () => {

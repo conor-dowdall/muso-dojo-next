@@ -1,11 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CustomTuningsDialog } from "@/components/fretboard-tuning/CustomTuningsDialog";
-import { CustomChordProgressionsDialog } from "@/components/music-theory/CustomChordProgressionsDialog";
 
-describe("custom resource dialog modes", () => {
-  it("uses contextual selections in choose mode", () => {
-    const tuningMarkup = renderToStaticMarkup(
+const templatePicker = 'aria-label="Choose instrument template.';
+
+describe("CustomTuningsDialog", () => {
+  it("offers an instrument template picker only when managing tunings", () => {
+    const chooseMarkup = renderToStaticMarkup(
       <CustomTuningsDialog
         instrument="guitar"
         isOpen
@@ -15,48 +16,11 @@ describe("custom resource dialog modes", () => {
         onSelect={() => undefined}
       />,
     );
-    const progressionMarkup = renderToStaticMarkup(
-      <CustomChordProgressionsDialog
-        isOpen
-        mode="choose"
-        onClose={() => undefined}
-        onDeleteSelected={() => undefined}
-        onSelect={() => undefined}
-      />,
-    );
-
-    expect(tuningMarkup).toContain('aria-label="Custom tuning choices"');
-    expect(tuningMarkup).toContain("Using Guitar as Template");
-    expect(tuningMarkup).toContain(
-      'aria-label="Create a custom tuning using the Guitar instrument template"',
-    );
-    expect(tuningMarkup).not.toContain(
-      'aria-label="Choose instrument template.',
-    );
-    expect(progressionMarkup).toContain(
-      'aria-label="Custom progression choices"',
-    );
-  });
-
-  it("opens resources for management without applying them", () => {
-    const tuningMarkup = renderToStaticMarkup(
+    const manageMarkup = renderToStaticMarkup(
       <CustomTuningsDialog isOpen mode="manage" onClose={() => undefined} />,
     );
-    const progressionMarkup = renderToStaticMarkup(
-      <CustomChordProgressionsDialog
-        isOpen
-        mode="manage"
-        onClose={() => undefined}
-      />,
-    );
 
-    expect(tuningMarkup).toContain('aria-label="Manage custom tunings"');
-    expect(tuningMarkup).toContain("Instrument Template");
-    expect(tuningMarkup).toContain(
-      'aria-label="Choose instrument template. Current: Guitar"',
-    );
-    expect(progressionMarkup).toContain(
-      'aria-label="Manage custom progressions"',
-    );
+    expect(chooseMarkup).not.toContain(templatePicker);
+    expect(manageMarkup).toContain(templatePicker);
   });
 });

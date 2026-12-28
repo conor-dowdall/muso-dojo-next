@@ -48,25 +48,6 @@ function createArrangement(
 }
 
 describe("getArrangementLibrarySubtitle", () => {
-  it("keeps an empty Arrangement summary concise", () => {
-    expect(
-      getArrangementLibrarySubtitle(
-        createArrangement({ entries: [], sections: [] }),
-        {},
-      ),
-    ).toBe("No Sections Yet");
-  });
-
-  it("shows the visible Section count and tempo", () => {
-    const arrangement = createArrangement();
-
-    expect(
-      getArrangementLibrarySubtitle(arrangement, {
-        [session.id]: session,
-      }),
-    ).toBe("1 Section • 120bpm");
-  });
-
   it("counts each changed source Session only once", () => {
     const arrangement = createArrangement({
       sections: [

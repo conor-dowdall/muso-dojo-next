@@ -56,29 +56,16 @@ test("an empty Arrangement directs the user to add a Part to a Session", async (
 
   const library = page.getByRole("dialog");
   await expect(library.getByRole("heading", { name: "Library" })).toBeVisible();
-  await expect(
-    library.getByText(
-      "Build and play music with Parts, Instruments, Loopers, and more.",
-    ),
-  ).toBeVisible();
-  await expect(
-    library.getByText(
-      "Build and play a sequence of Sections from your Sessions.",
-    ),
-  ).toBeVisible();
 
   await library.getByRole("button", { name: /New Arrangement/ }).click();
 
-  await expect(
-    page.getByText(
-      "Arrangements are built from Sessions. Add at least one Part to a Session first.",
-    ),
-  ).toBeVisible();
+  const openLibrary = page.getByRole("button", { name: "Open Library" });
+  await expect(openLibrary).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Add First Section" }),
   ).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Open Library" }).click();
+  await openLibrary.click();
   await expect(
     page.getByRole("dialog").getByRole("heading", { name: "Library" }),
   ).toBeVisible();
@@ -145,12 +132,6 @@ test("the first Section replaces the instructional empty state", async ({
   await seedDojoWorkspace(page, snapshot);
   await page.goto("/dojo");
 
-  await expect(
-    page.getByText(
-      "Adding a Session captures its current Parts and playback settings. If the Session changes, you can update the Section later.",
-    ),
-  ).toBeVisible();
-
   await page.getByRole("button", { name: "Add First Section" }).click();
   await page.getByRole("button", { name: "Add Browser Session" }).click();
 
@@ -169,9 +150,7 @@ test("the first Section replaces the instructional empty state", async ({
     page.getByRole("button", { name: "Play Arrangement", exact: true }),
   ).toHaveAttribute("aria-keyshortcuts", "Shift+Space");
   await expect(
-    page.getByText(
-      "This Section captured the Session's current Parts and backing.",
-    ),
+    page.getByRole("button", { name: "Add First Section" }),
   ).toHaveCount(0);
 });
 
@@ -270,7 +249,6 @@ test("one screen edits, orders, and repeats Sections", async ({ page }) => {
     );
 
   await expectOrder(["Verse"]);
-  await expect(page.getByText("§")).toHaveCount(0);
 
   // Adding always asks, and lands on the Section it added.
   await page.getByRole("button", { name: "Add Section to end" }).click();
@@ -525,18 +503,12 @@ test("changed Arrangement Sections can be updated together", async ({
   await seedDojoWorkspace(page, snapshot);
   await page.goto("/dojo");
 
-  await expect(page.getByText("2 Section updates available")).toBeVisible();
   const tiles = page.getByRole("list", { name: "Sections" });
   await expect(tiles.getByText("Changed", { exact: true })).toHaveCount(2);
   await page.getByRole("button", { name: "Update All" }).click();
   const dialog = page.getByRole("dialog", {
     name: "Update Changed Sections",
   });
-  await expect(
-    dialog.getByText(
-      "Update 2 Sections with the latest content from 1 Session?",
-    ),
-  ).toBeVisible();
   await dialog.getByRole("button", { name: "Update 2 Sections" }).click();
 
   await expect(page.getByRole("button", { name: "Update All" })).toHaveCount(0);

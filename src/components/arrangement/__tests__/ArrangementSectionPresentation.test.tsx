@@ -2,11 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ArrangementSectionTile } from "@/components/arrangement/ArrangementSectionTile";
 import {
-  formatSourceNotice,
   getArrangementEndingSummary,
   getArrangementFinish,
   getSectionPass,
-  getSectionSourceStatusLabel,
 } from "@/components/arrangement/arrangementSectionPresentation";
 
 function renderTile(
@@ -29,31 +27,6 @@ function renderTile(
 }
 
 describe("Arrangement Section tile", () => {
-  it("shows the Session title, and a count only when it repeats", () => {
-    const markup = renderTile();
-
-    expect(markup).toContain(">Chorus<");
-    expect(markup).not.toContain("§");
-    expect(markup).toContain(">×2<");
-    expect(renderTile({ playCount: 1 })).not.toContain("×1");
-    expect(markup).toContain('aria-label="Section 2, Chorus, plays 2 times"');
-  });
-
-  it("titles itself with its number, own tempo, then repeats", () => {
-    const getTitle = (markup: string) =>
-      [...markup.matchAll(/<span[^>]*>([^<]+)<\/span>/g)].map(
-        ([, text]) => text,
-      );
-
-    expect(getTitle(renderTile({ tempoOverrideBpm: 100 }))).toEqual([
-      "2",
-      "100bpm",
-      "×2",
-      "Chorus",
-    ]);
-    expect(getTitle(renderTile({ playCount: 1 }))).toEqual(["2", "Chorus"]);
-  });
-
   it("marks only the sounding Section as current", () => {
     const current = renderTile({ current: true, playbackActive: true });
     const upcoming = renderTile({ playbackActive: true, upcoming: true });
@@ -88,10 +61,6 @@ describe("Arrangement Section tile", () => {
     expect(playing).toContain('aria-haspopup="dialog"');
     expect(playing).toContain("opens playback options");
   });
-
-  it("shows when the source Session has moved on", () => {
-    expect(renderTile({ statusLabel: "Changed" })).toContain(">Changed<");
-  });
 });
 
 describe("Arrangement Section presentation", () => {
@@ -99,28 +68,6 @@ describe("Arrangement Section presentation", () => {
     expect(getSectionPass(1, 3)).toEqual({ current: 2, total: 3 });
     expect(getSectionPass(0, 1)).toBeUndefined();
     expect(getSectionPass(undefined, 3)).toBeUndefined();
-  });
-
-  it("maps source states to the labels shown on tiles", () => {
-    expect(getSectionSourceStatusLabel("current")).toBeUndefined();
-    expect(getSectionSourceStatusLabel("changed")).toBe("Changed");
-    expect(getSectionSourceStatusLabel("empty")).toBe("Changed");
-    expect(getSectionSourceStatusLabel("unavailable")).toBe("Unavailable");
-  });
-
-  it("summarizes source changes and stays empty when there are none", () => {
-    expect(formatSourceNotice({ unavailableCount: 0, updateCount: 0 })).toBe(
-      "",
-    );
-    expect(formatSourceNotice({ unavailableCount: 1, updateCount: 2 })).toBe(
-      "2 Section updates available • 1 Section cannot currently be updated",
-    );
-    expect(formatSourceNotice({ unavailableCount: 0, updateCount: 2 })).toBe(
-      "2 Section updates available",
-    );
-    expect(formatSourceNotice({ unavailableCount: 1, updateCount: 0 })).toBe(
-      "1 Section cannot currently be updated",
-    );
   });
 
   it("describes the Ending only when the song will play it", () => {

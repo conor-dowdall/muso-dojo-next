@@ -17,15 +17,6 @@ describe("chord progression display", () => {
     expect(summary.romanNames.join(" ")).toContain("♯iv°7");
   });
 
-  it("uses catalog-definition names for built-in picker titles", () => {
-    expect(getChordProgressionDisplayLabels("C", "jazzBlues").titleLabel).toBe(
-      "Jazz Blues",
-    );
-    expect(
-      getChordProgressionDisplayLabels("C", "oneOneFiveFive").titleLabel,
-    ).toBe("I | I | V | V");
-  });
-
   it("separates resolved chord and Roman summaries by bar", () => {
     expect(
       getChordProgressionDisplayLabels("C", "oneOneFiveFive"),

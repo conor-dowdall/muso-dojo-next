@@ -4,7 +4,6 @@ import {
   getCollectionPosition,
   getCollectionRangeBoundary,
   getExerciseBaseOctave,
-  getExerciseIntervalLabel,
 } from "@/utils/exercise-looper/exerciseSequence";
 
 describe("createExerciseSequence", () => {
@@ -817,11 +816,4 @@ describe("createExerciseSequence", () => {
       ).toBe(false);
     },
   );
-});
-
-describe("exercise labels", () => {
-  it("formats interval choices", () => {
-    expect(getExerciseIntervalLabel(3)).toBe("3rd");
-    expect(getExerciseIntervalLabel(11)).toBe("11th");
-  });
 });

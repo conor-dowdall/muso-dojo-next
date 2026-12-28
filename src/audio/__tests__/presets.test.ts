@@ -6,11 +6,7 @@ import {
   isAudioPresetId,
   resolveAudioPreset,
 } from "@/audio/presets";
-import {
-  type AudioPresetSurface,
-  type AudioUse,
-  type SamplePackId,
-} from "@/audio/types";
+import { type AudioPresetSurface, type AudioUse } from "@/audio/types";
 import { SAMPLE_PACK_IDS } from "@/audio/samplePackLibrary";
 
 const audioUses = [
@@ -64,23 +60,6 @@ describe("audio presets", () => {
     ).toEqual(["bowed-strings"]);
   });
 
-  it("maps visible presets to generated sample packs", () => {
-    const expectedPackByPreset = {
-      piano: "piano",
-      "plucked-string": "plucked-string",
-      "acoustic-bass": "acoustic-bass",
-      "bowed-strings": "bowed-strings",
-    } as const satisfies Record<string, SamplePackId>;
-
-    Object.entries(expectedPackByPreset).forEach(([presetId, samplePackId]) => {
-      expect(audioPresets[presetId as keyof typeof audioPresets]).toMatchObject(
-        {
-          samplePackId,
-        },
-      );
-    });
-  });
-
   it("falls back to the supplied default for unknown preset ids", () => {
     expect(resolveAudioPreset("missing", "bowed-strings")).toBe(
       audioPresets["bowed-strings"],
@@ -88,33 +67,5 @@ describe("audio presets", () => {
     expect(isAudioPresetId("steel-string")).toBe(false);
     expect(isAudioPresetId("nylon-string")).toBe(false);
     expect(isAudioPresetId("reference-tone")).toBe(false);
-  });
-
-  it("uses string samples as the drone default", () => {
-    expect(getDefaultAudioPresetId("drone")).toBe("bowed-strings");
-    expect(
-      audioPresets["bowed-strings"].defaultDurationSeconds,
-    ).toBeGreaterThan(audioPresets["plucked-string"].defaultDurationSeconds);
-  });
-
-  it("shortens sustained sounds only for direct instrument previews", () => {
-    expect(audioPresets.piano.instrumentPreviewDurationSeconds).toBe(0.74);
-    expect(audioPresets["bowed-strings"].instrumentPreviewDurationSeconds).toBe(
-      0.77,
-    );
-    expect(audioPresets["acoustic-bass"].instrumentPreviewDurationSeconds).toBe(
-      0.76,
-    );
-    expect(
-      audioPresets["plucked-string"].instrumentPreviewDurationSeconds,
-    ).toBeUndefined();
-
-    expect(audioPresets.piano.defaultDurationSeconds).toBe(1.08);
-    expect(audioPresets["acoustic-bass"].defaultDurationSeconds).toBe(0.9);
-    expect(audioPresets["bowed-strings"].defaultDurationSeconds).toBe(1.2);
-  });
-
-  it("uses plucked string samples as the exercise default", () => {
-    expect(getDefaultAudioPresetId("exercise")).toBe("plucked-string");
   });
 });

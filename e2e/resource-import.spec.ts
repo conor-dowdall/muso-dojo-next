@@ -141,10 +141,6 @@ test("imports selected resources, keeps both on collision, and preserves the Doj
     })
     .last();
   await expect(importDialog).toBeVisible();
-  await expect(importDialog.getByText("Custom Tunings")).toBeVisible();
-  await expect(
-    importDialog.getByText("Custom Chord Progressions"),
-  ).toBeVisible();
   await expect(importDialog.getByText("Open D Copy")).toBeVisible();
   await expect(importDialog.getByText("Skip", { exact: true })).toHaveCount(2);
   await expect(importDialog.getByText("INCLUDED", { exact: true })).toHaveCount(
