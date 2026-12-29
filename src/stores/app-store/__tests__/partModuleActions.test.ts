@@ -143,7 +143,6 @@ describe("part module app store actions", () => {
     }
 
     store.getState().setRhythmRecipe(sessionId, partId, moduleId, {
-      beats: 7,
       groove: "pulse",
       grouping: "3+4",
       timekeeper: {
@@ -164,7 +163,6 @@ describe("part module app store actions", () => {
       id: moduleId,
       rhythm: {
         recipe: {
-          beats: 7,
           groove: "pulse",
           grouping: "3+4",
           timekeeper: {
@@ -214,65 +212,6 @@ describe("part module app store actions", () => {
 
     expect(store.getState().sessions[sessionId]?.parts[0]).toMatchObject({
       band: { rhythm: { mode: "session" } },
-    });
-  });
-
-  it("preserves an explicit Rhythm length when adding it to a Part", () => {
-    const store = createTestStore({
-      activeWorkspace: { kind: "session", id: sessionId },
-      arrangements: {},
-      activeSessionId: sessionId,
-      dojoSettings: {},
-      sessions: {
-        [sessionId]: {
-          id: sessionId,
-          name: "Store Test Session",
-          lastModified: "2026-01-01T00:00:00.000Z",
-          workspaceViewMode: "session",
-          parts: [
-            {
-              id: partId,
-              durationInBars: 0.5,
-              rootNote: "C",
-              noteCollectionKey: "major",
-              modules: [],
-            },
-          ],
-        },
-      },
-    });
-
-    const moduleId = store.getState().addPartModule(sessionId, partId, {
-      type: "rhythm",
-      settings: {
-        rhythm: {
-          recipe: {
-            beats: 6,
-            groove: "kit",
-            grouping: "auto",
-            timekeeper: {
-              feel: "straight",
-              sound: "hat",
-              subdivision: "2-per-beat",
-            },
-          },
-          source: "recipe",
-        },
-      },
-    });
-    const partModule = store
-      .getState()
-      .sessions[sessionId]?.parts[0]?.modules.find(
-        (candidate) => candidate.id === moduleId,
-      );
-
-    expect(partModule).toMatchObject({
-      rhythm: {
-        recipe: {
-          beats: 6,
-        },
-      },
-      type: "rhythm",
     });
   });
 

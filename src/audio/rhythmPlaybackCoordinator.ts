@@ -105,8 +105,6 @@ export function rhythmPatternsAreEqual(
   return (
     left.ppq === right.ppq &&
     left.cycleTicks === right.cycleTicks &&
-    left.meter.beats === right.meter.beats &&
-    left.meter.beatUnit === right.meter.beatUnit &&
     left.swing?.ratio === right.swing?.ratio &&
     left.swing?.unitTicks === right.swing?.unitTicks &&
     left.hits.length === right.hits.length &&

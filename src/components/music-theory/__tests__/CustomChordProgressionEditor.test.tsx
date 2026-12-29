@@ -21,7 +21,7 @@ const progression = {
 } as const;
 
 describe("CustomChordProgressionEditor", () => {
-  it("saves an editing grid change even when no chord uses its positions", async () => {
+  it("saves a change of chord places even when no chord uses them", async () => {
     const onSave = vi.fn(() => true);
     const user = userEvent.setup();
     Object.defineProperty(window, "scheduler", {
@@ -44,12 +44,12 @@ describe("CustomChordProgressionEditor", () => {
 
     await user.click(
       screen.getByRole("button", {
-        name: "Editing grid. Current: 6 positions per bar",
+        name: "Chord Places per Bar. Current: 6",
       }),
     );
     await user.click(
       await screen.findByRole("button", {
-        name: "Use an editing grid with 7 positions per bar",
+        name: "Use 7 chord places per bar",
       }),
     );
 
@@ -77,9 +77,20 @@ describe("CustomChordProgressionEditor", () => {
       />,
     );
 
+    expect(
+      screen.queryByRole("button", { name: /^Time signature for bar 1/ }),
+    ).toBeNull();
     await user.click(
       screen.getByRole("button", {
-        name: "Time signature for bar 1. Current: Default",
+        name: "Time Signature. Current: Same Throughout",
+      }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /^Changes Between Bars/ }),
+    );
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Time signature for bar 1. Current: Same as Session",
       }),
     );
     await user.click(await screen.findByRole("button", { name: "7/8" }));
@@ -102,6 +113,38 @@ describe("CustomChordProgressionEditor", () => {
         { beats: 7, beatUnit: 8 },
         null,
       ]),
+    );
+  });
+
+  it("clears time signatures when they are the same throughout", async () => {
+    const onSave = vi.fn(() => true);
+    const user = userEvent.setup();
+    render(
+      <CustomChordProgressionEditor
+        initialBarMeters={[{ beats: 7, beatUnit: 8 }]}
+        initialName="Bridge"
+        initialProgression={progression}
+        onSave={onSave}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Time Signature. Current: Changes Between Bars",
+      }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /^Same Throughout/ }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("group", { name: "Chords in bar 1" }).children,
+      ).toHaveLength(4),
+    );
+    await user.click(screen.getByRole("button", { name: "Save progression" }));
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith("Bridge", progression, 4, undefined),
     );
   });
 });

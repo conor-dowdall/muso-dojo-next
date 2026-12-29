@@ -4,9 +4,10 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRhythmPlayback } from "@/hooks/audio/useRhythmPlayback";
 import {
-  DEFAULT_RHYTHM_SELECTION,
-  type RhythmSelection,
-} from "@/utils/rhythm/rhythmConfig";
+  DEFAULT_RHYTHM_RECIPE,
+  fitRhythmToBeats,
+  type FittedRhythm,
+} from "@/data/rhythmPresets";
 
 const mocks = vi.hoisted(() => {
   const listeners = new Set<() => void>();
@@ -72,16 +73,12 @@ function activeSnapshot(owner: "manual" | "part-sequence" = "manual") {
   };
 }
 
-function withTimekeeperSound(sound: "hat" | "ride"): RhythmSelection {
+const defaultRhythm = fitRhythmToBeats(DEFAULT_RHYTHM_RECIPE, 4);
+
+function withTimekeeperSound(sound: "hat" | "ride"): FittedRhythm {
   return {
-    recipe: {
-      ...DEFAULT_RHYTHM_SELECTION.recipe,
-      timekeeper: {
-        ...DEFAULT_RHYTHM_SELECTION.recipe.timekeeper,
-        sound,
-      },
-    },
-    source: "recipe",
+    ...defaultRhythm,
+    timekeeper: { ...defaultRhythm.timekeeper, sound },
   };
 }
 
@@ -90,7 +87,7 @@ describe("useRhythmPlayback", () => {
     const { result } = renderHook(() =>
       useRhythmPlayback({
         id: "rhythm",
-        rhythm: DEFAULT_RHYTHM_SELECTION,
+        rhythm: defaultRhythm,
         tempoBpm: 120,
       }),
     );
@@ -116,7 +113,7 @@ describe("useRhythmPlayback", () => {
       ({ tempoBpm }) =>
         useRhythmPlayback({
           id: "rhythm",
-          rhythm: DEFAULT_RHYTHM_SELECTION,
+          rhythm: defaultRhythm,
           tempoBpm,
         }),
       { initialProps: { tempoBpm: 120 } },
@@ -151,6 +148,23 @@ describe("useRhythmPlayback", () => {
     expect(mocks.beatTransportCoordinator.startRhythm).not.toHaveBeenCalled();
   });
 
+  it("restarts when the bar becomes longer", () => {
+    mocks.setSnapshot(activeSnapshot());
+    const { rerender } = renderHook(
+      ({ beats }) =>
+        useRhythmPlayback({
+          id: "rhythm",
+          rhythm: fitRhythmToBeats(DEFAULT_RHYTHM_RECIPE, beats),
+          tempoBpm: 120,
+        }),
+      { initialProps: { beats: 3 } },
+    );
+
+    rerender({ beats: 4 });
+
+    expect(mocks.beatTransportCoordinator.startRhythm).toHaveBeenCalledOnce();
+  });
+
   it("replaces a pending manual start with the latest settings", () => {
     mocks.setSnapshot({
       pendingIds: ["rhythm"],
@@ -162,7 +176,7 @@ describe("useRhythmPlayback", () => {
       ({ tempoBpm }) =>
         useRhythmPlayback({
           id: "rhythm",
-          rhythm: DEFAULT_RHYTHM_SELECTION,
+          rhythm: defaultRhythm,
           tempoBpm,
         }),
       { initialProps: { tempoBpm: 120 } },
@@ -199,7 +213,7 @@ describe("useRhythmPlayback", () => {
     const { result } = renderHook(() =>
       useRhythmPlayback({
         id: "rhythm",
-        rhythm: DEFAULT_RHYTHM_SELECTION,
+        rhythm: defaultRhythm,
         tempoBpm: 120,
       }),
     );

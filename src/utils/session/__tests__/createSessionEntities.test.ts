@@ -49,7 +49,6 @@ describe("createSessionEntities", () => {
     expect(part.modules[3]).toMatchObject({
       rhythm: {
         recipe: {
-          beats: 4,
           groove: "kit",
           grouping: "auto",
           timekeeper: {
@@ -90,27 +89,6 @@ describe("createSessionEntities", () => {
     });
   });
 
-  it("applies representable Part durations to default Rhythm modules", () => {
-    const part = createDefaultMusicPartConfig({
-      durationInBars: 0.5,
-      moduleRequests: [{ type: "rhythm" }],
-    });
-
-    expect(part).toMatchObject({
-      durationInBars: 0.5,
-      modules: [
-        {
-          rhythm: {
-            recipe: {
-              beats: 2,
-            },
-          },
-          type: "rhythm",
-        },
-      ],
-    });
-  });
-
   it("uses custom rhythm creation defaults", () => {
     const part = createDefaultMusicPartConfig({
       moduleRequests: [
@@ -119,7 +97,6 @@ describe("createSessionEntities", () => {
           settings: {
             rhythm: {
               recipe: {
-                beats: 4,
                 groove: "kit",
                 grouping: "auto",
                 timekeeper: {
@@ -138,52 +115,10 @@ describe("createSessionEntities", () => {
     expect(part.modules[0]).toMatchObject({
       rhythm: {
         recipe: {
-          beats: 4,
           groove: "kit",
           timekeeper: {
             feel: "swing",
             sound: "ride",
-            subdivision: "2-per-beat",
-          },
-        },
-      },
-      type: "rhythm",
-    });
-  });
-
-  it("applies representable Part durations without losing custom Rhythm feel", () => {
-    const part = createDefaultMusicPartConfig({
-      durationInBars: 0.5,
-      moduleRequests: [
-        {
-          type: "rhythm",
-          settings: {
-            rhythm: {
-              recipe: {
-                beats: 4,
-                groove: "kit",
-                grouping: "auto",
-                timekeeper: {
-                  feel: "shuffle",
-                  sound: "shaker",
-                  subdivision: "2-per-beat",
-                },
-              },
-              source: "recipe",
-            },
-          },
-        },
-      ],
-    });
-
-    expect(part.modules[0]).toMatchObject({
-      rhythm: {
-        recipe: {
-          beats: 2,
-          groove: "kit",
-          timekeeper: {
-            feel: "shuffle",
-            sound: "shaker",
             subdivision: "2-per-beat",
           },
         },

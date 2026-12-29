@@ -44,7 +44,8 @@ describe("session app store actions", () => {
   it("updates and clones the Session Backing Band", () => {
     const store = createTestStore();
     const backingBand = {
-      countInBeats: 2,
+      countInBars: 2,
+      meter: { beats: 3, beatUnit: 4 as const },
       looper: {
         audioPresetId: "piano" as const,
         enabled: false,
@@ -54,7 +55,6 @@ describe("session app store actions", () => {
         mode: "custom" as const,
         selection: {
           recipe: {
-            beats: 5,
             groove: "kit" as const,
             grouping: "auto" as const,
             timekeeper: {

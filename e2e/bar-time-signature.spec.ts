@@ -16,7 +16,13 @@ test("writes a riff in eighths and shows it in the Chart", async ({ page }) => {
     .getByRole("button", { name: "Create a custom progression" })
     .click();
   await editor
-    .getByRole("button", { name: "Time signature for bar 1. Current: Default" })
+    .getByRole("button", { name: "Time Signature. Current: Same Throughout" })
+    .click();
+  await editor.getByRole("button", { name: /^Changes Between Bars/ }).click();
+  await editor
+    .getByRole("button", {
+      name: "Time signature for bar 1. Current: Same as Session",
+    })
     .click();
   await editor.getByRole("button", { name: "3/8", exact: true }).click();
   await editor.getByRole("button", { name: "Duplicate bar 1" }).click();
@@ -64,4 +70,42 @@ test("writes a riff in eighths and shows it in the Chart", async ({ page }) => {
   await playback.getByRole("button", { name: "Close", exact: true }).click();
   await expect(chart.getByText("2/4")).toBeVisible();
   await expect(chart.getByText("4/8")).toHaveCount(0);
+});
+
+test("turns a Session into a waltz with one choice", async ({ page }) => {
+  await page.goto("/dojo");
+  await page
+    .getByRole("button", { name: "Add to session", exact: true })
+    .click();
+  await page.getByRole("button", { name: /^Chord Progression/ }).click();
+  await page.getByRole("button", { name: "Add Progression" }).click();
+
+  await page
+    .getByRole("button", { name: /^Playback options for Session/ })
+    .click();
+  const playback = page.getByRole("dialog", { name: "Playback for Session" });
+  await playback
+    .getByRole("button", { name: "Time Signature. Current: 4/4" })
+    .click();
+  await playback.getByRole("button", { name: "3/4", exact: true }).click();
+  await playback
+    .getByRole("button", { name: "Count-In. Current: 1 Bar" })
+    .click();
+  await playback.getByRole("button", { name: "Close", exact: true }).click();
+  await expectWorkspacePersisted(
+    page,
+    (snapshot) =>
+      Object.values(snapshot.sessions)[0]!.backingBand?.meter.beats === 3,
+  );
+
+  await page
+    .getByRole("button", { name: "Choose view. Current: Session" })
+    .click();
+  await page.getByRole("button", { name: "Use Chart view" }).click();
+  const chart = page.getByRole("region", { name: "Chart View" });
+  // The time signature is written once, on the first bar.
+  await expect(chart.getByText("3/4")).toHaveCount(1);
+  await expect(chart.getByRole("button", { name: /3 Beats/ })).not.toHaveCount(
+    0,
+  );
 });

@@ -6,7 +6,6 @@ import {
 import { RHYTHM_PPQ } from "@/data/rhythmPresets";
 import { DEFAULT_RHYTHM_SELECTION } from "@/utils/rhythm/rhythmConfig";
 import { type MusicPartConfig, type SessionConfig } from "@/types/session";
-import { createChordProgressionParts } from "@/utils/music-part/createChordProgressionParts";
 
 function createPart(
   id: string,
@@ -43,7 +42,7 @@ describe("createPartSequencePlaybackPlan", () => {
             {
               id: "rhythm",
               rhythm: {
-                recipe: { ...DEFAULT_RHYTHM_SELECTION.recipe, beats: 6 },
+                recipe: { ...DEFAULT_RHYTHM_SELECTION.recipe, groove: "pulse" },
                 source: "recipe",
               },
               type: "rhythm",
@@ -91,7 +90,6 @@ describe("createPartSequencePlaybackPlan", () => {
             id: "part-sequence-drums:bar:bar-a",
             pattern: {
               cycleTicks: RHYTHM_PPQ * 4,
-              meter: { beatUnit: 4, beats: 4 },
             },
           },
         ],
@@ -104,7 +102,6 @@ describe("createPartSequencePlaybackPlan", () => {
             id: "part-sequence-drums:bar:bar-a",
             pattern: {
               cycleTicks: RHYTHM_PPQ * 4,
-              meter: { beatUnit: 4, beats: 4 },
             },
           },
         ],
@@ -176,8 +173,8 @@ describe("createPartSequencePlaybackPlan", () => {
     ]);
   });
 
-  it("keeps independent local Rhythm modules separate when their audio does not compose", () => {
-    const createHalfBar = (id: string) =>
+  it("plays each chord's own drums when chords in a bar differ", () => {
+    const createHalfBar = (id: string, groove: "kit" | "pulse") =>
       createPart(
         id,
         [
@@ -185,8 +182,7 @@ describe("createPartSequencePlaybackPlan", () => {
             id: `rhythm-${id}`,
             rhythm: {
               recipe: {
-                beats: 1,
-                groove: "pulse",
+                groove,
                 grouping: "auto",
                 timekeeper: {
                   feel: "straight",
@@ -208,7 +204,10 @@ describe("createPartSequencePlaybackPlan", () => {
         },
       );
     const plan = createPartSequencePlaybackPlan(
-      createSession([createHalfBar("split-a"), createHalfBar("split-b")]),
+      createSession([
+        createHalfBar("split-a", "pulse"),
+        createHalfBar("split-b", "kit"),
+      ]),
     );
 
     expect(plan.parts).toMatchObject([
@@ -218,8 +217,7 @@ describe("createPartSequencePlaybackPlan", () => {
           {
             id: "rhythm-split-a",
             pattern: {
-              cycleTicks: RHYTHM_PPQ,
-              meter: { beatUnit: 4, beats: 1 },
+              cycleTicks: RHYTHM_PPQ * 2,
             },
           },
         ],
@@ -229,157 +227,6 @@ describe("createPartSequencePlaybackPlan", () => {
         rhythmRequests: [{ id: "rhythm-split-b" }],
       },
     ]);
-  });
-
-  it("keeps a 6/8 Split Return rhythm continuous through its two half-bar chords", () => {
-    const parts = createChordProgressionParts({
-      chordListMode: "full-song-order",
-      moduleRequests: [
-        {
-          settings: {
-            rhythm: {
-              recipe: {
-                beats: 2,
-                groove: "kit",
-                grouping: "auto",
-                timekeeper: {
-                  feel: "straight",
-                  sound: "hat",
-                  subdivision: "3-per-beat",
-                },
-              },
-              source: "recipe",
-            },
-          },
-          type: "rhythm",
-        },
-      ],
-      progressionKey: "oneFourOneFiveSplitReturn",
-      rootNote: "C",
-    });
-    const plan = createPartSequencePlaybackPlan(createSession(parts));
-    const firstHalf = plan.parts[6];
-    const secondHalf = plan.parts[7];
-
-    expect(firstHalf).toMatchObject({
-      continueRhythm: false,
-      durationBeats: 1,
-      rhythmRequests: [
-        {
-          pattern: {
-            cycleTicks: RHYTHM_PPQ * 2,
-            meter: { beatUnit: 4, beats: 2 },
-          },
-        },
-      ],
-    });
-    expect(firstHalf?.rhythmRequests[0]?.id).toMatch(
-      /^part-sequence-drums:bar:/,
-    );
-    expect(firstHalf?.rhythmRequests[0]?.pattern.hits).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          atTicks: RHYTHM_PPQ,
-          sampleId: "snare",
-        }),
-      ]),
-    );
-    expect(secondHalf).toMatchObject({
-      continueRhythm: true,
-      durationBeats: 1,
-    });
-    expect(secondHalf?.rhythmRequests[0]?.id).toBe(
-      firstHalf?.rhythmRequests[0]?.id,
-    );
-  });
-
-  it("uses one compatible Custom Session Rhythm across fractional Parts", () => {
-    const session = createSession([
-      createPart("split-a", [], { durationInBars: 0.5 }),
-      createPart("split-b", [], { durationInBars: 0.5 }),
-    ]);
-    session.backingBand = {
-      countInBeats: 0,
-      looper: {
-        audioPresetId: "acoustic-bass",
-        enabled: true,
-        octaveOffset: 0,
-      },
-      rhythm: {
-        mode: "custom",
-        selection: {
-          recipe: {
-            beats: 2,
-            groove: "kit",
-            grouping: "auto",
-            timekeeper: {
-              feel: "straight",
-              sound: "hat",
-              subdivision: "3-per-beat",
-            },
-          },
-          source: "recipe",
-        },
-      },
-    };
-
-    const plan = createPartSequencePlaybackPlan(session);
-
-    expect(plan.parts).toMatchObject([
-      {
-        continueRhythm: true,
-        durationBeats: 1,
-        rhythmRequests: [
-          {
-            pattern: { cycleTicks: RHYTHM_PPQ * 2 },
-          },
-        ],
-      },
-      {
-        continueRhythm: true,
-        durationBeats: 1,
-      },
-    ]);
-    expect(plan.parts[1]?.rhythmRequests[0]).toBe(
-      plan.parts[0]?.rhythmRequests[0],
-    );
-    expect(plan.parts[0]?.rhythmRequests[0]?.pattern.hits).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          atTicks: RHYTHM_PPQ,
-          sampleId: "snare",
-        }),
-      ]),
-    );
-  });
-
-  it("uses the selected band Rhythm beat length", () => {
-    const plan = createPartSequencePlaybackPlan(
-      createSession([
-        createPart(
-          "part",
-          [
-            {
-              id: "rhythm",
-              rhythm: {
-                recipe: { ...DEFAULT_RHYTHM_SELECTION.recipe, beats: 6 },
-                source: "recipe",
-              },
-              type: "rhythm",
-            },
-          ],
-          {
-            band: {
-              backingNotes: { mode: "session" },
-              rhythm: { mode: "module", moduleId: "rhythm" },
-            },
-            automaticRhythm: { style: "standard" },
-          },
-        ),
-      ]),
-    );
-
-    expect(plan.parts[0]?.durationBeats).toBe(6);
   });
 
   it("honors authored fractional duration for an unnormalized legacy Part", () => {
@@ -440,7 +287,8 @@ describe("createPartSequencePlaybackPlan", () => {
       }),
     ]);
     session.backingBand = {
-      countInBeats: 4,
+      countInBars: 1,
+      meter: { beats: 4, beatUnit: 4 },
       looper: {
         audioPresetId: "piano",
         enabled: true,
@@ -489,7 +337,8 @@ describe("createPartSequencePlaybackPlan", () => {
       }),
     ]);
     session.backingBand = {
-      countInBeats: 0,
+      countInBars: 0,
+      meter: { beats: 4, beatUnit: 4 },
       looper: {
         audioPresetId: "plucked-string",
         enabled: false,
@@ -524,14 +373,15 @@ describe("createPartSequencePlaybackPlan", () => {
       createPart("third"),
     ]);
     session.backingBand = {
-      countInBeats: 2,
+      countInBars: 2,
+      meter: { beats: 3, beatUnit: 4 },
       looper: { audioPresetId: "piano", enabled: false, octaveOffset: 0 },
       rhythm: { mode: "off", selection: DEFAULT_RHYTHM_SELECTION },
     };
     const request = createSessionPlaybackRequestFromPart(session, "second")!;
 
     expect(request.start).toEqual({
-      countIn: { durationBeats: 2, pulses: 2 },
+      countIn: { durationBeats: 6, pulses: 6 },
       startIndex: 1,
     });
     expect(request.plan).toMatchObject({
@@ -547,37 +397,6 @@ describe("createPartSequencePlaybackPlan", () => {
     expect(
       createSessionPlaybackRequestFromPart(session, "missing"),
     ).toBeUndefined();
-  });
-
-  it("uses a custom Session Rhythm recipe and length for inherited Parts", () => {
-    const session = createSession([
-      createPart("five-four", [], {
-        automaticRhythm: { style: "swing" },
-      }),
-    ]);
-    session.backingBand = {
-      countInBeats: 3,
-      looper: {
-        audioPresetId: "plucked-string",
-        enabled: true,
-        octaveOffset: -1,
-      },
-      rhythm: {
-        mode: "custom",
-        selection: {
-          recipe: { ...DEFAULT_RHYTHM_SELECTION.recipe, beats: 5 },
-          source: "recipe",
-        },
-      },
-    };
-    const plan = createPartSequencePlaybackPlan(session);
-
-    expect(plan.countIn).toEqual({ durationBeats: 3, pulses: 3 });
-    expect(plan.parts[0]?.durationBeats).toBe(5);
-    expect(plan.parts[0]?.rhythmRequests[0]?.pattern).toMatchObject({
-      cycleTicks: RHYTHM_PPQ * 5,
-      meter: { beats: 5, beatUnit: 4 },
-    });
   });
 
   it("plays only the explicitly selected Looper and Rhythm", () => {

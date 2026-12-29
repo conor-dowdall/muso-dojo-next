@@ -82,6 +82,11 @@ function HydratedSession({
       ? (state.sessions[state.activeSessionId]?.parts.length ?? 0)
       : 0,
   );
+  const activeSessionMeter = useAppStore((state) =>
+    state.activeSessionId
+      ? state.sessions[state.activeSessionId]?.backingBand?.meter
+      : undefined,
+  );
   const isFocusViewMode = isSessionFocusViewMode(sessionViewMode);
   const closeAddDialog = () => setIsAddDialogOpen(false);
   const instrumentCreationRangeContext =
@@ -291,6 +296,7 @@ function HydratedSession({
           key={addDialogKey}
           canReplaceSession={activeSessionPartCount > 0}
           instrumentCreationRangeContext={instrumentCreationRangeContext}
+          sessionMeter={activeSessionMeter}
           onAddCustomChordOrScale={({
             rootNote,
             noteCollectionKey,

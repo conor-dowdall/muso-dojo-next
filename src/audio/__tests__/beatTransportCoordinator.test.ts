@@ -25,7 +25,6 @@ function createPattern(): RhythmPattern {
   return {
     cycleTicks: RHYTHM_PPQ * 4,
     hits: [{ atTicks: 0, sampleId: "kick" }],
-    meter: { beats: 4, beatUnit: 4 },
     ppq: RHYTHM_PPQ,
   };
 }

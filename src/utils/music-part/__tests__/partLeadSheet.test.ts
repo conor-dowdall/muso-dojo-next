@@ -70,7 +70,7 @@ describe("getPartLeadSheetSummary", () => {
     expect(summary.romanAnalysis).toBe("♯iv°7");
   });
 
-  it("shows a half-bar progression Part as a proportional 2/4 chart entry", () => {
+  it("gives a half-bar Part half the width, under its bar's time signature", () => {
     const summary = getPartLeadSheetSummary(
       createPart({ durationInBars: 0.5 }),
     );
@@ -79,7 +79,7 @@ describe("getPartLeadSheetSummary", () => {
       chartSpanUnits: 210,
       identityLabel: "C",
       isPartialBar: true,
-      meterLabel: "2/4",
+      meterLabel: "4/4",
     });
     expect(summary).not.toHaveProperty("durationLabel");
   });
@@ -89,38 +89,6 @@ describe("getPartLeadSheetSummary", () => {
       chartSpanUnits: 420,
       isPartialBar: false,
     });
-  });
-
-  it("uses an explicit Rhythm meter for a half-bar progression Part", () => {
-    const summary = getPartLeadSheetSummary(
-      createPart({
-        durationInBars: 0.5,
-        modules: [
-          {
-            id: "rhythm",
-            rhythm: {
-              recipe: {
-                beats: 2,
-                groove: "kit",
-                grouping: "auto",
-                timekeeper: {
-                  feel: "straight",
-                  sound: "hat",
-                  subdivision: "3-per-beat",
-                },
-              },
-              source: "recipe",
-            },
-            type: "rhythm",
-          },
-        ],
-      }),
-    );
-
-    expect(summary).toMatchObject({
-      meterLabel: "6/8",
-    });
-    expect(summary).not.toHaveProperty("durationLabel");
   });
 
   it("keeps Chart metadata to the time signature for Session Swing", () => {

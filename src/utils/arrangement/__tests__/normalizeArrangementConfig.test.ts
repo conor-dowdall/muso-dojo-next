@@ -81,6 +81,7 @@ describe("normalizeArrangementConfig", () => {
     const arrangement = normalizeArrangementConfig({
       sections: [
         {
+          backingBand: { meter: { beats: 4, beatUnit: 4 } },
           id: "section",
           parts: [
             {

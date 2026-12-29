@@ -33,7 +33,7 @@ export type CustomChordProgressionDraftChord = Pick<
 >;
 
 export interface CustomChordProgressionDraftBar {
-  /** The bar's own time signature. Without one it follows the drums. */
+  /** The bar's own time signature. Without one it follows the Session. */
   meter?: RhythmMeter;
   chords: CustomChordProgressionDraftChord[];
 }

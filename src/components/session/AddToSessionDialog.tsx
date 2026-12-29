@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   chordProgression,
   chordProgressions,
@@ -48,7 +48,9 @@ import { NoteCollectionPicker } from "@/components/music-theory/NoteCollectionPi
 import { AddToSessionRootNoteItem } from "@/components/session/AddToSessionRootNoteItem";
 import { useAppStore } from "@/stores/appStore";
 import { getChordProgressionDisplayLabels } from "@/utils/music-theory/chordProgressions";
-import { getChordProgressionRhythmProfile } from "@/utils/music-theory/chordProgressionRhythm";
+import { type RhythmMeter } from "@/data/rhythmPresets";
+import { DEFAULT_BAR_METER } from "@/utils/rhythm/barMeter";
+import { progressionPrefersSwing } from "@/utils/music-theory/chordProgressionRhythm";
 import { DISPLAY_VALUE_SEPARATOR } from "@/utils/valueSummary";
 import localStyles from "./AddToSessionDialog.module.css";
 import {
@@ -73,6 +75,8 @@ import {
 type SessionChoice = "key" | "collection" | "progression" | "chord-list";
 
 interface AddToSessionDialogProps {
+  /** The time signature new Parts play in. */
+  sessionMeter?: RhythmMeter;
   canReplaceSession?: boolean;
   instrumentCreationRangeContext?: InstrumentCreationRangeContext;
   onAddCustomChordOrScale: (settings: {
@@ -185,6 +189,7 @@ export function AddToSessionDialog({
   onAddCustomChordOrScale,
   onAddChordProgression,
   onClose,
+  sessionMeter = DEFAULT_BAR_METER,
 }: AddToSessionDialogProps) {
   const sessionMaterialCreationDefaults = useAppStore(
     (state) => state.dojoSettings.sessionMaterialCreationDefaults,
@@ -270,28 +275,10 @@ export function AddToSessionDialog({
   const selectedChordListOption = getChordListOption(chordListMode);
   const selectedNoteCollectionName =
     noteCollection.getDisplayName(noteCollectionKey);
-  const progressionRhythmProfile = useMemo(
-    () =>
-      getChordProgressionRhythmProfile(
-        progressionInput,
-        selectedCustomProgression?.barMeters,
-      ),
-    [progressionInput, selectedCustomProgression?.barMeters],
-  );
-  const rhythmBeatCountConstraint = useMemo(
-    () =>
-      selectedMode === "chord-progression" &&
-      chordListMode === "full-song-order" &&
-      progressionRhythmProfile.requiredBarDivision > 1
-        ? {
-            requiredBarDivision: progressionRhythmProfile.requiredBarDivision,
-          }
-        : undefined,
-    [chordListMode, progressionRhythmProfile.requiredBarDivision, selectedMode],
-  );
   const rhythmPreferredStarterId =
-    selectedMode === "chord-progression"
-      ? progressionRhythmProfile.preferredRhythmStarterId
+    selectedMode === "chord-progression" &&
+    progressionPrefersSwing(progressionInput)
+      ? "swing"
       : undefined;
   const effectiveReplaceSession = canReplaceSession && replaceSession;
   const actionLabel = effectiveReplaceSession
@@ -518,7 +505,7 @@ export function AddToSessionDialog({
             context="session"
             instrumentCreationRangeContext={instrumentCreationRangeContext}
             onDraftChange={setModuleDraft}
-            rhythmBeatCountConstraint={rhythmBeatCountConstraint}
+            rhythmMeter={sessionMeter}
             rhythmPreferredStarterId={rhythmPreferredStarterId}
           />
         </DialogContentSection>

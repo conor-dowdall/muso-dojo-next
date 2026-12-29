@@ -16,9 +16,14 @@ import {
 } from "@/utils/music-part/resolvePartBackingBand";
 import { createSessionBarPlan } from "@/utils/music-part/sessionBarPlan";
 import {
-  getRhythmSelectionPattern,
-  getRhythmSelectionRecipe,
-} from "@/utils/rhythm/rhythmConfig";
+  createRhythmPattern,
+  fittedRhythmsAreEqual,
+  type FittedRhythm,
+} from "@/data/rhythmPresets";
+import {
+  getAutomaticNoteSpacing,
+  getBarMeterCountIn,
+} from "@/utils/rhythm/barMeter";
 import {
   type ExerciseLooperPartModuleConfig,
   type MusicPartConfig,
@@ -180,12 +185,14 @@ function createExerciseRequest({
   automaticLooper,
   metronomeEnabled,
   module,
+  noteSpacing,
   part,
   tempoBpm,
 }: {
   automaticLooper?: SessionBackingBandConfig["looper"];
   metronomeEnabled: boolean;
   module: ExerciseLooperPartModuleConfig | undefined;
+  noteSpacing?: number;
   part: MusicPartConfig;
   tempoBpm: number;
 }) {
@@ -203,12 +210,8 @@ function createExerciseRequest({
     id: module?.id ?? `${PART_SEQUENCE_DEFAULT_EXERCISE_ID_PREFIX}:${part.id}`,
     metronomeEnabled,
     steps: sequence.steps,
-    // Automatic notes follow the beat, so eighth-note bars get eighths.
-    subdivision:
-      module?.subdivision ??
-      (!module && part.barMeter?.beatUnit === 8
-        ? "2-per-beat"
-        : DEFAULT_EXERCISE_SUBDIVISION),
+    noteSpacing,
+    subdivision: module?.subdivision ?? DEFAULT_EXERCISE_SUBDIVISION,
     tempoBpm,
   });
 
@@ -232,6 +235,10 @@ function createExerciseRequestsForPart(
       automaticLooper: resolvedBand.session.looper,
       metronomeEnabled: DEFAULT_EXERCISE_METRONOME_ENABLED,
       module: undefined,
+      noteSpacing: getAutomaticNoteSpacing(
+        resolvedBand.barMeter,
+        resolvedBand.session.meter,
+      ),
       part,
       tempoBpm,
     });
@@ -264,25 +271,25 @@ function createRhythmRequest({
     id:
       selectedRhythmModule?.id ??
       `${PART_SEQUENCE_DEFAULT_RHYTHM_ID_PREFIX}:${part.id}`,
-    pattern: getRhythmSelectionPattern(resolvedBand.rhythm.selection),
+    pattern: createRhythmPattern(resolvedBand.rhythm.fitted),
     tempoBpm,
   };
 }
 
 function createContinuousBarRhythmRequest({
   firstPartId,
-  selection,
+  rhythm,
   spansMultipleParts,
   tempoBpm,
 }: {
   firstPartId: string;
-  selection: SessionBackingBandConfig["rhythm"]["selection"];
+  rhythm: FittedRhythm;
   spansMultipleParts: boolean;
   tempoBpm: number;
 }): RhythmPlaybackRequest {
   return {
     id: `${PART_SEQUENCE_DEFAULT_RHYTHM_ID_PREFIX}:${spansMultipleParts ? "bar:" : ""}${firstPartId}`,
-    pattern: getRhythmSelectionPattern(selection),
+    pattern: createRhythmPattern(rhythm),
     tempoBpm,
   };
 }
@@ -305,20 +312,6 @@ function createRhythmRequestsForPart(
   ];
 }
 
-function getPartCountIn(
-  part: MusicPartConfig | undefined,
-  backingBand: SessionBackingBandConfig,
-) {
-  if (!part || backingBand.countInBeats === 0) {
-    return { durationBeats: 0, pulses: 0 };
-  }
-
-  return {
-    durationBeats: backingBand.countInBeats,
-    pulses: backingBand.countInBeats,
-  };
-}
-
 function createExerciseResetSignature(request: ExercisePlaybackRequest) {
   return {
     events: request.events,
@@ -330,7 +323,6 @@ function createExerciseResetSignature(request: ExercisePlaybackRequest) {
 function createRhythmResetSignature(request: RhythmPlaybackRequest) {
   return {
     cycleTicks: request.pattern.cycleTicks,
-    meter: request.pattern.meter,
     swing: request.pattern.swing,
   };
 }
@@ -459,56 +451,42 @@ export function createPartSequencePlaybackPlan(
     const barPlan = createSessionBarPlan(session.parts, backingBand);
     if (barPlan.layout === "authored") {
       let activeRun:
-        | {
-            request: RhythmPlaybackRequest;
-            scope: "bar" | "session";
-            signature: string;
-          }
-        | undefined;
+        { request: RhythmPlaybackRequest; rhythm: FittedRhythm } | undefined;
 
-      barPlan.entries.forEach((entry) => {
-        entry.segments.forEach((segment) => {
+      barPlan.entries.forEach(({ barRhythm, segments }) => {
+        segments.forEach((segment) => {
           authoredResolvedBands.set(segment.part.id, segment.resolvedBand);
         });
-        const firstPartId = entry.segments[0]?.part.id;
-        if (
-          !entry.continuousRhythmSelection ||
-          !entry.continuousRhythmScope ||
-          !firstPartId
-        ) {
+        const firstPartId = segments[0]?.part.id;
+        // A drum module with a bar of its own plays as itself, so it can show
+        // that it is playing.
+        const isModuleBar =
+          segments.length === 1 && segments[0]?.resolvedBand.rhythm.module;
+        if (!barRhythm || !firstPartId || isModuleBar) {
           activeRun = undefined;
           return;
         }
 
-        const signature = JSON.stringify(
-          getRhythmSelectionRecipe(entry.continuousRhythmSelection),
-        );
-        const previousRun = activeRun;
-        const continuesPreviousBar =
-          entry.continuousRhythmScope === "session" &&
-          previousRun?.scope === "session" &&
-          previousRun.signature === signature;
+        const previousRun =
+          activeRun && fittedRhythmsAreEqual(activeRun.rhythm, barRhythm)
+            ? activeRun
+            : undefined;
         const request =
-          continuesPreviousBar && previousRun
-            ? previousRun.request
-            : createContinuousBarRhythmRequest({
-                firstPartId,
-                selection: entry.continuousRhythmSelection,
-                spansMultipleParts: entry.segments.length > 1,
-                tempoBpm,
-              });
+          previousRun?.request ??
+          createContinuousBarRhythmRequest({
+            firstPartId,
+            rhythm: barRhythm,
+            spansMultipleParts: segments.length > 1,
+            tempoBpm,
+          });
 
-        entry.segments.forEach((segment, index) => {
+        segments.forEach((segment, index) => {
           continuousBarRhythms.set(segment.part.id, {
-            continueRhythm: continuesPreviousBar || index > 0,
+            continueRhythm: previousRun !== undefined || index > 0,
             request,
           });
         });
-        activeRun = {
-          request,
-          scope: entry.continuousRhythmScope,
-          signature,
-        };
+        activeRun = { request, rhythm: barRhythm };
       });
 
       const firstPartId = session.parts[0]?.id;
@@ -574,7 +552,7 @@ export function createPartSequencePlaybackPlan(
 
   return {
     completionPolicy: "loop",
-    countIn: getPartCountIn(selectedParts[0], backingBand),
+    countIn: getBarMeterCountIn(backingBand.meter, backingBand.countInBars),
     contentSignature,
     mode,
     owner: { kind: "session", id: session.id },
@@ -602,12 +580,9 @@ export function createSessionPlaybackRequestFromPart(
   const plan = createPartSequencePlaybackPlan(session, {
     mode: "session-from-part",
   });
-  const countIn = getPartCountIn(
-    session.parts[startIndex],
-    getSessionBackingBandConfig(session.backingBand),
-  );
+  const { countIn } = plan;
   return {
-    plan: { ...plan, countIn },
+    plan,
     start: { countIn, startIndex },
   };
 }

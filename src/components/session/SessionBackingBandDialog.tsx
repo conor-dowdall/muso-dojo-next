@@ -1,12 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Disc3, Drum, Music2, SlidersHorizontal, Timer } from "lucide-react";
-import { RHYTHM_MAX_BEATS } from "@/data/rhythmPresets";
+import {
+  Disc3,
+  Drum,
+  Hourglass,
+  Music2,
+  SlidersHorizontal,
+  Timer,
+} from "lucide-react";
 import {
   ExerciseOctaveDisclosure,
   ExercisePlaybackSoundDisclosure,
 } from "@/components/exercise-looper/ExerciseVoiceDisclosureItems";
+import { BarMeterPicker } from "@/components/rhythm/BarMeterPicker";
 import { RhythmCreationPanel } from "@/components/rhythm/RhythmCreationPanel";
 import {
   DisclosureList,
@@ -20,15 +27,9 @@ import { SelectableActionRow } from "@/components/ui/selectable-overflow-row";
 import { useAppStore } from "@/stores/appStore";
 import {
   getSessionBackingBandConfig,
-  MAX_SESSION_BACKING_BAND_COUNT_IN_BEATS,
-  MIN_SESSION_BACKING_BAND_COUNT_IN_BEATS,
+  MAX_SESSION_BACKING_BAND_COUNT_IN_BARS,
 } from "@/utils/session/sessionBackingBand";
-import { getRhythmSelectionRecipe } from "@/utils/rhythm/rhythmConfig";
-import {
-  getSessionRhythmBarConstraint,
-  sessionRhythmBeatsPreserveAuthoredBars,
-} from "@/utils/music-part/sessionRhythmCompatibility";
-import { formatValueSummary } from "@/utils/valueSummary";
+import { formatBarMeter } from "@/utils/rhythm/barMeter";
 import {
   getBackingNotesSummary,
   getBackingRhythmSummary,
@@ -36,15 +37,15 @@ import {
   getSessionBandCoverageSummary,
 } from "./backingBandSummaries";
 
-type MainChoice = "backing-notes" | "count-in" | "rhythm";
+type MainChoice = "backing-notes" | "count-in" | "meter" | "rhythm";
 type BackingNotesChoice = "octave" | "sound";
 
-function formatCountIn(beats: number) {
-  if (beats === 0) {
+function formatCountIn(bars: number) {
+  if (bars === 0) {
     return "Off";
   }
 
-  return `${beats} ${beats === 1 ? "Beat" : "Beats"}`;
+  return `${bars} ${bars === 1 ? "Bar" : "Bars"}`;
 }
 
 export function SessionBackingBandDialog({
@@ -75,26 +76,15 @@ export function SessionBackingBandDialog({
     "backingNotes",
   );
   const rhythmCoverage = getSessionBandCoverageSummary(parts, "rhythm");
-  const bandChoosesSummary = getBandChoosesRhythmSummary(parts);
-  const customRhythmRecipe = getRhythmSelectionRecipe(
-    backingBand.rhythm.selection,
-  );
-  const sessionRhythmConstraint = getSessionRhythmBarConstraint(parts);
-  const customRhythmPreservesSplitBars = sessionRhythmBeatsPreserveAuthoredBars(
+  const meterLabel = formatBarMeter(backingBand.meter);
+  const bandChoosesSummary = getBandChoosesRhythmSummary(
     parts,
-    customRhythmRecipe.beats,
+    backingBand.meter,
   );
-  const rhythmBeatCountConstraint =
-    sessionRhythmConstraint.requiredBarDivision > 1 &&
-    sessionRhythmConstraint.requiredBarDivision <= RHYTHM_MAX_BEATS
-      ? {
-          requiredBarDivision: sessionRhythmConstraint.requiredBarDivision,
-        }
-      : undefined;
-  const customRhythmSummary = formatValueSummary([
-    getBackingRhythmSummary(backingBand.rhythm.selection),
-    customRhythmPreservesSplitBars ? undefined : "Split Bars Play Separately",
-  ]);
+  const customRhythmSummary = getBackingRhythmSummary(
+    backingBand.rhythm.selection,
+    backingBand.meter,
+  );
   const rhythmPreview =
     backingBand.rhythm.mode === "custom"
       ? "Custom"
@@ -114,6 +104,26 @@ export function SessionBackingBandDialog({
       onClose={onClose}
     >
       <DisclosureListGroup>
+        <DisclosureListItem
+          ariaLabel={`Time Signature. Current: ${meterLabel}`}
+          icon={<Timer />}
+          isOpen={mainDisclosure.isOpen("meter")}
+          label="Time Signature"
+          panelVariant="menu"
+          preview={meterLabel}
+          onToggle={() => mainDisclosure.toggleChoice("meter")}
+        >
+          <BarMeterPicker
+            ariaLabel="Time signature for this Session"
+            forSession
+            value={backingBand.meter}
+            onChange={(meter) => {
+              if (meter) update({ ...backingBand, meter });
+              mainDisclosure.closeChoice("meter");
+            }}
+          />
+        </DisclosureListItem>
+
         <DisclosureListItem
           ariaLabel={`Backing Notes. Current: ${backingNotesPreview}. ${backingNotesCoverage}`}
           icon={<Music2 />}
@@ -246,7 +256,7 @@ export function SessionBackingBandDialog({
             >
               <RhythmCreationPanel
                 ariaLabel="Session Rhythm settings"
-                beatCountConstraint={rhythmBeatCountConstraint}
+                meter={backingBand.meter}
                 showWood={false}
                 value={{ rhythm: backingBand.rhythm.selection }}
                 onChange={(value) =>
@@ -278,23 +288,21 @@ export function SessionBackingBandDialog({
         </DisclosureListItem>
 
         <DisclosureListItem
-          ariaLabel={`Count-In. Current: ${formatCountIn(backingBand.countInBeats)}`}
-          icon={<Timer />}
+          ariaLabel={`Count-In. Current: ${formatCountIn(backingBand.countInBars)}`}
+          icon={<Hourglass />}
           isOpen={mainDisclosure.isOpen("count-in")}
           label="Count-In"
           panelVariant="menu"
-          preview={formatCountIn(backingBand.countInBeats)}
+          preview={formatCountIn(backingBand.countInBars)}
           onToggle={() => mainDisclosure.toggleChoice("count-in")}
         >
           <NumericStepper
-            aria-label="Count-in beats"
+            aria-label="Count-in bars"
             formatValue={formatCountIn}
-            max={MAX_SESSION_BACKING_BAND_COUNT_IN_BEATS}
-            min={MIN_SESSION_BACKING_BAND_COUNT_IN_BEATS}
-            value={backingBand.countInBeats}
-            onChange={(countInBeats) =>
-              update({ ...backingBand, countInBeats })
-            }
+            max={MAX_SESSION_BACKING_BAND_COUNT_IN_BARS}
+            min={0}
+            value={backingBand.countInBars}
+            onChange={(countInBars) => update({ ...backingBand, countInBars })}
           />
         </DisclosureListItem>
       </DisclosureListGroup>

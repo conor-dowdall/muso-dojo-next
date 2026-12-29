@@ -168,7 +168,7 @@ describe("normalizeMusicPartConfig", () => {
     ).not.toHaveProperty("lengthBeats");
   });
 
-  it("migrates authored duration while keeping ordinary Parts at four beats", () => {
+  it("gives every Part an automatic rhythm and selects its first drums", () => {
     expect(
       normalizeMusicPartConfig({
         id: "half-bar",
@@ -182,7 +182,7 @@ describe("normalizeMusicPartConfig", () => {
     });
     expect(
       normalizeMusicPartConfig({
-        id: "six-beat",
+        id: "with-drums",
         rootNote: "C",
         noteCollectionKey: "major",
         modules: [
@@ -190,7 +190,6 @@ describe("normalizeMusicPartConfig", () => {
             id: "rhythm",
             rhythm: {
               recipe: {
-                beats: 6,
                 groove: "kit",
                 grouping: "auto",
                 timekeeper: {

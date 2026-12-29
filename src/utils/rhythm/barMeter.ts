@@ -1,13 +1,20 @@
-import { type RhythmMeter } from "@/data/rhythmPresets";
-import { getRhythmSelectionForBeatCount } from "@/utils/music-part/partDuration";
 import {
-  getRhythmSelectionRecipe,
-  normalizeRhythmSelection,
-  type RhythmSelection,
-} from "@/utils/rhythm/rhythmConfig";
+  fitRhythmToBeats,
+  type FittedRhythm,
+  type RhythmMeter,
+  type RhythmRecipe,
+} from "@/data/rhythmPresets";
 import { isRecord } from "@/utils/session/normalizationPrimitives";
 
-/** The time signatures a bar can be given, instead of following the drums. */
+export const DEFAULT_BAR_METER = {
+  beats: 4,
+  beatUnit: 4,
+} as const satisfies RhythmMeter;
+
+/** Shown for a bar without a time signature of its own. */
+export const SAME_BAR_METER_LABEL = "Same as Session";
+
+/** The time signatures offered for a Session, or for a bar that differs. */
 export const barMeterOptions = [
   { beats: 2, beatUnit: 4 },
   { beats: 3, beatUnit: 4 },
@@ -23,6 +30,12 @@ export const barMeterOptions = [
   { beats: 7, beatUnit: 8 },
 ] as const satisfies readonly RhythmMeter[];
 
+/** Not offered, but songs made with 1-beat and 8-beat drums still use them. */
+const convertedBarMeters = [
+  { beats: 1, beatUnit: 4 },
+  { beats: 8, beatUnit: 4 },
+] as const satisfies readonly RhythmMeter[];
+
 export function barMetersAreEqual(
   left: RhythmMeter | undefined,
   right: RhythmMeter | undefined,
@@ -32,7 +45,7 @@ export function barMetersAreEqual(
 
 export function normalizeBarMeter(value: unknown): RhythmMeter | undefined {
   return isRecord(value)
-    ? barMeterOptions.find(
+    ? [...barMeterOptions, ...convertedBarMeters].find(
         ({ beats, beatUnit }) =>
           beats === value.beats && beatUnit === value.beatUnit,
       )
@@ -43,46 +56,103 @@ export function formatBarMeter({ beats, beatUnit }: RhythmMeter) {
   return `${beats}/${beatUnit}`;
 }
 
-/** A bar's length in quarter notes, the beat that tempo counts. */
-export function getBarMeterQuarterNotes({ beats, beatUnit }: RhythmMeter) {
-  return (beats * 4) / beatUnit;
+/** The beats a bar is felt in: 6/8 has two, each lasting three eighths. */
+function getFeltBeats({ beats, beatUnit }: RhythmMeter) {
+  return beatUnit === 8 && beats === 6
+    ? { count: 2, eighths: 3 }
+    : { count: beats, eighths: 8 / beatUnit };
 }
 
 /**
- * Fits drums to a time signature, or to `beats` of it for a chord that fills
- * only part of the bar. Eighth-note bars count every eighth, except six of
- * them, which are felt as two groups of three.
+ * Tempo counts dotted quarters in a 6/8 Session and quarter notes in any other.
+ * Eighth notes therefore keep their speed through bars that differ.
+ */
+function getTempoBeatEighths(sessionMeter: RhythmMeter) {
+  const { count, eighths } = getFeltBeats(sessionMeter);
+  return count === 2 && eighths === 3 ? 3 : 2;
+}
+
+/** How many of a bar's own beats a chord lasts, ignoring stored rounding. */
+function snapToWholeBeats(beats: number) {
+  const wholeBeats = Math.round(beats);
+  return Math.abs(beats - wholeBeats) < 0.0001 ? wholeBeats : beats;
+}
+
+/** How long a bar, or a chord's share of it, lasts in beats of the tempo. */
+export function getBarMeterTempoBeats(
+  meter: RhythmMeter,
+  sessionMeter: RhythmMeter,
+  durationInBars = 1,
+) {
+  const eighths =
+    (snapToWholeBeats(meter.beats * durationInBars) * 8) / meter.beatUnit;
+
+  return (
+    Math.round((eighths / getTempoBeatEighths(sessionMeter)) * 1_000_000) /
+    1_000_000
+  );
+}
+
+/** One felt beat of a bar, in beats of the tempo. */
+function getFeltBeatLength(meter: RhythmMeter, sessionMeter: RhythmMeter) {
+  return getFeltBeats(meter).eighths / getTempoBeatEighths(sessionMeter);
+}
+
+/**
+ * How far apart automatic Backing Notes are, in beats of the tempo. They play
+ * every beat the bar is felt in.
+ */
+export const getAutomaticNoteSpacing = getFeltBeatLength;
+
+/**
+ * Fits drums to a bar, or to a chord's share of one. This is the only place
+ * drums are given a length.
  */
 export function getBarMeterRhythm(
   meter: RhythmMeter,
-  drums: RhythmSelection,
-  requestedBeats = meter.beats,
-): RhythmSelection {
-  const beats = Number.isInteger(requestedBeats) ? requestedBeats : meter.beats;
+  sessionMeter: RhythmMeter,
+  drums: RhythmRecipe,
+  durationInBars = 1,
+): FittedRhythm {
+  const { count, eighths } = getFeltBeats(meter);
+  const requestedBeats = snapToWholeBeats(count * durationInBars);
+  const beats = Number.isInteger(requestedBeats) ? requestedBeats : count;
+  const beatLength = getFeltBeatLength(meter, sessionMeter);
 
-  if (meter.beatUnit === 4) {
-    return getRhythmSelectionForBeatCount(beats, drums);
+  if (!meterSetsTimekeeperPattern(meter)) {
+    return fitRhythmToBeats(drums, beats, beatLength);
   }
 
-  const recipe = getRhythmSelectionRecipe(drums);
-  const isTwoGroupsOfThree = beats === 6;
-  const { recipe: fitted } = normalizeRhythmSelection({
-    recipe: {
-      beats: isTwoGroupsOfThree ? 2 : beats,
+  return fitRhythmToBeats(
+    {
+      ...drums,
       // Drive plays between the beats, which is too busy between eighths.
-      groove: recipe.groove === "bluegrass" ? "kit" : recipe.groove,
-      grouping: recipe.grouping,
+      groove: drums.groove === "bluegrass" ? "kit" : drums.groove,
       timekeeper: {
-        ...recipe.timekeeper,
-        feel: recipe.timekeeper.feel === "off" ? "off" : "straight",
-        subdivision: isTwoGroupsOfThree ? "3-per-beat" : "1-per-beat",
+        ...drums.timekeeper,
+        feel: drums.timekeeper.feel === "off" ? "off" : "straight",
+        subdivision: eighths === 3 ? "3-per-beat" : "1-per-beat",
       },
     },
-    source: "recipe",
-  });
+    beats,
+    beatLength,
+  );
+}
 
+/** Drums as they play in a bar, for showing and choosing their settings. */
+export function getRhythmInMeter(drums: RhythmRecipe, meter: RhythmMeter) {
+  return getBarMeterRhythm(meter, meter, drums);
+}
+
+/** In eighth-note bars the timekeeper plays the bar's own eighth notes. */
+export function meterSetsTimekeeperPattern({ beatUnit }: RhythmMeter) {
+  return beatUnit === 8;
+}
+
+/** Counts whole bars in, one click for each beat they are felt in. */
+export function getBarMeterCountIn(sessionMeter: RhythmMeter, bars: number) {
   return {
-    recipe: { ...fitted, beatLength: isTwoGroupsOfThree ? 1.5 : 0.5 },
-    source: "recipe",
+    durationBeats: getBarMeterTempoBeats(sessionMeter, sessionMeter) * bars,
+    pulses: getFeltBeats(sessionMeter).count * bars,
   };
 }

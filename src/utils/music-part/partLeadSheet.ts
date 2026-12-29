@@ -9,8 +9,6 @@ import {
   isPartialPartDuration,
 } from "@/utils/music-part/partDuration";
 import { formatPartLengthBeats } from "@/utils/music-part/partLength";
-import { getRhythmSelectionRecipe } from "@/utils/rhythm/rhythmConfig";
-import { formatBarMeter } from "@/utils/rhythm/barMeter";
 import { resolvePartBackingBand } from "./resolvePartBackingBand";
 import { getValidAuthoredRomanSymbol } from "./partProgressionAnalysis";
 
@@ -32,9 +30,9 @@ export function getPartLeadSheetSummary(
 ): PartLeadSheetSummary {
   const identity = rootAndNoteCollection.getIdentity(part);
   const resolvedBand = resolvePartBackingBand(part, backingBand);
-  const lengthBeats = resolvedBand.durationBeats;
   const meterReadout = getRhythmTheoryReadout(
-    getRhythmSelectionRecipe(resolvedBand.rhythm.selection),
+    resolvedBand.barMeter,
+    resolvedBand.barRhythm,
   );
   const sessionRhythmDescription =
     resolvedBand.session.rhythm.mode === "custom"
@@ -42,16 +40,14 @@ export function getPartLeadSheetSummary(
       : `${
           part.automaticRhythm?.style === "swing" ? "Swing" : "Straight"
         } Session rhythm`;
-  const meterLabel = part.barMeter
-    ? formatBarMeter(part.barMeter)
-    : meterReadout.title;
+  const meterLabel = meterReadout.title;
   const meterDetail = [
     !resolvedBand.rhythm.enabled
       ? "No band rhythm"
       : resolvedBand.rhythm.source.mode === "session"
         ? sessionRhythmDescription
         : meterReadout.detail,
-    formatPartLengthBeats(lengthBeats),
+    formatPartLengthBeats(resolvedBand.durationBeats),
   ]
     .filter(Boolean)
     .join(". ");

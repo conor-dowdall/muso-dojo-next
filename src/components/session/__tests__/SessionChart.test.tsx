@@ -1,28 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { type MusicPartConfig } from "@/types/session";
-import { DEFAULT_RHYTHM_SELECTION } from "@/utils/rhythm/rhythmConfig";
 import { createDefaultSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
 import { SessionChart } from "../SessionView";
 
 function createPart(id: string, beats: number): MusicPartConfig {
   return {
-    band: {
-      backingNotes: { mode: "session" },
-      rhythm: { mode: "module", moduleId: `${id}-rhythm` },
-    },
-    durationInBars: 1,
+    ...(beats === 4 ? {} : { barMeter: { beats, beatUnit: 4 } }),
     id,
-    modules: [
-      {
-        id: `${id}-rhythm`,
-        rhythm: {
-          recipe: { ...DEFAULT_RHYTHM_SELECTION.recipe, beats },
-          source: "recipe",
-        },
-        type: "rhythm",
-      },
-    ],
+    modules: [],
     noteCollectionKey: "major",
     rootNote: "C",
   };
@@ -43,7 +29,7 @@ function getBarLabels(beats: readonly number[]) {
     .split("<li")
     .slice(1)
     .map((bar) =>
-      [...bar.matchAll(/<span[^>]*>([\d×/]+)<\/span>/g)].map(
+      [...bar.matchAll(/<span[^>]*>([\d/]+)<\/span>/g)].map(
         ([, label]) => label,
       ),
     );
@@ -57,13 +43,6 @@ describe("SessionChart", () => {
       ["3", "3/4"],
       ["4"],
       ["5", "4/4"],
-    ]);
-  });
-
-  it("marks a box that stands for several bars apart from its time signature", () => {
-    expect(getBarLabels([3, 6])).toEqual([
-      ["1", "3/4"],
-      ["2", "×2"],
     ]);
   });
 });

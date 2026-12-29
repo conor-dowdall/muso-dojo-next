@@ -7,10 +7,8 @@ import {
   type ChordProgressionKey,
 } from "@musodojo/music-theory-data";
 import { createChordProgressionParts } from "@/utils/music-part/createChordProgressionParts";
-import {
-  getAutomaticRhythmBeats,
-  getPartLengthBeats,
-} from "@/utils/music-part/partLength";
+import { DEFAULT_RHYTHM_SELECTION } from "@/utils/rhythm/rhythmConfig";
+import { resolvePartBackingBand } from "@/utils/music-part/resolvePartBackingBand";
 
 describe("createChordProgressionParts", () => {
   it("uses practical Part roots while retaining theoretical progression spelling", () => {
@@ -249,35 +247,16 @@ describe("createChordProgressionParts", () => {
       durationInBars: 0.5,
       rootNote: "C",
     });
-    expect(parts[6]?.modules[0]).toMatchObject({
-      rhythm: {
-        recipe: {
-          beats: 2,
-        },
-      },
-      type: "rhythm",
-    });
     expect(parts[7]).toMatchObject({
       durationInBars: 0.5,
       rootNote: "G",
     });
-    expect(parts[7]?.modules[0]).toMatchObject({
-      rhythm: {
-        recipe: {
-          beats: 2,
-        },
-      },
-      type: "rhythm",
+    // Drums are the same in every bar, however its chords share it.
+    parts.forEach((part) => {
+      expect(part.modules[0]).toMatchObject({
+        rhythm: DEFAULT_RHYTHM_SELECTION,
+      });
     });
-    expect(parts[8]?.modules[0]).toMatchObject({
-      rhythm: {
-        recipe: {
-          beats: 4,
-        },
-      },
-      type: "rhythm",
-    });
-    expect(getAutomaticRhythmBeats(parts[8] ?? {})).toBe(4);
     expect(parts[8]).not.toHaveProperty("durationInBars");
 
     const progressionInstanceIds = parts.map(
@@ -316,146 +295,6 @@ describe("createChordProgressionParts", () => {
     );
   });
 
-  it("preserves custom Rhythm defaults when progression durations adjust beats", () => {
-    const parts = createChordProgressionParts({
-      chordListMode: "full-song-order",
-      rootNote: "C",
-      progressionKey: "oneFourOneFiveSplitReturn",
-      moduleRequests: [
-        {
-          type: "rhythm",
-          settings: {
-            rhythm: {
-              recipe: {
-                beats: 4,
-                groove: "kit",
-                grouping: "auto",
-                timekeeper: {
-                  feel: "swing",
-                  sound: "ride",
-                  subdivision: "2-per-beat",
-                },
-              },
-              source: "recipe",
-            },
-          },
-        },
-      ],
-    });
-
-    expect(parts[6]?.modules[0]).toMatchObject({
-      rhythm: {
-        recipe: {
-          beats: 2,
-          groove: "kit",
-          timekeeper: {
-            feel: "swing",
-            sound: "ride",
-            subdivision: "2-per-beat",
-          },
-        },
-      },
-      type: "rhythm",
-    });
-  });
-
-  it("sizes split progression parts from the requested Rhythm bar length", () => {
-    const parts = createChordProgressionParts({
-      chordListMode: "full-song-order",
-      rootNote: "C",
-      progressionKey: "oneFourOneFiveSplitReturn",
-      moduleRequests: [
-        {
-          type: "rhythm",
-          settings: {
-            rhythm: {
-              recipe: {
-                beats: 6,
-                groove: "kit",
-                grouping: "auto",
-                timekeeper: {
-                  feel: "straight",
-                  sound: "hat",
-                  subdivision: "2-per-beat",
-                },
-              },
-              source: "recipe",
-            },
-          },
-        },
-      ],
-    });
-
-    expect(parts[6]).toMatchObject({
-      durationInBars: 0.5,
-      modules: [
-        {
-          rhythm: {
-            recipe: {
-              beats: 3,
-            },
-          },
-          type: "rhythm",
-        },
-      ],
-    });
-    expect(parts[8]?.modules[0]).toMatchObject({
-      rhythm: {
-        recipe: {
-          beats: 6,
-        },
-      },
-      type: "rhythm",
-    });
-  });
-
-  it("retains the authored full-bar Rhythm behind normalized split modules", () => {
-    const parts = createChordProgressionParts({
-      chordListMode: "full-song-order",
-      rootNote: "C",
-      progressionKey: "oneFourOneFiveSplitReturn",
-      moduleRequests: [
-        {
-          type: "rhythm",
-          settings: {
-            rhythm: {
-              recipe: {
-                beats: 2,
-                groove: "kit",
-                grouping: "auto",
-                timekeeper: {
-                  feel: "straight",
-                  sound: "hat",
-                  subdivision: "3-per-beat",
-                },
-              },
-              source: "recipe",
-            },
-          },
-        },
-      ],
-    });
-
-    for (const part of parts.slice(6, 8)) {
-      expect(part?.modules[0]).toMatchObject({
-        authoredBarRhythm: {
-          recipe: {
-            beats: 2,
-            groove: "kit",
-            timekeeper: { subdivision: "3-per-beat" },
-          },
-        },
-        rhythm: {
-          recipe: {
-            beats: 1,
-            groove: "pulse",
-          },
-        },
-        type: "rhythm",
-      });
-    }
-  });
-
   it("builds Rhythm Changes sections as separate progression options", () => {
     const aSectionParts = createChordProgressionParts({
       chordListMode: "full-song-order",
@@ -482,12 +321,6 @@ describe("createChordProgressionParts", () => {
     ).toBe(true);
     expect(aSectionParts.at(-1)?.durationInBars).toBeUndefined();
     expect(
-      aSectionParts
-        .slice(0, -1)
-        .every((part) => getAutomaticRhythmBeats(part) === 2),
-    ).toBe(true);
-    expect(getAutomaticRhythmBeats(aSectionParts.at(-1)!)).toBe(4);
-    expect(
       aSectionParts.every((part) => part.automaticRhythm?.style === "swing"),
     ).toBe(true);
 
@@ -505,9 +338,6 @@ describe("createChordProgressionParts", () => {
     expect(bridgeParts.every((part) => part.durationInBars === undefined)).toBe(
       true,
     );
-    expect(
-      bridgeParts.every((part) => getAutomaticRhythmBeats(part) === 4),
-    ).toBe(true);
   });
 
   it("authors Swing for Jazz and Blues and Standard rhythm elsewhere", () => {
@@ -538,7 +368,7 @@ describe("createChordProgressionParts", () => {
     ).toBe(true);
   });
 
-  it("stores fractional chart durations even when default Rhythm beats cannot represent them", () => {
+  it("stores the share of the bar each chord fills", () => {
     const progression = {
       chords: [
         {
@@ -602,9 +432,9 @@ describe("createChordProgressionParts", () => {
       });
 
     for (const parts of [createParts([]), createParts([{ type: "rhythm" }])]) {
-      expect(parts.map((part) => getPartLengthBeats(part))).toEqual([
-        1.5, 4, 2, 1.5,
-      ]);
+      expect(
+        parts.map((part) => resolvePartBackingBand(part).durationBeats),
+      ).toEqual([1.5, 4, 2, 1.5]);
     }
   });
 });

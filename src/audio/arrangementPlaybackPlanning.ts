@@ -7,6 +7,7 @@ import {
   resolveArrangementEnding,
   type ResolvedArrangementEnding,
 } from "@/utils/arrangement/arrangementEnding";
+import { getBarMeterCountIn } from "@/utils/rhythm/barMeter";
 import {
   createPartSequencePlaybackPlan,
   createPartSequenceStepResetSignature,
@@ -128,6 +129,10 @@ function createSectionSteps({
   );
 }
 
+function getSectionCountIn({ backingBand }: ArrangementSectionConfig) {
+  return getBarMeterCountIn(backingBand.meter, backingBand.countInBars);
+}
+
 export function getArrangementEndingStepId(arrangementId: string) {
   return `${arrangementId}:ending`;
 }
@@ -246,10 +251,7 @@ export function createArrangementPlaybackRequest(
     );
   }
   const firstSection = sectionById.get(arrangement.entries[0]!.sectionId)!;
-  const countIn = {
-    durationBeats: firstSection.backingBand.countInBeats,
-    pulses: firstSection.backingBand.countInBeats,
-  };
+  const countIn = getSectionCountIn(firstSection);
   const sourceSignature = createArrangementSourceSignature(
     arrangement.id,
     "arrangement",
@@ -306,10 +308,7 @@ export function createArrangementPlaybackRequestFromEntry(
     return undefined;
   }
 
-  const countIn = {
-    durationBeats: section.backingBand.countInBeats,
-    pulses: section.backingBand.countInBeats,
-  };
+  const countIn = getSectionCountIn(section);
   const plan: PartSequencePlaybackPlan = {
     ...request.plan,
     countIn,
@@ -370,10 +369,7 @@ export function createArrangementEntryLoopPlaybackRequest(
     section,
     tempoBpm: entry.tempoOverrideBpm ?? arrangement.tempoBpm,
   });
-  const countIn = {
-    durationBeats: section.backingBand.countInBeats,
-    pulses: section.backingBand.countInBeats,
-  };
+  const countIn = getSectionCountIn(section);
   const sourceSignature = createArrangementSourceSignature(
     arrangement.id,
     "arrangement-entry-loop",

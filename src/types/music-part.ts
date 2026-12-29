@@ -1,4 +1,5 @@
 import { type NoteCollectionKey } from "@musodojo/music-theory-data";
+import { type RhythmMeter } from "@/data/rhythmPresets";
 import { type SettingSetter } from "@/types/state";
 import {
   type AutomaticRhythmConfig,
@@ -15,7 +16,8 @@ export interface PartBandModuleOption {
 }
 
 export interface MusicPartSettings {
-  automaticLengthBeats?: number;
+  /** The time signature of the bar this Part is in. */
+  barMeter?: RhythmMeter;
   effectiveLengthBeats?: number;
   band?: PartBandConfig;
   automaticRhythm?: AutomaticRhythmConfig;

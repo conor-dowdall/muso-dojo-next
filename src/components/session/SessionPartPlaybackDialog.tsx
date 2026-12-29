@@ -40,7 +40,6 @@ export function SessionPartPlaybackDialog({
     const resolvedBand = resolvePartBackingBand(part, backingBand);
 
     return {
-      automaticLengthBeats: resolvedBand.perPartDurationBeats,
       automaticRhythm: part.automaticRhythm ?? { style: "standard" },
       band: resolvedBand.band,
       bandModuleOptions: {
@@ -55,12 +54,13 @@ export function SessionPartPlaybackDialog({
         rhythm: rhythmModules.map((module, index) => ({
           detail:
             module.type === "rhythm"
-              ? getBackingRhythmSummary(module.rhythm)
+              ? getBackingRhythmSummary(module.rhythm, resolvedBand.barMeter)
               : undefined,
           id: module.id,
           label: `Rhythm ${index + 1}`,
         })),
       },
+      barMeter: resolvedBand.barMeter,
       partId,
       sessionBackingBand: backingBand,
       sessionId,

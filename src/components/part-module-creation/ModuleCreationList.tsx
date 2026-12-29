@@ -17,11 +17,8 @@ import { DroneCreationPanel } from "@/components/drone/DroneCreationPanel";
 import { ExerciseLooperCreationPanel } from "@/components/exercise-looper/ExerciseLooperCreationPanel";
 import { RhythmCreationPanel } from "@/components/rhythm/RhythmCreationPanel";
 import {
-  getRecipeWithBeatCountConstraint,
-  getRhythmRecipeCreationSummary,
+  getRhythmRecipeSummary,
   getRhythmStarterRecipe,
-  rhythmRecipesAreEqual,
-  type RhythmBeatCountConstraint,
   type RhythmStarterId,
 } from "@/components/rhythm/rhythmRecipeControls";
 import {
@@ -50,10 +47,11 @@ import { formatValueSummary } from "@/utils/valueSummary";
 import { getExerciseBaseOctave } from "@/utils/exercise-looper/exerciseSequence";
 import { getModuleCreationKindsForContext } from "@/utils/instrument-creation/moduleCreationDefaults";
 import { areRangesEqual } from "@/utils/range/numberRange";
+import { type RhythmMeter } from "@/data/rhythmPresets";
+import { getRhythmInMeter } from "@/utils/rhythm/barMeter";
 import {
   DEFAULT_RHYTHM_SELECTION,
   getRhythmSelectionRecipe,
-  type RhythmSelection,
 } from "@/utils/rhythm/rhythmConfig";
 import { type ModuleCreationListDraft } from "./moduleCreationDraft";
 
@@ -63,7 +61,8 @@ interface ModuleCreationListProps {
   context: ModuleCreationContext;
   instrumentCreationRangeContext?: InstrumentCreationRangeContext;
   onDraftChange: (draft: ModuleCreationListDraft) => void;
-  rhythmBeatCountConstraint?: RhythmBeatCountConstraint;
+  /** The time signature new drums play in. */
+  rhythmMeter: RhythmMeter;
   rhythmPreferredStarterId?: RhythmStarterId;
 }
 
@@ -101,6 +100,7 @@ function getModuleCreationSummary({
   fretboardSelection,
   keyboardSelection,
   kind,
+  rhythmMeter,
   rhythmSelection,
 }: {
   droneSelection: DroneModuleCreationDefault;
@@ -108,6 +108,7 @@ function getModuleCreationSummary({
   fretboardSelection: FretboardInstrumentSelection;
   keyboardSelection: KeyboardInstrumentSelection;
   kind: ModuleCreationKind;
+  rhythmMeter: RhythmMeter;
   rhythmSelection: RhythmModuleCreationDefault;
 }) {
   switch (kind) {
@@ -133,9 +134,12 @@ function getModuleCreationSummary({
     case "keyboard":
       return formatKeyboardCreationSummary(keyboardSelection);
     case "rhythm":
-      return getRhythmRecipeCreationSummary(
-        getRhythmSelectionRecipe(
-          rhythmSelection.rhythm ?? DEFAULT_RHYTHM_SELECTION,
+      return getRhythmRecipeSummary(
+        getRhythmInMeter(
+          getRhythmSelectionRecipe(
+            rhythmSelection.rhythm ?? DEFAULT_RHYTHM_SELECTION,
+          ),
+          rhythmMeter,
         ),
       );
     default:
@@ -186,52 +190,11 @@ function getModuleCreationRequest({
   }
 }
 
-function createRhythmSelectionFromRecipe(
-  recipe: ReturnType<typeof getRhythmSelectionRecipe>,
-): RhythmSelection {
-  return {
-    recipe,
-    source: "recipe",
-  };
-}
-
-function getRhythmModuleCreationDefault({
-  constraint,
-  forcePreferredStarter,
-  preferredStarterId,
-  value,
-}: {
-  constraint: RhythmBeatCountConstraint | undefined;
-  forcePreferredStarter: boolean;
-  preferredStarterId: RhythmStarterId | undefined;
-  value: RhythmModuleCreationDefault;
-}): RhythmModuleCreationDefault {
-  const currentRhythm = value.rhythm ?? DEFAULT_RHYTHM_SELECTION;
-  const baseRecipe =
-    forcePreferredStarter && preferredStarterId
-      ? getRhythmStarterRecipe(preferredStarterId)
-      : getRhythmSelectionRecipe(currentRhythm);
-  const constrainedRecipe = getRecipeWithBeatCountConstraint(
-    baseRecipe,
-    constraint,
-  );
-  const currentRecipe = getRhythmSelectionRecipe(currentRhythm);
-
-  if (rhythmRecipesAreEqual(currentRecipe, constrainedRecipe)) {
-    return value;
-  }
-
-  return {
-    ...value,
-    rhythm: createRhythmSelectionFromRecipe(constrainedRecipe),
-  };
-}
-
 export function ModuleCreationList({
   context,
   instrumentCreationRangeContext,
   onDraftChange,
-  rhythmBeatCountConstraint,
+  rhythmMeter,
   rhythmPreferredStarterId,
 }: ModuleCreationListProps) {
   const moduleCreationDefaults = useAppStore(
@@ -286,20 +249,17 @@ export function ModuleCreationList({
   const hasFretboard = includesKind(moduleKinds, "fretboard");
   const hasKeyboard = includesKind(moduleKinds, "keyboard");
   const effectiveRhythmSelection = useMemo(
-    () =>
-      getRhythmModuleCreationDefault({
-        constraint: rhythmBeatCountConstraint,
-        forcePreferredStarter:
-          !rhythmWasEdited && Boolean(rhythmPreferredStarterId),
-        preferredStarterId: rhythmPreferredStarterId,
-        value: rhythmSelection,
-      }),
-    [
-      rhythmBeatCountConstraint,
-      rhythmPreferredStarterId,
-      rhythmSelection,
-      rhythmWasEdited,
-    ],
+    (): RhythmModuleCreationDefault =>
+      rhythmPreferredStarterId && !rhythmWasEdited
+        ? {
+            ...rhythmSelection,
+            rhythm: {
+              recipe: getRhythmStarterRecipe(rhythmPreferredStarterId),
+              source: "recipe",
+            },
+          }
+        : rhythmSelection,
+    [rhythmPreferredStarterId, rhythmSelection, rhythmWasEdited],
   );
 
   const draft = useMemo<ModuleCreationListDraft>(() => {
@@ -408,14 +368,7 @@ export function ModuleCreationList({
     nextSelection: RhythmModuleCreationDefault,
   ) => {
     setRhythmWasEdited(true);
-    setRhythmSelection(
-      getRhythmModuleCreationDefault({
-        constraint: rhythmBeatCountConstraint,
-        forcePreferredStarter: false,
-        preferredStarterId: rhythmPreferredStarterId,
-        value: nextSelection,
-      }),
-    );
+    setRhythmSelection(nextSelection);
   };
 
   return (
@@ -433,6 +386,7 @@ export function ModuleCreationList({
           fretboardSelection,
           keyboardSelection,
           kind: option.kind,
+          rhythmMeter,
           rhythmSelection: effectiveRhythmSelection,
         });
 
@@ -480,7 +434,7 @@ export function ModuleCreationList({
                   />
                 ) : option.kind === "rhythm" ? (
                   <RhythmCreationPanel
-                    beatCountConstraint={rhythmBeatCountConstraint}
+                    meter={rhythmMeter}
                     closeSignal={closeSignal}
                     value={effectiveRhythmSelection}
                     onChange={handleRhythmSelectionChange}

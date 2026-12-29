@@ -46,7 +46,6 @@ export interface RhythmHit {
 export interface RhythmPattern {
   cycleTicks: number;
   hits: readonly RhythmHit[];
-  meter: RhythmMeter;
   ppq: typeof RHYTHM_PPQ;
   swing?: RhythmSwing;
 }
@@ -86,16 +85,18 @@ export interface RhythmTimekeeperRecipe {
   subdivision: RhythmTimekeeperSubdivision;
 }
 
+/** Drums as they are saved: how they feel, never how long a bar lasts. */
 export interface RhythmRecipe {
-  /**
-   * A beat's length in quarter notes, present only on drums fitted to a bar's
-   * own time signature. Saved drums always count quarter notes.
-   */
-  beatLength?: 0.5 | 1.5;
-  beats: number;
   groove: RhythmGroove;
   grouping: RhythmGrouping;
   timekeeper: RhythmTimekeeperRecipe;
+}
+
+/** Drums fitted to a length, ready to play. */
+export interface FittedRhythm extends RhythmRecipe {
+  beats: number;
+  /** One drum beat, measured in beats of the tempo. */
+  beatLength: number;
 }
 
 export interface RhythmRecipeOption<T extends string> {
@@ -109,67 +110,10 @@ export interface RhythmTheoryReadout {
   title: string;
 }
 
-type RhythmTheoryMeterClass =
-  | "additive"
-  | "compound-duple"
-  | "compound-quadruple"
-  | "compound-triple"
-  | "simple"
-  | "simple-duple"
-  | "simple-quadruple"
-  | "simple-triple";
-
-type RhythmTheoryCompoundMeterClass = Extract<
-  RhythmTheoryMeterClass,
-  "compound-duple" | "compound-quadruple" | "compound-triple"
->;
-type RhythmTheorySimpleMeterClass = Exclude<
-  RhythmTheoryMeterClass,
-  RhythmTheoryCompoundMeterClass
->;
-
-interface RhythmTheoryCompoundGrouping {
-  groupCount: number;
-  unitCount: number;
-  unitName: "Eighth" | "Quarter Note";
-}
-
-type RhythmTheoryMeter =
-  | {
-      classDetail: RhythmTheoryCompoundMeterClass;
-      compoundGrouping: RhythmTheoryCompoundGrouping;
-      isCompound: true;
-      title: string;
-    }
-  | {
-      classDetail: RhythmTheorySimpleMeterClass;
-      isCompound: false;
-      title: string;
-    };
-
-interface RhythmTheoryCompoundMeter {
-  classDetail: RhythmTheoryCompoundMeterClass;
-  compoundGrouping: RhythmTheoryCompoundGrouping;
-  isCompound: true;
-  title: string;
-}
-
-const rhythmTheoryMeterClassLabels = {
-  additive: "Additive",
-  "compound-duple": "Compound Duple",
-  "compound-quadruple": "Compound Quadruple",
-  "compound-triple": "Compound Triple",
-  simple: "Simple",
-  "simple-duple": "Simple Duple",
-  "simple-quadruple": "Simple Quadruple",
-  "simple-triple": "Simple Triple",
-} as const satisfies Record<RhythmTheoryMeterClass, string>;
-
 const Q = RHYTHM_PPQ;
 const E = RHYTHM_PPQ / 2;
 const SWING_KIT_KICK_VELOCITY = 0.2;
 
-export const RHYTHM_MIN_BEATS = 1;
 export const RHYTHM_MAX_BEATS = 8;
 
 export const rhythmTimekeeperSoundOptions = [
@@ -349,7 +293,6 @@ export const rhythmGroupingOptions = [
 ] as const satisfies readonly RhythmRecipeOption<RhythmGrouping>[];
 
 export const DEFAULT_RHYTHM_RECIPE = {
-  beats: 4,
   groove: "kit",
   grouping: "auto",
   timekeeper: {
@@ -362,9 +305,8 @@ export const DEFAULT_RHYTHM_RECIPE = {
 interface RhythmMeterSpec {
   groupStarts: readonly number[];
   groups: readonly number[];
-  beatTicks: number;
+  beats: number;
   cycleTicks: number;
-  meter: RhythmMeter;
 }
 
 const timekeeperSamples = {
@@ -505,30 +447,11 @@ export function getRhythmGrooveOptionLabel(groove: RhythmGroove) {
   return getOptionLabel(rhythmGrooveOptions, groove);
 }
 
-export function rhythmGrooveSupportsBeatCount(
-  groove: RhythmGroove,
-  beats: number,
-) {
-  return beats > 1 || groove !== "kit";
-}
-
 export function rhythmGrooveSupportsTimekeeperFeel(
   groove: RhythmGroove,
   feel: RhythmTimekeeperFeel,
 ) {
   return groove !== "bluegrass" || feel === "off" || feel === "straight";
-}
-
-export function rhythmRecipeSupportsTimekeeperFeel(
-  groove: RhythmGroove,
-  beats: number,
-  feel: RhythmTimekeeperFeel,
-) {
-  if (beats <= 1 && feel === "swing") {
-    return false;
-  }
-
-  return rhythmGrooveSupportsTimekeeperFeel(groove, feel);
 }
 
 function getTripletTimekeeperSubdivision(
@@ -563,21 +486,53 @@ export function getRhythmCanonicalTimekeeper(
 
 export function getRhythmCompatibleTimekeeper(
   groove: RhythmGroove,
-  beats: number,
   timekeeper: RhythmTimekeeperRecipe,
 ): RhythmTimekeeperRecipe {
   const canonicalTimekeeper = getRhythmCanonicalTimekeeper(timekeeper);
 
-  if (
-    rhythmRecipeSupportsTimekeeperFeel(groove, beats, canonicalTimekeeper.feel)
-  ) {
-    return canonicalTimekeeper;
-  }
+  return rhythmGrooveSupportsTimekeeperFeel(groove, canonicalTimekeeper.feel)
+    ? canonicalTimekeeper
+    : { ...canonicalTimekeeper, feel: "straight", subdivision: "2-per-beat" };
+}
+
+export function rhythmRecipesAreEqual(left: RhythmRecipe, right: RhythmRecipe) {
+  return (
+    left.groove === right.groove &&
+    left.grouping === right.grouping &&
+    left.timekeeper.feel === right.timekeeper.feel &&
+    left.timekeeper.sound === right.timekeeper.sound &&
+    left.timekeeper.subdivision === right.timekeeper.subdivision
+  );
+}
+
+export function fittedRhythmsAreEqual(left: FittedRhythm, right: FittedRhythm) {
+  return (
+    left.beats === right.beats &&
+    left.beatLength === right.beatLength &&
+    rhythmRecipesAreEqual(left, right)
+  );
+}
+
+/** Fits drums to a number of beats, adjusting only what cannot work there. */
+export function fitRhythmToBeats(
+  { groove, grouping, timekeeper }: RhythmRecipe,
+  beats: number,
+  beatLength = 1,
+): FittedRhythm {
+  const isOneBeat = beats <= 1;
 
   return {
-    ...canonicalTimekeeper,
-    feel: "straight",
-    subdivision: "2-per-beat",
+    beats,
+    beatLength,
+    // One beat has no room for a snare, or for a swung note leading elsewhere.
+    groove: isOneBeat && groove === "kit" ? "pulse" : groove,
+    grouping: isRhythmGroupingValidForBeats(beats, grouping)
+      ? grouping
+      : "auto",
+    timekeeper:
+      isOneBeat && timekeeper.feel === "swing"
+        ? { ...timekeeper, feel: "straight", subdivision: "2-per-beat" }
+        : timekeeper,
   };
 }
 
@@ -588,23 +543,23 @@ export function isRhythmGroupingValidForBeats(
   return getRhythmGroupingOptions(beats).includes(grouping);
 }
 
-function getRhythmBeatGroups(recipe: RhythmRecipe) {
-  if (
-    recipe.grouping !== "auto" &&
-    isRhythmGroupingValidForBeats(recipe.beats, recipe.grouping)
-  ) {
-    return rhythmBeatGroupsByGrouping[recipe.grouping];
+function getRhythmBeatGroups(
+  beats: number,
+  grouping: RhythmGrouping,
+): readonly number[] {
+  if (grouping !== "auto" && isRhythmGroupingValidForBeats(beats, grouping)) {
+    return rhythmBeatGroupsByGrouping[grouping];
   }
 
   return (
-    defaultRhythmBeatGroups[
-      recipe.beats as keyof typeof defaultRhythmBeatGroups
-    ] ?? [recipe.beats]
+    defaultRhythmBeatGroups[beats as keyof typeof defaultRhythmBeatGroups] ?? [
+      beats,
+    ]
   );
 }
 
-function createRhythmMeterSpec(recipe: RhythmRecipe): RhythmMeterSpec {
-  const groups = getRhythmBeatGroups(recipe);
+function createRhythmMeterSpec(rhythm: FittedRhythm): RhythmMeterSpec {
+  const groups = getRhythmBeatGroups(rhythm.beats, rhythm.grouping);
   let currentStart = 0;
   const groupStarts = groups.map((group) => {
     const start = currentStart;
@@ -615,9 +570,8 @@ function createRhythmMeterSpec(recipe: RhythmRecipe): RhythmMeterSpec {
   return {
     groupStarts,
     groups,
-    beatTicks: Q,
-    cycleTicks: recipe.beats * Q,
-    meter: { beats: recipe.beats, beatUnit: 4 },
+    beats: rhythm.beats,
+    cycleTicks: rhythm.beats * Q,
   };
 }
 
@@ -660,7 +614,7 @@ function addSwingKitGrooveHits(hits: RhythmHit[], spec: RhythmMeterSpec) {
     addHit(hits, spec.cycleTicks, atTicks, "snare", velocity);
   const snareTicks: number[] = [];
 
-  Array.from({ length: spec.meter.beats }, (_, index) => index * Q).forEach(
+  Array.from({ length: spec.beats }, (_, index) => index * Q).forEach(
     (atTicks) => {
       addKick(atTicks, SWING_KIT_KICK_VELOCITY);
     },
@@ -715,7 +669,7 @@ function addKitGrooveHits(hits: RhythmHit[], spec: RhythmMeterSpec) {
 }
 
 function addPulseGrooveHits(hits: RhythmHit[], spec: RhythmMeterSpec) {
-  const beatCount = spec.meter.beats;
+  const beatCount = spec.beats;
   const groupStarts = new Set(spec.groupStarts);
   const getVelocity = (index: number) => {
     if (beatCount === 1) {
@@ -737,7 +691,7 @@ function addPulseGrooveHits(hits: RhythmHit[], spec: RhythmMeterSpec) {
 }
 
 function addSwingPulseGrooveHits(hits: RhythmHit[], spec: RhythmMeterSpec) {
-  const beatCount = spec.meter.beats;
+  const beatCount = spec.beats;
   const groupStarts = new Set(spec.groupStarts);
 
   Array.from({ length: beatCount }, (_, index) => index * Q).forEach(
@@ -754,7 +708,7 @@ function addSwingPulseGrooveHits(hits: RhythmHit[], spec: RhythmMeterSpec) {
 }
 
 function addBluegrassGrooveHits(hits: RhythmHit[], spec: RhythmMeterSpec) {
-  const beatCount = spec.meter.beats;
+  const beatCount = spec.beats;
   const groupStarts = new Set(spec.groupStarts);
   const getKickVelocity = (index: number) => {
     if (beatCount === 1) {
@@ -852,7 +806,7 @@ function addStraightTimekeeperHits(
 ) {
   const countPerBeat = getBeatSubdivisionCount(subdivision);
 
-  Array.from({ length: spec.meter.beats }, (_, beatIndex) => beatIndex).forEach(
+  Array.from({ length: spec.beats }, (_, beatIndex) => beatIndex).forEach(
     (beatIndex) => {
       Array.from({ length: countPerBeat }, (_, stepInBeat) => {
         const atTicks = beatIndex * Q + (stepInBeat * Q) / countPerBeat;
@@ -1017,34 +971,18 @@ function sortHits(hits: RhythmHit[]) {
   });
 }
 
-export function createRhythmPatternFromRecipe(
-  recipe: RhythmRecipe,
-): RhythmPattern {
-  if (recipe.beatLength !== undefined) {
-    const { beatLength, ...quarterNoteRecipe } = recipe;
-    const pattern = createRhythmPatternFromRecipe(quarterNoteRecipe);
-
-    return {
-      ...pattern,
-      cycleTicks: pattern.cycleTicks * beatLength,
-      hits: pattern.hits.map((hit) => ({
-        ...hit,
-        atTicks: hit.atTicks * beatLength,
-      })),
-      meter: { beats: recipe.beats * beatLength * 2, beatUnit: 8 },
-    };
-  }
-
-  const repeatedBarBeatCount = getRepeatedSimpleBarBeatCount(recipe);
+function createQuarterNotePattern(rhythm: FittedRhythm): RhythmPattern {
+  const repeatedBarBeatCount = getRepeatedSimpleBarBeatCount(rhythm);
 
   if (repeatedBarBeatCount !== undefined) {
-    const barPattern = createRhythmPatternFromRecipe({
-      ...recipe,
+    const barPattern = createQuarterNotePattern({
+      ...rhythm,
       beats: repeatedBarBeatCount,
       grouping: "auto",
     });
 
     return {
+      ...barPattern,
       cycleTicks: barPattern.cycleTicks * 2,
       hits: [
         ...barPattern.hits,
@@ -1053,227 +991,91 @@ export function createRhythmPatternFromRecipe(
           atTicks: hit.atTicks + barPattern.cycleTicks,
         })),
       ],
-      meter: { beats: repeatedBarBeatCount * 2, beatUnit: 4 },
-      ppq: RHYTHM_PPQ,
     };
   }
 
-  const spec = createRhythmMeterSpec(recipe);
+  const spec = createRhythmMeterSpec(rhythm);
   const hits: RhythmHit[] = [];
 
-  addGrooveHits(hits, recipe, spec);
-  addTimekeeperHits(hits, recipe, spec);
+  addGrooveHits(hits, rhythm, spec);
+  addTimekeeperHits(hits, rhythm, spec);
 
   return {
     cycleTicks: spec.cycleTicks,
     hits: sortHits(hits),
-    meter: spec.meter,
     ppq: RHYTHM_PPQ,
   };
 }
 
-export function getRhythmRecipeLabel(recipe: RhythmRecipe) {
-  const beatLabel = getRhythmRecipeMeterLabel(recipe);
-  const grooveLabel = getRhythmGrooveOptionLabel(recipe.groove);
-  const timekeeperLabel = getRhythmTimekeeperLabel(recipe.timekeeper);
-  const suffix =
-    recipe.timekeeper.feel === "off"
-      ? "No Timekeeper"
-      : `${timekeeperLabel} Timekeeper`;
+export function createRhythmPattern(rhythm: FittedRhythm): RhythmPattern {
+  const pattern = createQuarterNotePattern(rhythm);
+  const { beatLength } = rhythm;
 
-  return `${beatLabel} - ${grooveLabel} - ${suffix}`;
+  return beatLength === 1
+    ? pattern
+    : {
+        ...pattern,
+        cycleTicks: Math.round(pattern.cycleTicks * beatLength),
+        hits: pattern.hits.map((hit) => ({
+          ...hit,
+          atTicks: Math.round(hit.atTicks * beatLength),
+        })),
+      };
 }
 
-function getRhythmRecipeMeterLabel(recipe: RhythmRecipe) {
-  const title = getRhythmTheoryReadout(recipe).title;
-  const groupingLabel = getRhythmVisibleGroupingLabel(recipe);
-
-  return groupingLabel ? `${title} (${groupingLabel})` : title;
-}
-
+/** Describes a bar's time signature and how its drums divide it. */
 export function getRhythmTheoryReadout(
-  recipe: RhythmRecipe,
+  meter: RhythmMeter,
+  { grouping, timekeeper }: RhythmRecipe,
 ): RhythmTheoryReadout {
-  const meter = getRhythmTheoryMeter(recipe);
-  const details = [
-    rhythmTheoryMeterClassLabels[meter.classDetail],
-    getRhythmTheoryCompoundGroupingDetail(meter),
-    getRhythmSubdivisionDetail(recipe, meter),
-  ].filter((detail): detail is string => Boolean(detail));
+  const groups =
+    meter.beats === 6
+      ? getRhythmBeatGroups(6, meter.beatUnit === 8 ? "auto" : grouping)
+      : getRhythmBeatGroups(meter.beats, grouping);
+  const isCompound =
+    groups.length === 2 && groups.every((group) => group === 3);
+  const details = isCompound
+    ? [
+        "Compound Duple",
+        `2 Groups of 3 ${meter.beatUnit === 8 ? "Eighths" : "Quarter Notes"}`,
+      ]
+    : [
+        getMeterClassLabel(meter.beats, groups),
+        meter.beatUnit === 8
+          ? undefined
+          : getRhythmSubdivisionDetail(timekeeper),
+      ];
 
   return {
-    title:
-      recipe.beatLength === undefined
-        ? meter.title
-        : `${recipe.beats * recipe.beatLength * 2}/8`,
-    detail: details.join(" • "),
+    title: `${meter.beats}/${meter.beatUnit}`,
+    detail: details.filter(Boolean).join(" • "),
   };
 }
 
-function getRhythmTheoryMeter(recipe: RhythmRecipe): RhythmTheoryMeter {
-  const perBeat = getRhythmSubdivisionCountPerBeat(recipe.timekeeper);
-  const groups = getRhythmBeatGroups(recipe);
-  const repeatedBarBeatCount = getRepeatedSimpleBarBeatCount(recipe);
-
-  if (repeatedBarBeatCount !== undefined) {
-    return {
-      classDetail:
-        repeatedBarBeatCount === 3 ? "simple-triple" : "simple-quadruple",
-      isCompound: false,
-      title: `${repeatedBarBeatCount}/4 × 2`,
-    };
-  }
-
-  if (perBeat === 3) {
-    const singleBarCompoundMeter = getCompoundMeterForPrimaryBeats(
-      recipe.beats,
-    );
-
-    if (singleBarCompoundMeter) {
-      return singleBarCompoundMeter;
-    }
-  }
-
-  const compoundClassDetail =
-    getCompoundMeterClassForEqualTripletGroups(groups);
-
-  if (compoundClassDetail) {
-    return {
-      classDetail: compoundClassDetail,
-      compoundGrouping: {
-        groupCount: groups.length,
-        unitCount: 3,
-        unitName: "Quarter Note",
-      },
-      isCompound: true,
-      title: `${recipe.beats}/4`,
-    };
-  }
-
-  const classDetail =
-    getSimpleMeterClassForPrimaryBeats(recipe.beats) ??
-    getAdditiveMeterClass(groups) ??
-    "simple";
-
-  return {
-    classDetail,
-    isCompound: false,
-    title: `${recipe.beats}/4`,
-  };
-}
-
-function getSimpleMeterClassForPrimaryBeats(
-  beats: number,
-): RhythmTheorySimpleMeterClass | undefined {
+function getMeterClassLabel(beats: number, groups: readonly number[]) {
   switch (beats) {
     case 2:
-      return "simple-duple";
+      return "Simple Duple";
     case 3:
-      return "simple-triple";
+      return "Simple Triple";
     case 4:
-      return "simple-quadruple";
+      return "Simple Quadruple";
     default:
-      return undefined;
+      return groups.every((group) => group === groups[0])
+        ? "Simple"
+        : "Additive";
   }
 }
 
-function getCompoundMeterForPrimaryBeats(
-  beats: number,
-): RhythmTheoryCompoundMeter | undefined {
-  switch (beats) {
-    case 2:
-      return {
-        classDetail: "compound-duple",
-        compoundGrouping: {
-          groupCount: 2,
-          unitCount: 3,
-          unitName: "Eighth",
-        },
-        isCompound: true,
-        title: "6/8",
-      };
-    case 3:
-      return {
-        classDetail: "compound-triple",
-        compoundGrouping: {
-          groupCount: 3,
-          unitCount: 3,
-          unitName: "Eighth",
-        },
-        isCompound: true,
-        title: "9/8",
-      };
-    case 4:
-      return {
-        classDetail: "compound-quadruple",
-        compoundGrouping: {
-          groupCount: 4,
-          unitCount: 3,
-          unitName: "Eighth",
-        },
-        isCompound: true,
-        title: "12/8",
-      };
-    default:
-      return undefined;
-  }
-}
-
-function getCompoundMeterClassForEqualTripletGroups(
-  groups: readonly number[],
-): RhythmTheoryCompoundMeterClass | undefined {
-  if (!groups.every((group) => group === 3)) {
-    return undefined;
-  }
-
-  switch (groups.length) {
-    case 2:
-      return "compound-duple";
-    case 3:
-      return "compound-triple";
-    case 4:
-      return "compound-quadruple";
-    default:
-      return undefined;
-  }
-}
-
-function getAdditiveMeterClass(
-  groups: readonly number[],
-): RhythmTheorySimpleMeterClass | undefined {
-  return groups.length <= 1 || groups.every((group) => group === groups[0])
-    ? undefined
-    : "additive";
-}
-
-function getRhythmTheoryCompoundGroupingDetail(meter: RhythmTheoryMeter) {
-  if (!meter.isCompound) {
-    return undefined;
-  }
-
-  const { groupCount, unitCount, unitName } = meter.compoundGrouping;
-  const groupLabel = groupCount === 1 ? "Group" : "Groups";
-  const unitLabel = unitCount === 1 ? unitName : `${unitName}s`;
-
-  return `${groupCount} ${groupLabel} of ${unitCount} ${unitLabel}`;
-}
-
-function getRhythmSubdivisionDetail(
-  recipe: RhythmRecipe,
-  meter: RhythmTheoryMeter,
-) {
-  if (meter.isCompound) {
-    return undefined;
-  }
-
-  switch (recipe.timekeeper.feel) {
+function getRhythmSubdivisionDetail(timekeeper: RhythmTimekeeperRecipe) {
+  switch (timekeeper.feel) {
     case "off":
       return undefined;
     case "straight":
-      return getBeatSubdivisionTheoryLabel(recipe.timekeeper.subdivision);
+      return getBeatSubdivisionTheoryLabel(timekeeper.subdivision);
     case "triplet":
       return getBeatSubdivisionTheoryLabel(
-        getTripletTimekeeperSubdivision(recipe.timekeeper.subdivision),
+        getTripletTimekeeperSubdivision(timekeeper.subdivision),
       );
     case "swing":
       return "Swing Eighths";
@@ -1282,25 +1084,11 @@ function getRhythmSubdivisionDetail(
   }
 }
 
-function getRhythmVisibleGroupingLabel(recipe: RhythmRecipe) {
-  // Common simple meters already imply their default grouping. Show those only
-  // when the user deliberately chooses a variation; for longer meters the
-  // default grouping is part of the musical idea.
-  if (
-    recipe.grouping === "auto" &&
-    (![5, 6, 7, 8].includes(recipe.beats) ||
-      getRepeatedSimpleBarBeatCount(recipe) !== undefined)
-  ) {
-    return undefined;
-  }
-
-  return getRhythmBeatGroups(recipe).join("+");
-}
-
-function getRepeatedSimpleBarBeatCount(
-  recipe: RhythmRecipe,
-): 3 | 4 | undefined {
-  const groups = getRhythmBeatGroups(recipe);
+function getRepeatedSimpleBarBeatCount({
+  beats,
+  grouping,
+}: FittedRhythm): 3 | 4 | undefined {
+  const groups = getRhythmBeatGroups(beats, grouping);
   const barBeatCount = groups[0];
 
   return groups.length === 2 &&
@@ -1308,49 +1096,6 @@ function getRepeatedSimpleBarBeatCount(
     groups.every((group) => group === barBeatCount)
     ? barBeatCount
     : undefined;
-}
-
-export function getRhythmRecipeBarBeatCount(recipe: RhythmRecipe) {
-  return getRepeatedSimpleBarBeatCount(recipe) ?? recipe.beats;
-}
-
-function getRhythmSubdivisionCountPerBeat(timekeeper: RhythmTimekeeperRecipe) {
-  if (timekeeper.feel === "off") {
-    return 0;
-  }
-
-  if (timekeeper.feel === "triplet") {
-    return getBeatSubdivisionCount(
-      getTripletTimekeeperSubdivision(timekeeper.subdivision),
-    );
-  }
-
-  if (timekeeper.feel === "swing" || timekeeper.feel === "shuffle") {
-    return 2;
-  }
-
-  return getBeatSubdivisionCount(timekeeper.subdivision);
-}
-
-export function getRhythmTimekeeperLabel(timekeeper: RhythmTimekeeperRecipe) {
-  if (timekeeper.feel === "off") {
-    return "Off";
-  }
-
-  const soundLabel = getOptionLabel(
-    rhythmTimekeeperSoundOptions,
-    timekeeper.sound,
-  );
-  const rhythmLabel =
-    timekeeper.feel === "swing" || timekeeper.feel === "shuffle"
-      ? getOptionLabel(rhythmTimekeeperFeelOptions, timekeeper.feel)
-      : getBeatSubdivisionDensityLabel(
-          timekeeper.feel === "triplet"
-            ? getTripletTimekeeperSubdivision(timekeeper.subdivision)
-            : timekeeper.subdivision,
-        );
-
-  return `${soundLabel} ${rhythmLabel}`;
 }
 
 export function getRhythmTimekeeperRhythmReadoutLabel(

@@ -25,15 +25,17 @@ export function RhythmPartModuleView({
       const part = selectPart(state, sessionId, partId);
       const rhythm = selectRhythmPartModule(state, sessionId, partId, moduleId);
 
-      return session && part && rhythm
-        ? {
-            ...rhythm,
-            isBandSource:
-              resolvePartBackingBand(part, session.backingBand).rhythm.module
-                ?.id === moduleId,
-            tempoBpm: session.tempoBpm ?? 80,
-          }
-        : undefined;
+      if (!session || !part || !rhythm) return undefined;
+
+      const band = resolvePartBackingBand(part, session.backingBand);
+
+      return {
+        ...rhythm,
+        isBandSource: band.rhythm.module?.id === moduleId,
+        meter: band.barMeter,
+        sessionMeter: band.session.meter,
+        tempoBpm: session.tempoBpm ?? 80,
+      };
     }),
   );
   const actions = useAppStore(

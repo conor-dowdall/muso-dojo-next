@@ -14,13 +14,6 @@ function createPart(patch: Partial<MusicPartConfig> = {}): MusicPartConfig {
   };
 }
 
-function rhythmSelection(beats: number) {
-  return {
-    recipe: { ...DEFAULT_RHYTHM_SELECTION.recipe, beats },
-    source: "recipe" as const,
-  };
-}
-
 describe("resolvePartBackingBand", () => {
   it("resolves live Session settings for a Part that follows the Session", () => {
     const part = createPart({ durationInBars: 0.5 });
@@ -44,19 +37,24 @@ describe("resolvePartBackingBand", () => {
     });
   });
 
-  it("uses a fixed Custom Session Rhythm length instead of authored duration", () => {
-    const session = createDefaultSessionBackingBandConfig();
-    const resolved = resolvePartBackingBand(
-      createPart({ durationInBars: 0.5 }),
-      {
-        ...session,
-        rhythm: { mode: "custom", selection: rhythmSelection(5) },
-      },
-    );
+  it("measures a chord by its share of the bar, never by its drums", () => {
+    const session = {
+      ...createDefaultSessionBackingBandConfig(),
+      meter: { beats: 3, beatUnit: 4 as const },
+    };
+    const getDuration = (patch: Partial<MusicPartConfig>) =>
+      resolvePartBackingBand(createPart(patch), session).durationBeats;
 
-    expect(resolved.durationBeats).toBe(5);
-    expect(resolved.perPartDurationBeats).toBe(2);
-    expect(resolved.rhythm.selection).toMatchObject({ recipe: { beats: 5 } });
+    expect(getDuration({})).toBe(3);
+    expect(getDuration({ durationInBars: 0.5 })).toBe(1.5);
+    expect(getDuration({ barMeter: { beats: 5, beatUnit: 4 } })).toBe(5);
+    expect(
+      getDuration({
+        modules: [
+          { id: "rhythm", rhythm: DEFAULT_RHYTHM_SELECTION, type: "rhythm" },
+        ],
+      }),
+    ).toBe(3);
   });
 
   it("lets local modules override disabled Session lanes", () => {
@@ -70,7 +68,7 @@ describe("resolvePartBackingBand", () => {
         durationInBars: 0.5,
         modules: [
           { id: "looper", type: "exercise-looper" },
-          { id: "rhythm", rhythm: rhythmSelection(6), type: "rhythm" },
+          { id: "rhythm", rhythm: DEFAULT_RHYTHM_SELECTION, type: "rhythm" },
         ],
       }),
       {
@@ -86,7 +84,7 @@ describe("resolvePartBackingBand", () => {
         module: { id: "looper" },
         source: { mode: "module", moduleId: "looper" },
       },
-      durationBeats: 6,
+      durationBeats: 2,
       rhythm: {
         enabled: true,
         module: { id: "rhythm" },

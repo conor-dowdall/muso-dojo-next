@@ -1,7 +1,7 @@
 import { audioPresets, getDefaultAudioPresetId } from "@/audio";
 import { formatExerciseOctave } from "@/components/exercise-looper/ExerciseVoiceDisclosureItems";
 import {
-  getRhythmRecipeCreationSummary,
+  getRhythmRecipeSummary,
   getRhythmRecipeSummaryParts,
 } from "@/components/rhythm/rhythmRecipeControls";
 import {
@@ -13,7 +13,12 @@ import {
 } from "@/types/session";
 import { DEFAULT_EXERCISE_OCTAVE_OFFSET } from "@/utils/exercise-looper/exerciseConfig";
 import { getAutomaticRhythmSelection } from "@/utils/rhythm/automaticRhythm";
-import { getRhythmSelectionRecipe } from "@/utils/rhythm/rhythmConfig";
+import { type RhythmMeter } from "@/data/rhythmPresets";
+import { getRhythmInMeter } from "@/utils/rhythm/barMeter";
+import {
+  getRhythmSelectionRecipe,
+  type RhythmSelection,
+} from "@/utils/rhythm/rhythmConfig";
 import { getPartBandSource } from "@/utils/music-part/partBand";
 import { formatValueSummary } from "@/utils/valueSummary";
 
@@ -31,10 +36,14 @@ export function getBackingNotesSummary(config: BackingNotesConfig) {
   ]);
 }
 
+/** Describes drums as they play in a bar of the given time signature. */
 export function getBackingRhythmSummary(
-  selection: SessionBackingBandConfig["rhythm"]["selection"],
+  selection: RhythmSelection,
+  meter: RhythmMeter,
 ) {
-  return getRhythmRecipeCreationSummary(getRhythmSelectionRecipe(selection));
+  return getRhythmRecipeSummary(
+    getRhythmInMeter(getRhythmSelectionRecipe(selection), meter),
+  );
 }
 
 function formatCount(count: number, singular: string, plural: string) {
@@ -87,7 +96,10 @@ function joinAlternatives(values: readonly (string | undefined)[]) {
   ).join(" or ");
 }
 
-export function getBandChoosesRhythmSummary(parts: readonly MusicPartConfig[]) {
+export function getBandChoosesRhythmSummary(
+  parts: readonly MusicPartConfig[],
+  meter: RhythmMeter,
+) {
   const routedParts = parts.filter(
     (part) => getPartBandSource(part, "rhythm").mode === "session",
   );
@@ -98,7 +110,10 @@ export function getBandChoosesRhythmSummary(parts: readonly MusicPartConfig[]) {
     styles.length > 0 ? styles : ["standard", "swing"];
   const summaries = effectiveStyles.map((style) =>
     getRhythmRecipeSummaryParts(
-      getRhythmSelectionRecipe(getAutomaticRhythmSelection(style)),
+      getRhythmInMeter(
+        getRhythmSelectionRecipe(getAutomaticRhythmSelection(style)),
+        meter,
+      ),
     ),
   );
 

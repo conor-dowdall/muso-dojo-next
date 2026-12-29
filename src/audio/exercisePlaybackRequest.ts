@@ -14,13 +14,13 @@ import {
 export function createExercisePlaybackEvents(
   steps: readonly ExerciseSequenceStep[],
   subdivision: ExerciseSubdivision,
+  noteSpacing = exerciseSubdivisionBeats[subdivision],
 ) {
-  const subdivisionBeats = exerciseSubdivisionBeats[subdivision];
   let offsetBeats = 0;
   const events: ExercisePlaybackEvent[] = [];
 
   steps.forEach((step, stepIndex) => {
-    const durationBeats = step.durationUnits * subdivisionBeats;
+    const durationBeats = step.durationUnits * noteSpacing;
 
     step.notes.forEach((note) => {
       events.push({
@@ -51,6 +51,7 @@ export function createExercisePlaybackRequest({
   countInBeats = 0,
   id,
   metronomeEnabled,
+  noteSpacing,
   steps,
   subdivision,
   tempoBpm,
@@ -59,13 +60,15 @@ export function createExercisePlaybackRequest({
   countInBeats?: ExerciseCountInBeats;
   id: string;
   metronomeEnabled: boolean;
+  /** Beats between notes, when a subdivision of the tempo cannot say it. */
+  noteSpacing?: number;
   steps: readonly ExerciseSequenceStep[];
   subdivision: ExerciseSubdivision;
   tempoBpm: number;
 }): ExercisePlaybackRequest {
   return {
     countInBeats,
-    events: createExercisePlaybackEvents(steps, subdivision),
+    events: createExercisePlaybackEvents(steps, subdivision, noteSpacing),
     id,
     metronomeEnabled,
     presetId: audioPresetId ?? getDefaultAudioPresetId("exercise"),

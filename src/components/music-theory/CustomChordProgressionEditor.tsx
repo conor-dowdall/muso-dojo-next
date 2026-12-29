@@ -25,8 +25,10 @@ import {
 import { ChoiceModeControl } from "@/components/ui/choice-mode-control/ChoiceModeControl";
 import {
   DisclosureList,
+  DisclosureListChoice,
   DisclosureListItem,
   DisclosureListPanelActions,
+  useDisclosureList,
 } from "@/components/ui/disclosure-list/DisclosureList";
 import { NamedLibraryItemSaveField } from "@/components/ui/named-library-item/NamedLibraryItemSaveField";
 import { Heading } from "@/components/ui/typography/Heading";
@@ -52,7 +54,11 @@ import {
 } from "@/utils/music-theory/customChordProgressions";
 import { type SavedChordProgression } from "@/types/custom-chord-progression";
 import { BarMeterPicker } from "@/components/rhythm/BarMeterPicker";
-import { barMetersAreEqual, formatBarMeter } from "@/utils/rhythm/barMeter";
+import {
+  SAME_BAR_METER_LABEL,
+  barMetersAreEqual,
+  formatBarMeter,
+} from "@/utils/rhythm/barMeter";
 import styles from "./CustomChordProgressionEditor.module.css";
 
 interface CustomChordProgressionEditorProps {
@@ -235,10 +241,6 @@ function getDegreeChromaticIndex(degree: ChordRootDegree) {
     : customChordProgressionSharpDegrees.indexOf(degree);
 }
 
-function formatPositionCount(positionCount: number) {
-  return `${positionCount} Positions per Bar`;
-}
-
 function getChordIndexAtPosition(
   chordStartPositionIndexes: readonly number[],
   positionIndex: number,
@@ -273,7 +275,10 @@ export function CustomChordProgressionEditor({
   const [name, setName] = useState(initialName);
   const [bars, setBars] = useState(() => cloneBars(initialBars));
   const [positionCount, setPositionCount] = useState(initialPositionCount);
-  const [isPositionCountOpen, setIsPositionCountOpen] = useState(false);
+  const settings = useDisclosureList<"meters" | "places">(null);
+  const [metersCanDiffer, setMetersCanDiffer] = useState(() =>
+    initialBars.some(({ meter }) => meter),
+  );
   const [selectedChord, setSelectedChord] = useState<SelectedChord | null>(
     null,
   );
@@ -313,6 +318,9 @@ export function CustomChordProgressionEditor({
       ),
     [bars],
   );
+  const meterSetting = metersCanDiffer
+    ? "Changes Between Bars"
+    : "Same Throughout";
   const positionChoices = Array.from(
     {
       length:
@@ -463,7 +471,7 @@ export function CustomChordProgressionEditor({
     );
     if (!selection) return;
 
-    setIsPositionCountOpen(false);
+    settings.closeAll();
     setMeterBarIndex(null);
 
     if (
@@ -526,7 +534,7 @@ export function CustomChordProgressionEditor({
 
   const toggleMeterPicker = (barIndex: number) => {
     closeSelectedChordEditor();
-    setIsPositionCountOpen(false);
+    settings.closeAll();
     setMeterBarIndex((current) => (current === barIndex ? null : barIndex));
   };
 
@@ -542,6 +550,32 @@ export function CustomChordProgressionEditor({
       ),
     );
     setMeterBarIndex(null);
+  };
+
+  // Undefined where a bar has more chords than there are places without its own
+  // time signature.
+  const barsWithSharedMeter = bars.map((bar) =>
+    bar.meter
+      ? setCustomProgressionBarMeter(bar, undefined, positionCount)
+      : bar,
+  );
+  const metersCanBeCleared = barsWithSharedMeter.every(
+    (bar) => bar !== undefined,
+  );
+
+  const chooseSameMeter = () => {
+    if (!metersCanBeCleared) return;
+
+    setBars(barsWithSharedMeter);
+    setMeterBarIndex(null);
+    setMetersCanDiffer(false);
+    settings.closeAll();
+  };
+
+  const toggleSetting = (setting: "meters" | "places") => {
+    closeSelectedChordEditor();
+    setMeterBarIndex(null);
+    settings.toggleChoice(setting);
   };
 
   const moveBar = (barIndex: number, direction: "earlier" | "later") => {
@@ -587,7 +621,7 @@ export function CustomChordProgressionEditor({
     );
     setSelectedChord(null);
     setMeterBarIndex(null);
-    if (bars.length === 1) setIsPositionCountOpen(false);
+    if (bars.length === 1) settings.closeAll();
   };
 
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
@@ -655,19 +689,48 @@ export function CustomChordProgressionEditor({
         <>
           <DisclosureList>
             <DisclosureListItem
-              ariaLabel={`Editing grid. Current: ${positionCount} positions per bar`}
-              isOpen={isPositionCountOpen}
-              label="Editing Grid"
+              ariaLabel={`Time Signature. Current: ${meterSetting}`}
+              isOpen={settings.isOpen("meters")}
+              label="Time Signature"
               panelVariant="menu"
-              preview={formatPositionCount(positionCount)}
-              onToggle={() => {
-                closeSelectedChordEditor();
-                setMeterBarIndex(null);
-                setIsPositionCountOpen((current) => !current);
-              }}
+              preview={metersCanDiffer ? "Changes" : "Same"}
+              onToggle={() => toggleSetting("meters")}
+            >
+              <DisclosureList density="compact">
+                <DisclosureListChoice
+                  disabled={!metersCanBeCleared}
+                  label="Same Throughout"
+                  selected={!metersCanDiffer}
+                  selectedPreviewKind="current"
+                  subtitle={
+                    metersCanBeCleared
+                      ? "Every bar follows the Session"
+                      : "A bar has too many chords for this"
+                  }
+                  onClick={chooseSameMeter}
+                />
+                <DisclosureListChoice
+                  label="Changes Between Bars"
+                  selected={metersCanDiffer}
+                  selectedPreviewKind="current"
+                  subtitle="Choose a time signature on any bar"
+                  onClick={() => {
+                    setMetersCanDiffer(true);
+                    settings.closeAll();
+                  }}
+                />
+              </DisclosureList>
+            </DisclosureListItem>
+            <DisclosureListItem
+              ariaLabel={`Chord Places per Bar. Current: ${positionCount}`}
+              isOpen={settings.isOpen("places")}
+              label="Chord Places per Bar"
+              panelVariant="menu"
+              preview={positionCount}
+              onToggle={() => toggleSetting("places")}
             >
               <div
-                aria-label="Editing grid positions per bar"
+                aria-label="Chord places per bar"
                 className={`${choiceGridStyles.tokenGrid} ${choiceGridStyles.numericTokenGrid}`}
                 role="group"
               >
@@ -681,8 +744,8 @@ export function CustomChordProgressionEditor({
                       key={candidatePositionCount}
                       aria-label={
                         isAvailable
-                          ? `Use an editing grid with ${candidatePositionCount} positions per bar`
-                          : `Editing grid with ${candidatePositionCount} positions per bar. Not compatible with the current chord changes`
+                          ? `Use ${candidatePositionCount} chord ${candidatePositionCount === 1 ? "place" : "places"} per bar`
+                          : `${candidatePositionCount} chord places per bar. Not compatible with the current chord changes`
                       }
                       className={`${choiceGridStyles.tokenChoice} ${choiceGridStyles.squareTokenChoice}`}
                       disabled={!isAvailable}
@@ -691,7 +754,7 @@ export function CustomChordProgressionEditor({
                       selected={positionCount === candidatePositionCount}
                       onClick={() => {
                         setPositionCount(candidatePositionCount);
-                        setIsPositionCountOpen(false);
+                        settings.closeAll();
                       }}
                     />
                   );
@@ -708,7 +771,7 @@ export function CustomChordProgressionEditor({
               );
               const meterLabel = bar.meter
                 ? formatBarMeter(bar.meter)
-                : undefined;
+                : SAME_BAR_METER_LABEL;
               let elapsedDurationInBars = 0;
               const chordStartPositionIndexes = bar.chords.map((chord) => {
                 const startPositionIndex = Math.round(
@@ -734,13 +797,15 @@ export function CustomChordProgressionEditor({
                         <span aria-hidden="true" className={styles.barNumber}>
                           {formatBarNumber(barIndex)}
                         </span>
-                        <Button
-                          aria-expanded={meterBarIndex === barIndex}
-                          aria-label={`Time signature for bar ${barIndex + 1}. Current: ${meterLabel ?? "Default"}`}
-                          label={meterLabel ?? "Time"}
-                          size="sm"
-                          onClick={() => toggleMeterPicker(barIndex)}
-                        />
+                        {metersCanDiffer ? (
+                          <Button
+                            aria-expanded={meterBarIndex === barIndex}
+                            aria-label={`Time signature for bar ${barIndex + 1}. Current: ${meterLabel}`}
+                            label={bar.meter ? meterLabel : "Same"}
+                            size="sm"
+                            onClick={() => toggleMeterPicker(barIndex)}
+                          />
+                        ) : null}
                       </ControlHeaderCluster>
                     }
                     actions={

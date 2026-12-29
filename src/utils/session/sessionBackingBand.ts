@@ -12,24 +12,25 @@ import {
   DEFAULT_RHYTHM_SELECTION,
   normalizeRhythmSelection,
 } from "@/utils/rhythm/rhythmConfig";
+import { DEFAULT_BAR_METER, normalizeBarMeter } from "@/utils/rhythm/barMeter";
 import { type AudioPresetId } from "@/audio/types";
 import { type SessionBackingBandConfig } from "@/types/session";
 import { isRecord } from "./normalizationPrimitives";
 
-export const DEFAULT_SESSION_BACKING_BAND_COUNT_IN_BEATS = 4;
+export const DEFAULT_SESSION_BACKING_BAND_COUNT_IN_BARS = 1;
 export const DEFAULT_SESSION_BACKING_BAND_AUDIO_PRESET_ID =
   "acoustic-bass" satisfies AudioPresetId;
-export const MIN_SESSION_BACKING_BAND_COUNT_IN_BEATS = 0;
-export const MAX_SESSION_BACKING_BAND_COUNT_IN_BEATS = 16;
+export const MAX_SESSION_BACKING_BAND_COUNT_IN_BARS = 4;
 
 export function createDefaultSessionBackingBandConfig(): SessionBackingBandConfig {
   return {
-    countInBeats: DEFAULT_SESSION_BACKING_BAND_COUNT_IN_BEATS,
+    countInBars: DEFAULT_SESSION_BACKING_BAND_COUNT_IN_BARS,
     looper: {
       audioPresetId: DEFAULT_SESSION_BACKING_BAND_AUDIO_PRESET_ID,
       enabled: true,
       octaveOffset: DEFAULT_EXERCISE_OCTAVE_OFFSET,
     },
+    meter: DEFAULT_BAR_METER,
     rhythm: {
       mode: "automatic",
       selection: DEFAULT_RHYTHM_SELECTION,
@@ -37,13 +38,13 @@ export function createDefaultSessionBackingBandConfig(): SessionBackingBandConfi
   };
 }
 
-function normalizeCountInBeats(value: unknown) {
+function normalizeCountInBars(value: unknown) {
   return typeof value === "number" &&
     Number.isInteger(value) &&
-    value >= MIN_SESSION_BACKING_BAND_COUNT_IN_BEATS &&
-    value <= MAX_SESSION_BACKING_BAND_COUNT_IN_BEATS
+    value >= 0 &&
+    value <= MAX_SESSION_BACKING_BAND_COUNT_IN_BARS
     ? value
-    : DEFAULT_SESSION_BACKING_BAND_COUNT_IN_BEATS;
+    : DEFAULT_SESSION_BACKING_BAND_COUNT_IN_BARS;
 }
 
 export function normalizeSessionBackingBandConfig(
@@ -71,7 +72,7 @@ export function normalizeSessionBackingBandConfig(
       : "automatic";
 
   return {
-    countInBeats: normalizeCountInBeats(input.countInBeats),
+    countInBars: normalizeCountInBars(input.countInBars),
     looper: {
       audioPresetId,
       enabled:
@@ -80,6 +81,7 @@ export function normalizeSessionBackingBandConfig(
           : defaults.looper.enabled,
       octaveOffset,
     },
+    meter: normalizeBarMeter(input.meter) ?? defaults.meter,
     rhythm: {
       mode,
       selection: normalizeRhythmSelection(rhythm.selection),

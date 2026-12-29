@@ -228,7 +228,6 @@ describe("normalizePartModuleConfig", () => {
         id: "rhythm-1",
         rhythm: {
           recipe: {
-            beats: 7,
             groove: "bluegrass",
             grouping: "3+4",
             timekeeper: {
@@ -246,7 +245,6 @@ describe("normalizePartModuleConfig", () => {
       id: "rhythm-1",
       rhythm: {
         recipe: {
-          beats: 7,
           groove: "bluegrass",
           grouping: "3+4",
           timekeeper: {
@@ -274,7 +272,6 @@ describe("normalizePartModuleConfig", () => {
       id: "rhythm-1",
       rhythm: {
         recipe: {
-          beats: 4,
           groove: "kit",
           grouping: "auto",
           timekeeper: {
@@ -315,49 +312,5 @@ describe("normalizePartModuleConfig", () => {
         wood: "rosewood",
       }),
     ).not.toHaveProperty("wood");
-  });
-
-  it("normalizes authored full-bar Rhythm provenance", () => {
-    expect(
-      normalizePartModuleConfig({
-        authoredBarRhythm: {
-          recipe: {
-            beats: 2,
-            groove: "kit",
-            grouping: "auto",
-            timekeeper: {
-              feel: "straight",
-              sound: "hat",
-              subdivision: "3-per-beat",
-            },
-          },
-          source: "recipe",
-        },
-        id: "rhythm-1",
-        rhythm: {
-          recipe: { beats: 1, groove: "pulse" },
-          source: "recipe",
-        },
-        type: "rhythm",
-      }),
-    ).toMatchObject({
-      authoredBarRhythm: {
-        recipe: {
-          beats: 2,
-          groove: "kit",
-          timekeeper: { subdivision: "3-per-beat" },
-        },
-      },
-      rhythm: { recipe: { beats: 1, groove: "pulse" } },
-    });
-
-    expect(
-      normalizePartModuleConfig({
-        authoredBarRhythm: { source: "unknown" },
-        id: "rhythm-1",
-        rhythm: { source: "recipe" },
-        type: "rhythm",
-      }),
-    ).not.toHaveProperty("authoredBarRhythm");
   });
 });

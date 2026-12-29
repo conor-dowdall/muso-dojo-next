@@ -9,13 +9,10 @@ import {
   getRhythmStarterChoiceForRecipe,
   getRhythmStarterRecipe,
   getRhythmStarterSummary,
-  isRhythmStarterChoiceAvailable,
   rhythmStarterChoices,
-  type RhythmBeatCountConstraint,
 } from "./rhythmRecipeControls";
 
 interface RhythmPresetDisclosureItemProps {
-  beatCountConstraint?: RhythmBeatCountConstraint;
   icon?: ReactNode;
   isOpen: boolean;
   onChange: (recipe: RhythmRecipe) => void;
@@ -26,7 +23,6 @@ interface RhythmPresetDisclosureItemProps {
 
 /** A shared recipe-template picker for Rhythm creation and local editing. */
 export function RhythmPresetDisclosureItem({
-  beatCountConstraint,
   icon,
   isOpen,
   onChange,
@@ -48,35 +44,19 @@ export function RhythmPresetDisclosureItem({
       onToggle={onToggle}
     >
       <DisclosureList density="compact">
-        {rhythmStarterChoices.map((choice) => {
-          const isAvailable = isRhythmStarterChoiceAvailable(
-            choice.id,
-            beatCountConstraint,
-          );
-
-          return (
-            <DisclosureListChoice
-              key={choice.id}
-              aria-label={
-                isAvailable
-                  ? `Use ${choice.label} rhythm preset`
-                  : `${choice.label} rhythm preset. Not compatible with this progression`
-              }
-              disabled={!isAvailable}
-              label={choice.label}
-              selected={selectedPreset?.id === choice.id}
-              subtitle={
-                isAvailable
-                  ? getRhythmStarterSummary(choice.id)
-                  : "Not compatible with this progression"
-              }
-              onClick={() => {
-                onChange(getRhythmStarterRecipe(choice.id));
-                onClose();
-              }}
-            />
-          );
-        })}
+        {rhythmStarterChoices.map((choice) => (
+          <DisclosureListChoice
+            key={choice.id}
+            aria-label={`Use ${choice.label} rhythm preset`}
+            label={choice.label}
+            selected={selectedPreset?.id === choice.id}
+            subtitle={getRhythmStarterSummary(choice.id)}
+            onClick={() => {
+              onChange(getRhythmStarterRecipe(choice.id));
+              onClose();
+            }}
+          />
+        ))}
       </DisclosureList>
     </DisclosureListItem>
   );

@@ -24,14 +24,25 @@ function createPart(id: string, style: "standard" | "swing"): TestMusicPart {
   };
 }
 
+const fourFour = { beats: 4, beatUnit: 4 } as const;
+
 describe("backing band summaries", () => {
   it("summarizes Band Chooses without claiming a fixed meter", () => {
     expect(
-      getBandChoosesRhythmSummary([
-        createPart("straight", "standard"),
-        createPart("swing", "swing"),
-      ]),
+      getBandChoosesRhythmSummary(
+        [createPart("straight", "standard"), createPart("swing", "swing")],
+        fourFour,
+      ),
     ).toBe("Kit • Hi-Hat or Ride • 2 per Beat or Swing Eighths");
+  });
+
+  it("describes drums as they play in the bar", () => {
+    expect(
+      getBandChoosesRhythmSummary([createPart("swing", "swing")], {
+        beats: 6,
+        beatUnit: 8,
+      }),
+    ).toBe("Kit • Ride • 3 per Beat");
   });
 
   it("only summarizes Parts routed to the Session Band", () => {
@@ -45,10 +56,10 @@ describe("backing band summaries", () => {
     };
 
     expect(
-      getBandChoosesRhythmSummary([
-        createPart("session", "standard"),
-        localRhythmPart,
-      ]),
+      getBandChoosesRhythmSummary(
+        [createPart("session", "standard"), localRhythmPart],
+        fourFour,
+      ),
     ).toBe("Kit • Hi-Hat • 2 per Beat");
   });
 

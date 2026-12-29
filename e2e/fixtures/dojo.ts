@@ -7,7 +7,8 @@ const DOJO_BACKUP_FORMAT_VERSION = 1;
 const DOJO_BACKUP_KIND = "muso-dojo-backup";
 
 const backingBand = {
-  countInBeats: 4,
+  countInBars: 1,
+  meter: { beats: 4, beatUnit: 4 },
   looper: {
     audioPresetId: "acoustic-bass",
     enabled: true,

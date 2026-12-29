@@ -2,6 +2,7 @@
 
 import { createContext, type ReactNode, use } from "react";
 import { type NoteCollectionKey } from "@musodojo/music-theory-data";
+import { type RhythmMeter } from "@/data/rhythmPresets";
 import { type SettingSetter } from "@/types/state";
 import {
   type AddPartModulesHandler,
@@ -17,7 +18,8 @@ import { type PartBandModuleOption } from "@/types/music-part";
 export interface MusicPartContextValue {
   sessionId?: string;
   partId: string;
-  automaticLengthBeats: number;
+  /** The time signature of the bar this Part is in. */
+  barMeter: RhythmMeter;
   effectiveLengthBeats: number;
   band: PartBandConfig;
   automaticRhythm: AutomaticRhythmConfig;

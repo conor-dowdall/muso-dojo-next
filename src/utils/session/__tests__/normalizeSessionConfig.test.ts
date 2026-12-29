@@ -47,6 +47,7 @@ describe("normalizeSessionConfig", () => {
 
   it("repairs Module ids across Parts and remaps local band references", () => {
     const session = normalizeSessionConfig({
+      backingBand: { meter: { beats: 4, beatUnit: 4 } },
       id: "session-1",
       lastModified: "2026-06-07T00:00:00.000Z",
       name: "Practice",

@@ -1,5 +1,6 @@
 import { type MusicPartConfig, type SessionConfig } from "@/types/session";
 import { ensureUniqueMusicPartModuleIds } from "@/utils/session/ensureUniqueMusicPartModuleIds";
+import { convertDrumLengths } from "@/utils/session/convertDrumLengths";
 import { normalizeMusicPartConfig } from "@/utils/session/normalizeMusicPartConfig";
 import {
   ensureUniqueIds,
@@ -16,7 +17,7 @@ import { normalizeSessionBackingBandConfig } from "@/utils/session/sessionBackin
 import { isSessionWorkspaceViewMode } from "@/types/session-view";
 
 export function normalizeSessionConfig(value: unknown): SessionConfig {
-  const input = isRecord(value) ? value : {};
+  const input = convertDrumLengths(isRecord(value) ? value : {});
   const parts = Array.isArray(input.parts)
     ? input.parts
         .map((part, partIndex) => normalizeMusicPartConfig(part, partIndex))

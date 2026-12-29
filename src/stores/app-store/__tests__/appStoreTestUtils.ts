@@ -4,6 +4,7 @@ import {
   type AppStoreSnapshot,
   type FretboardInstrumentInstanceConfig,
 } from "@/types/session";
+import { createDefaultSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
 import { isInstrumentPartModule } from "@/utils/session/partModuleTypes";
 
 export const sessionId = "session-1";
@@ -30,6 +31,7 @@ export function createStoreSnapshot(
         name: "Store Test Session",
         lastModified: "2026-01-01T00:00:00.000Z",
         workspaceViewMode: "session",
+        backingBand: createDefaultSessionBackingBandConfig(),
         parts: [
           {
             id: partId,

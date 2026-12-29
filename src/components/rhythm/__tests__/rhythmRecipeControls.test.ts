@@ -1,176 +1,88 @@
 import { describe, expect, it } from "vitest";
-import { getRhythmTheoryReadout } from "@/data/rhythmPresets";
 import { normalizeRhythmRecipe } from "@/utils/rhythm/rhythmConfig";
 import {
-  getRecipeWithBeatCount,
-  getRecipeWithBeatCountConstraint,
   getRecipeWithGroove,
+  getRecipeWithGrouping,
   getRecipeWithTimekeeper,
-  getAdjacentCompatibleRhythmBeatCount,
-  getCompatibleRhythmBeatCounts,
   getRhythmStarterChoiceForRecipe,
   getRhythmStarterRecipe,
-  isRhythmBeatCountCompatible,
   isRhythmGrooveChoiceAvailable,
-  isRhythmStarterChoiceAvailable,
   isRhythmTimekeeperSubdivisionChoiceAvailable,
+  rhythmGrooveChoices,
   rhythmStarterChoices,
   rhythmTimekeeperSubdivisionChoices,
 } from "@/components/rhythm/rhythmRecipeControls";
+import { type RhythmMeter } from "@/data/rhythmPresets";
+
+const straight = getRhythmStarterRecipe("straight");
+const fourFour = { beats: 4, beatUnit: 4 } as const;
 
 describe("rhythmRecipeControls", () => {
-  it("keeps every common rhythm starter normalized and compatible", () => {
+  it("names presets for their feel and recognizes each one again", () => {
+    expect(rhythmStarterChoices.map(({ label }) => label)).toEqual([
+      "Straight",
+      "Offbeat Snare",
+      "Swing",
+      "Shuffle",
+      "Triplets",
+    ]);
     rhythmStarterChoices.forEach((choice) => {
       const recipe = getRhythmStarterRecipe(choice.id);
 
       expect(normalizeRhythmRecipe(recipe)).toStrictEqual(recipe);
+      expect(getRhythmStarterChoiceForRecipe(recipe)).toBe(choice);
+      expect(
+        getRhythmStarterChoiceForRecipe(getRecipeWithGrouping(recipe, "2+1")),
+      ).toBe(choice);
     });
-  });
-
-  it("maps compound meter starters to counted beats with three-part subdivision", () => {
-    const sixEight = getRhythmStarterRecipe("6-8");
-    const twelveEight = getRhythmStarterRecipe("12-8");
-
-    expect(sixEight).toMatchObject({
-      beats: 2,
-      timekeeper: {
-        feel: "straight",
-        subdivision: "3-per-beat",
-      },
-    });
-    expect(twelveEight).toMatchObject({
-      beats: 4,
-      timekeeper: {
-        feel: "straight",
-        subdivision: "3-per-beat",
-      },
-    });
-    expect(getRhythmTheoryReadout(sixEight).title).toBe("6/8");
-    expect(getRhythmTheoryReadout(twelveEight).title).toBe("12/8");
-  });
-
-  it("resolves recipes back to their musical starter preset", () => {
-    const fourFour = getRhythmStarterRecipe("4-4");
-    const swing = getRhythmStarterRecipe("swing");
-    const shuffle = getRhythmStarterRecipe("shuffle");
-    const offbeatSnare = getRhythmStarterRecipe("country");
-
-    expect(getRhythmStarterChoiceForRecipe(fourFour)?.label).toBe("4/4");
     expect(
-      getRhythmStarterChoiceForRecipe(
-        getRecipeWithTimekeeper(fourFour, { sound: "ride" }),
-      )?.label,
-    ).toBe("4/4");
-    expect(
-      getRhythmStarterChoiceForRecipe(
-        getRecipeWithTimekeeper(fourFour, { subdivision: "5-per-beat" }),
-      )?.label,
-    ).toBe("4/4");
-    expect(
-      getRhythmStarterChoiceForRecipe(getRecipeWithGroove(fourFour, "pulse"))
-        ?.label,
-    ).toBe("4/4");
-    expect(getRhythmStarterChoiceForRecipe(swing)?.label).toBe("Swing");
-    expect(
-      getRhythmStarterChoiceForRecipe(
-        getRecipeWithTimekeeper(swing, { sound: "hat" }),
-      )?.label,
-    ).toBe("Swing");
-    expect(getRhythmStarterChoiceForRecipe(shuffle)?.label).toBe("Shuffle");
-    expect(getRhythmStarterChoiceForRecipe(offbeatSnare)?.label).toBe(
-      "Offbeat Snare",
-    );
-  });
-
-  it("uses the theory meter for compound starter recognition", () => {
-    const sixEight = getRhythmStarterRecipe("6-8");
-    const twelveEight = getRhythmStarterRecipe("12-8");
-
-    expect(
-      getRhythmStarterChoiceForRecipe(
-        getRecipeWithTimekeeper(sixEight, { sound: "ride" }),
-      )?.label,
-    ).toBe("6/8");
-    expect(
-      getRhythmStarterChoiceForRecipe(getRecipeWithGroove(twelveEight, "pulse"))
-        ?.label,
-    ).toBe("12/8");
+      getRhythmStarterChoiceForRecipe(getRecipeWithGroove(straight, "pulse")),
+    ).toBeUndefined();
   });
 
   it("normalizes incompatible groove and feel combinations through shared mutators", () => {
     const swing = getRhythmStarterRecipe("swing");
     const drive = getRecipeWithGroove(swing, "bluegrass");
 
-    expect(drive).toMatchObject({
-      groove: "bluegrass",
-      timekeeper: {
-        feel: "straight",
-        subdivision: "2-per-beat",
-      },
-    });
-    expect(
+    for (const recipe of [
+      drive,
       getRecipeWithTimekeeper(drive, {
         feel: "swing",
         subdivision: "2-per-beat",
       }),
-    ).toMatchObject({
-      groove: "bluegrass",
-      timekeeper: {
-        feel: "straight",
-        subdivision: "2-per-beat",
-      },
-    });
-  });
-
-  it("uses the same availability rules as the recipe mutators", () => {
-    const oneBeat = getRecipeWithBeatCount(getRhythmStarterRecipe("swing"), 1);
-    const swingChoice = rhythmTimekeeperSubdivisionChoices.find(
-      (choice) => choice.feel === "swing",
-    );
-
-    if (!swingChoice) {
-      throw new Error("Expected a swing timekeeper choice");
+    ]) {
+      expect(recipe).toMatchObject({
+        groove: "bluegrass",
+        timekeeper: { feel: "straight", subdivision: "2-per-beat" },
+      });
     }
-
-    expect(isRhythmGrooveChoiceAvailable(oneBeat, "kit")).toBe(false);
-    expect(
-      isRhythmTimekeeperSubdivisionChoiceAvailable(oneBeat, swingChoice),
-    ).toBe(false);
-    expect(oneBeat).toMatchObject({
-      beats: 1,
-      groove: "pulse",
-      timekeeper: {
-        feel: "straight",
-        subdivision: "2-per-beat",
-      },
-    });
   });
 
-  it("constrains beat counts for split-bar progression compatibility", () => {
-    const halfBarConstraint = { requiredBarDivision: 2 };
-    const fifthBarConstraint = { requiredBarDivision: 5 };
-    const threeFour = getRhythmStarterRecipe("3-4");
+  it("offers only what a bar can play", () => {
+    const getGrooves = (meter: RhythmMeter) =>
+      rhythmGrooveChoices
+        .filter(({ groove }) =>
+          isRhythmGrooveChoiceAvailable(straight, meter, groove),
+        )
+        .map(({ text }) => text);
+    const getPatterns = (meter: RhythmMeter, recipe = straight) =>
+      rhythmTimekeeperSubdivisionChoices
+        .filter((choice) =>
+          isRhythmTimekeeperSubdivisionChoiceAvailable(recipe, meter, choice),
+        )
+        .map(({ text }) => text);
 
-    expect(getCompatibleRhythmBeatCounts(halfBarConstraint)).toEqual([
-      2, 4, 6, 8,
-    ]);
-    expect(getCompatibleRhythmBeatCounts(fifthBarConstraint)).toEqual([5]);
-    expect(isRhythmBeatCountCompatible(4, halfBarConstraint)).toBe(true);
-    expect(isRhythmBeatCountCompatible(3, halfBarConstraint)).toBe(false);
-    expect(isRhythmStarterChoiceAvailable("3-4", halfBarConstraint)).toBe(
-      false,
+    expect(getGrooves(fourFour)).toEqual(["Pulse", "Kit", "Drive"]);
+    expect(getGrooves({ beats: 6, beatUnit: 8 })).toEqual(["Pulse", "Kit"]);
+    expect(getPatterns(fourFour)).toHaveLength(
+      rhythmTimekeeperSubdivisionChoices.length,
     );
-    expect(isRhythmStarterChoiceAvailable("6-8", halfBarConstraint)).toBe(true);
+    expect(getPatterns(fourFour, getRhythmStarterRecipe("country"))).toEqual(
+      expect.not.arrayContaining(["Sw", "Shf"]),
+    );
+    expect(getPatterns({ beats: 6, beatUnit: 8 })).toEqual(["3"]);
     expect(
-      getRecipeWithBeatCountConstraint(threeFour, halfBarConstraint),
-    ).toMatchObject({
-      beats: 4,
-    });
-    expect(
-      getAdjacentCompatibleRhythmBeatCount(4, halfBarConstraint, "previous"),
-    ).toBe(2);
-    expect(
-      getAdjacentCompatibleRhythmBeatCount(4, halfBarConstraint, "next"),
-    ).toBe(6);
+      getPatterns(fourFour, getRecipeWithTimekeeper(straight, { feel: "off" })),
+    ).toEqual([]);
   });
 });

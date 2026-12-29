@@ -1,6 +1,5 @@
 import { DEFAULT_KEYBOARD_THEME } from "@/data/keyboard/themes";
 import { assertNever } from "@/utils/assertNever";
-import { getRhythmSelectionForPartDuration } from "@/utils/music-part/partDuration";
 import {
   type DronePartModuleConfig,
   type ExerciseLooperPartModuleConfig,
@@ -137,20 +136,6 @@ export function createDefaultPartModuleConfigs<T extends PartModuleType>(
   return requests.map((request) => createDefaultPartModuleConfig(request));
 }
 
-function applyPartDurationToDefaultModule(
-  module: PartModuleConfig,
-  durationInBars: number | undefined,
-): PartModuleConfig {
-  if (module.type !== "rhythm") {
-    return module;
-  }
-
-  return {
-    ...module,
-    rhythm: getRhythmSelectionForPartDuration(durationInBars, module.rhythm),
-  };
-}
-
 export function createDefaultMusicPartConfig<
   T extends PartModuleType = PartModuleType,
 >({
@@ -162,9 +147,6 @@ export function createDefaultMusicPartConfig<
   automaticRhythm,
   moduleRequests = [],
 }: CreateMusicPartConfigOptions<T> = {}): MusicPartConfig {
-  const modules = createDefaultPartModuleConfigs(moduleRequests).map((module) =>
-    applyPartDurationToDefaultModule(module, durationInBars),
-  );
   const resolvedAutomaticRhythm = {
     style: automaticRhythm?.style === "swing" ? "swing" : "standard",
   } as const;
@@ -175,7 +157,7 @@ export function createDefaultMusicPartConfig<
     durationInBars,
     band,
     automaticRhythm: resolvedAutomaticRhythm,
-    modules,
+    modules: createDefaultPartModuleConfigs(moduleRequests),
   });
 
   if (!part) {

@@ -117,7 +117,7 @@ export function MusicPartView({
         ? {
             rootNote: partSource.rootNote,
             noteCollectionKey: partSource.noteCollectionKey,
-            automaticLengthBeats: resolvedBand.perPartDurationBeats,
+            barMeter: resolvedBand.barMeter,
             effectiveLengthBeats: resolvedBand.durationBeats,
             band: resolvedBand.band,
             automaticRhythm: partSource.automaticRhythm ?? {
@@ -137,7 +137,10 @@ export function MusicPartView({
                 label: `Rhythm ${index + 1}`,
                 detail:
                   module.type === "rhythm"
-                    ? getBackingRhythmSummary(module.rhythm)
+                    ? getBackingRhythmSummary(
+                        module.rhythm,
+                        resolvedBand.barMeter,
+                      )
                     : undefined,
               })),
             },
@@ -170,7 +173,7 @@ export function MusicPartView({
       instrumentCreationRangeContext={instrumentCreationRangeContext}
       isPerformanceMode={isPerformanceMode}
       rootNote={partSettings.rootNote}
-      automaticLengthBeats={partSettings.automaticLengthBeats}
+      barMeter={partSettings.barMeter}
       effectiveLengthBeats={partSettings.effectiveLengthBeats}
       band={partSettings.band}
       automaticRhythm={partSettings.automaticRhythm}

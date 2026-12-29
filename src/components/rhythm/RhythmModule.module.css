@@ -62,12 +62,6 @@
   line-height: var(--leading-tight);
 }
 
-.groupingControl {
-  min-inline-size: calc(
-    var(--part-module-control-size) * 3 + var(--part-module-control-gap) * 2
-  );
-}
-
 .timekeeperRhythmButtonLabel {
   --part-module-text-icon-min-inline-size: 1.35em;
 }

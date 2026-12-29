@@ -62,7 +62,6 @@ describe("normalizeModuleCreationDefaults", () => {
       normalizeRhythmModuleCreationDefault({
         rhythm: {
           recipe: {
-            beats: 4,
             groove: "kit",
             grouping: "auto",
             timekeeper: {
@@ -105,7 +104,6 @@ describe("normalizeModuleCreationDefaults", () => {
       normalizeRhythmModuleCreationDefault({
         rhythm: {
           recipe: {
-            beats: 4,
             groove: "kit",
             grouping: "auto",
             timekeeper: {
@@ -121,7 +119,6 @@ describe("normalizeModuleCreationDefaults", () => {
     ).toStrictEqual({
       rhythm: {
         recipe: {
-          beats: 4,
           groove: "kit",
           grouping: "auto",
           timekeeper: {

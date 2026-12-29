@@ -1,5 +1,6 @@
 "use client";
 
+import { type RhythmMeter } from "@/data/rhythmPresets";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import {
@@ -23,6 +24,7 @@ import { type ModuleCreationKind } from "@/types/instrument-creation-defaults";
 import { getModuleCreationKindLabel } from "@/components/part-module-creation/moduleCreationOptions";
 
 interface PartModuleCreationDialogProps {
+  barMeter: RhythmMeter;
   instrumentCreationRangeContext?: InstrumentCreationRangeContext;
   onAddPartModules: AddPartModulesHandler;
   onClose: () => void;
@@ -51,6 +53,7 @@ function getAddLabel(moduleKinds: readonly ModuleCreationKind[]) {
 
 export function PartModuleCreationDialog({
   instrumentCreationRangeContext,
+  barMeter,
   onAddPartModules,
   onClose,
   title = "Add to Part",
@@ -80,6 +83,7 @@ export function PartModuleCreationDialog({
           <ModuleCreationList
             context="part"
             instrumentCreationRangeContext={instrumentCreationRangeContext}
+            rhythmMeter={barMeter}
             onDraftChange={setDraft}
           />
         </DialogContentSection>

@@ -11,7 +11,7 @@ import { createDefaultSessionBackingBandConfig } from "@/utils/session/sessionBa
 
 function createArrangement(): ArrangementConfig {
   const backingBand = createDefaultSessionBackingBandConfig();
-  backingBand.countInBeats = 2;
+  backingBand.countInBars = 2;
   return {
     id: "arrangement",
     name: "Song",
@@ -70,7 +70,7 @@ describe("createArrangementPlaybackRequest", () => {
     const request = createArrangementPlaybackRequest(createArrangement())!;
     expect(request.start).toEqual({
       startIndex: 0,
-      countIn: { durationBeats: 2, pulses: 2 },
+      countIn: { durationBeats: 8, pulses: 8 },
     });
     expect(request.plan).toMatchObject({
       completionPolicy: "stop-at-end",
@@ -248,20 +248,20 @@ describe("createArrangementPlaybackRequest", () => {
       },
       tempoBpm: 95,
     });
-    expect(request.start.countIn).toEqual({ durationBeats: 2, pulses: 2 });
+    expect(request.start.countIn).toEqual({ durationBeats: 8, pulses: 8 });
   });
 
   it("starts from a visible Entry and retains the Arrangement completion setting", () => {
     const arrangement = createArrangement();
     arrangement.playbackMode = "loop";
-    arrangement.sections[1]!.backingBand.countInBeats = 3;
+    arrangement.sections[1]!.backingBand.countInBars = 3;
     const request = createArrangementPlaybackRequestFromEntry(
       arrangement,
       "entry-b",
     )!;
 
     expect(request.start).toEqual({
-      countIn: { durationBeats: 3, pulses: 3 },
+      countIn: { durationBeats: 12, pulses: 12 },
       startIndex: 2,
     });
     expect(request.plan).toMatchObject({

@@ -14,12 +14,15 @@ import {
   DEFAULT_WOOD_SURFACE_ID,
   type WoodSurfaceId,
 } from "@/data/woodSurfaces";
+import { type RhythmMeter } from "@/data/rhythmPresets";
+import { meterSetsTimekeeperPattern } from "@/utils/rhythm/barMeter";
 import { type RhythmRecipe } from "@/utils/rhythm/rhythmConfig";
 import { RhythmPresetDisclosureItem } from "./RhythmPresetDisclosureItem";
 type MenuChoice = "preset" | "wood";
 
 export function RhythmOptionsDialog({
   isOpen,
+  meter,
   onClone,
   onClose,
   onRemove,
@@ -29,6 +32,7 @@ export function RhythmOptionsDialog({
   wood = DEFAULT_WOOD_SURFACE_ID,
 }: {
   isOpen: boolean;
+  meter: RhythmMeter;
   onClone?: () => void;
   onClose: () => void;
   onRemove?: () => void;
@@ -51,14 +55,16 @@ export function RhythmOptionsDialog({
       onClose={onClose}
     >
       <DisclosureListGroup>
-        <RhythmPresetDisclosureItem
-          icon={<Drum />}
-          isOpen={isChoiceOpen("preset")}
-          recipe={recipe}
-          onChange={onRhythmRecipeChange}
-          onClose={() => closeChoice("preset")}
-          onToggle={() => toggleChoice("preset")}
-        />
+        {meterSetsTimekeeperPattern(meter) ? null : (
+          <RhythmPresetDisclosureItem
+            icon={<Drum />}
+            isOpen={isChoiceOpen("preset")}
+            recipe={recipe}
+            onChange={onRhythmRecipeChange}
+            onClose={() => closeChoice("preset")}
+            onToggle={() => toggleChoice("preset")}
+          />
+        )}
 
         <WoodSurfaceDisclosureItem
           icon={<SwatchBook />}

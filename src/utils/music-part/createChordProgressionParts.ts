@@ -16,22 +16,12 @@ import {
   type AuthoredChordProgressionConfig,
   type AutomaticRhythmStyle,
   type MusicPartConfig,
-  type PartModuleConfig,
   type PartModuleCreationRequest,
   type PartModuleType,
 } from "@/types/session";
 import { type SavedChordProgression } from "@/types/custom-chord-progression";
-import { getChordProgressionRhythmProfile } from "@/utils/music-theory/chordProgressionRhythm";
+import { progressionPrefersSwing } from "@/utils/music-theory/chordProgressionRhythm";
 import { DEFAULT_PART_ROOT_NOTE } from "@/utils/session/sessionDefaults";
-import {
-  PART_DURATION_BEATS_PER_BAR,
-  getRepresentablePartDurationBeats,
-  getRhythmSelectionForBeatCount,
-} from "@/utils/music-part/partDuration";
-import {
-  DEFAULT_RHYTHM_SELECTION,
-  getRhythmSelectionRecipe,
-} from "@/utils/rhythm/rhythmConfig";
 
 const BAR_DURATION_IN_BARS = 1;
 const DURATION_EPSILON = 0.000_001;
@@ -67,18 +57,6 @@ interface ProgressionPartReference {
   barMeter?: MusicPartConfig["barMeter"];
   durationInBars?: number;
   reference: ChordProgressionChordReference;
-  rhythmBeatCount?: number;
-}
-
-function getRhythmBeatCountForSegmentWithBarBeats(
-  durationInBars: number,
-  beatsPerBar: number,
-) {
-  if (Math.abs(durationInBars - BAR_DURATION_IN_BARS) <= DURATION_EPSILON) {
-    return undefined;
-  }
-
-  return getRepresentablePartDurationBeats(durationInBars, beatsPerBar);
 }
 
 function createFullProgressionPartReferences(
@@ -86,7 +64,6 @@ function createFullProgressionPartReferences(
   progression: ChordProgression | ChordProgressionKey,
   progressionSource: AuthoredChordProgressionConfig["source"],
   progressionInstanceId: string,
-  beatsPerBar = PART_DURATION_BEATS_PER_BAR,
   barMeters: SavedChordProgression["barMeters"] = [],
 ): ProgressionPartReference[] {
   const resolved = chordProgression.resolve(rootNote, progression);
@@ -104,10 +81,6 @@ function createFullProgressionPartReferences(
       }
 
       const durationInBars = segment.durationInBars;
-      const rhythmBeatCount = barMeter
-        ? undefined
-        : getRhythmBeatCountForSegmentWithBarBeats(durationInBars, beatsPerBar);
-
       return {
         authoredProgression: {
           kind: "chord-progression" as const,
@@ -123,7 +96,6 @@ function createFullProgressionPartReferences(
         ...(Math.abs(durationInBars - BAR_DURATION_IN_BARS) > DURATION_EPSILON
           ? { durationInBars }
           : {}),
-        ...(rhythmBeatCount !== undefined ? { rhythmBeatCount } : {}),
       };
     });
   });
@@ -138,32 +110,6 @@ function createUniqueProgressionPartReferences(
     .map((reference) => ({ reference }));
 }
 
-function applyProgressionRhythmBeatCount(
-  module: PartModuleConfig,
-  rhythmBeatCount: number,
-): PartModuleConfig {
-  if (module.type !== "rhythm") {
-    return module;
-  }
-
-  return {
-    ...module,
-    authoredBarRhythm: module.rhythm,
-    rhythm: getRhythmSelectionForBeatCount(rhythmBeatCount, module.rhythm),
-  };
-}
-
-function getRequestedRhythmBeatsPerBar(
-  moduleRequests: readonly PartModuleCreationRequest[],
-) {
-  const rhythmRequest = moduleRequests.find(
-    (request) => request.type === "rhythm",
-  );
-  const rhythm = rhythmRequest?.settings?.rhythm ?? DEFAULT_RHYTHM_SELECTION;
-
-  return getRhythmSelectionRecipe(rhythm).beats;
-}
-
 function createPartFromReference<T extends PartModuleType>({
   moduleRequests,
   partId,
@@ -175,14 +121,6 @@ function createPartFromReference<T extends PartModuleType>({
   partReference: ProgressionPartReference;
   automaticRhythm: AutomaticRhythmStyle;
 }): MusicPartConfig {
-  const modules = createDefaultPartModuleConfigs(moduleRequests);
-  const rhythmBeatCount = partReference.rhythmBeatCount;
-  const resolvedModules =
-    rhythmBeatCount === undefined
-      ? modules
-      : modules.map((module) =>
-          applyProgressionRhythmBeatCount(module, rhythmBeatCount),
-        );
   const part = normalizeMusicPartConfig({
     id: partId,
     rootNote: partReference.reference.practicalRootNote,
@@ -193,7 +131,7 @@ function createPartFromReference<T extends PartModuleType>({
     automaticRhythm: {
       style: automaticRhythm,
     },
-    modules: resolvedModules,
+    modules: createDefaultPartModuleConfigs(moduleRequests),
   });
 
   if (!part) {
@@ -222,12 +160,9 @@ export function createChordProgressionParts<
     progressionKey
       ? { kind: "built-in", progressionKey }
       : { kind: "custom", name: progressionName };
-  const rhythmBeatsPerBar = getRequestedRhythmBeatsPerBar(moduleRequests);
-  const automaticRhythm =
-    getChordProgressionRhythmProfile(progressionInput)
-      .preferredRhythmStarterId === "swing"
-      ? "swing"
-      : "standard";
+  const automaticRhythm = progressionPrefersSwing(progressionInput)
+    ? "swing"
+    : "standard";
   const references: readonly ProgressionPartReference[] =
     chordListMode === "full-song-order"
       ? createFullProgressionPartReferences(
@@ -235,7 +170,6 @@ export function createChordProgressionParts<
           progressionInput,
           progressionSource,
           createEntityId(`progression-${progressionIdentity}`),
-          rhythmBeatsPerBar,
           barMeters,
         )
       : createUniqueProgressionPartReferences(

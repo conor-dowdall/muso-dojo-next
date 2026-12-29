@@ -10,7 +10,7 @@ type CustomChordProgressionDefinition = Pick<
 >;
 
 export interface SavedChordProgression extends CustomChordProgressionDefinition {
-  /** One entry per bar; null follows the drums. Absent when every bar does. */
+  /** One entry per bar; null is the same as the Session. Absent when every bar is. */
   barMeters?: readonly (RhythmMeter | null)[];
   editingGridPositionCount?: number;
   id: string;

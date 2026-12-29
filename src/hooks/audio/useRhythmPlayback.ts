@@ -9,16 +9,12 @@ import {
   isRhythmPlaybackActive,
   rhythmPlaybackCoordinator,
 } from "@/audio";
-import {
-  getRhythmSelectionRecipe,
-  getRhythmSelectionPattern,
-  type RhythmRecipe,
-  type RhythmSelection,
-} from "@/utils/rhythm/rhythmConfig";
+import { createRhythmPattern, type FittedRhythm } from "@/data/rhythmPresets";
 
-function rhythmResetFieldsAreEqual(left: RhythmRecipe, right: RhythmRecipe) {
+function rhythmResetFieldsAreEqual(left: FittedRhythm, right: FittedRhythm) {
   return (
     left.beats === right.beats &&
+    left.beatLength === right.beatLength &&
     left.grouping === right.grouping &&
     left.groove === right.groove
   );
@@ -30,7 +26,7 @@ export function useRhythmPlayback({
   tempoBpm,
 }: {
   id: string;
-  rhythm: RhythmSelection;
+  rhythm: FittedRhythm;
   tempoBpm: number;
 }) {
   const snapshot = useSyncExternalStore(
@@ -38,8 +34,7 @@ export function useRhythmPlayback({
     rhythmPlaybackCoordinator.getSnapshot,
     rhythmPlaybackCoordinator.getSnapshot,
   );
-  const recipe = useMemo(() => getRhythmSelectionRecipe(rhythm), [rhythm]);
-  const pattern = useMemo(() => getRhythmSelectionPattern(rhythm), [rhythm]);
+  const pattern = useMemo(() => createRhythmPattern(rhythm), [rhythm]);
   const request = useMemo(
     () => ({
       id,
@@ -49,7 +44,7 @@ export function useRhythmPlayback({
     [id, pattern, tempoBpm],
   );
   const submittedRequest = useRef(request);
-  const submittedRecipe = useRef(recipe);
+  const submittedRhythm = useRef(rhythm);
   const isActive = isRhythmPlaybackActive(snapshot, id);
   const isPlaying = snapshot.playbacks[id] !== undefined;
   const playbackOwner = getRhythmPlaybackOwner(snapshot, id);
@@ -57,9 +52,9 @@ export function useRhythmPlayback({
   const start = useCallback(() => {
     void ensureAudioReady();
     submittedRequest.current = request;
-    submittedRecipe.current = recipe;
+    submittedRhythm.current = rhythm;
     void beatTransportCoordinator.startRhythm(request);
-  }, [recipe, request]);
+  }, [rhythm, request]);
   const stop = useCallback(() => {
     beatTransportCoordinator.stopRhythm(id);
   }, [id]);
@@ -69,19 +64,19 @@ export function useRhythmPlayback({
     const restartFieldsChanged =
       submitted.id !== request.id ||
       submitted.tempoBpm !== request.tempoBpm ||
-      !rhythmResetFieldsAreEqual(submittedRecipe.current, recipe);
+      !rhythmResetFieldsAreEqual(submittedRhythm.current, rhythm);
     const patternChanged = submitted.pattern !== request.pattern;
 
     if (!isActive) {
       submittedRequest.current = request;
-      submittedRecipe.current = recipe;
+      submittedRhythm.current = rhythm;
       return;
     }
 
     if (!isPlaying) {
       if (restartFieldsChanged || patternChanged) {
         submittedRequest.current = request;
-        submittedRecipe.current = recipe;
+        submittedRhythm.current = rhythm;
 
         if (!isBandOwned) {
           void beatTransportCoordinator.startRhythm(request);
@@ -92,7 +87,7 @@ export function useRhythmPlayback({
 
     if (restartFieldsChanged) {
       submittedRequest.current = request;
-      submittedRecipe.current = recipe;
+      submittedRhythm.current = rhythm;
       if (!isBandOwned) {
         void beatTransportCoordinator.startRhythm(request);
       }
@@ -104,8 +99,8 @@ export function useRhythmPlayback({
     }
 
     submittedRequest.current = request;
-    submittedRecipe.current = recipe;
-  }, [id, isActive, isBandOwned, isPlaying, recipe, request]);
+    submittedRhythm.current = rhythm;
+  }, [id, isActive, isBandOwned, isPlaying, rhythm, request]);
 
   return {
     isActive,

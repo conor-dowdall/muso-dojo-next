@@ -7,6 +7,7 @@ import {
   type ArrangementSectionConfig,
 } from "@/types/arrangement";
 import { type MusicPartConfig } from "@/types/session";
+import { convertDrumLengths } from "@/utils/session/convertDrumLengths";
 import { normalizeMusicPartConfig } from "@/utils/session/normalizeMusicPartConfig";
 import { ensureUniqueMusicPartModuleIds } from "@/utils/session/ensureUniqueMusicPartModuleIds";
 import {
@@ -42,7 +43,7 @@ function normalizeSection(
   value: unknown,
   index: number,
 ): ArrangementSectionConfig {
-  const input = isRecord(value) ? value : {};
+  const input = convertDrumLengths(isRecord(value) ? value : {});
   const source = isRecord(input.source) ? input.source : {};
   const parts = Array.isArray(input.parts)
     ? input.parts

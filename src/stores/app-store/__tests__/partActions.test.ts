@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { createTestStore, partId, sessionId } from "./appStoreTestUtils";
-import { getPartLengthBeats } from "@/utils/music-part/partLength";
 
 function addRangeModules(store: ReturnType<typeof createTestStore>) {
   const droneId = store
@@ -102,58 +101,6 @@ describe("Part actions", () => {
         start: { octave: 0, stepOffset: 1 },
       },
     });
-  });
-
-  it("uses a selected Rhythm module for length and four beats for Automatic", () => {
-    const store = createTestStore();
-    const partId = store.getState().addPart(sessionId, {
-      moduleRequests: [
-        {
-          type: "rhythm",
-          settings: {
-            rhythm: {
-              recipe: {
-                beats: 6,
-                groove: "kit",
-                grouping: "auto",
-                timekeeper: {
-                  feel: "straight",
-                  sound: "hat",
-                  subdivision: "2-per-beat",
-                },
-              },
-              source: "recipe",
-            },
-          },
-        },
-      ],
-    });
-
-    expect(partId).toBeDefined();
-    expect(
-      store.getState().sessions[sessionId]?.parts.at(-1)?.automaticRhythm,
-    ).toEqual({ style: "standard" });
-
-    expect(
-      getPartLengthBeats(
-        store.getState().sessions[sessionId]?.parts.at(-1) ?? {},
-      ),
-    ).toBe(6);
-
-    const part = store.getState().sessions[sessionId]?.parts.at(-1);
-    expect(getPartLengthBeats(part ?? {})).toBe(6);
-    expect(part?.modules[0]).toMatchObject({
-      rhythm: { recipe: { beats: 6 } },
-    });
-
-    store.getState().setPartBandSource(sessionId, partId!, "rhythm", {
-      mode: "session",
-    });
-    expect(
-      getPartLengthBeats(
-        store.getState().sessions[sessionId]?.parts.at(-1) ?? {},
-      ),
-    ).toBe(4);
   });
 
   it("remaps selected band sources when a Part is cloned", () => {

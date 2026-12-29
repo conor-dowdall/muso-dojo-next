@@ -77,12 +77,15 @@ export interface PartBandConfig {
 export type SessionBackingBandRhythmMode = "automatic" | "custom" | "off";
 
 export interface SessionBackingBandConfig {
-  countInBeats: number;
+  countInBars: number;
   looper: {
     audioPresetId: AudioPresetId;
     enabled: boolean;
     octaveOffset: number;
   };
+  /** How long a bar is, unless a bar has its own time signature. */
+  meter: RhythmMeter;
+  /** How the drums feel. They never change how long a bar is. */
   rhythm: {
     mode: SessionBackingBandRhythmMode;
     selection: RhythmSelection;
@@ -178,8 +181,6 @@ export interface ExerciseLooperPartModuleConfig extends PartModuleBaseConfig<"ex
 }
 
 export interface RhythmPartModuleConfig extends PartModuleBaseConfig<"rhythm"> {
-  /** Full-bar source retained while generated progression segments remain unchanged. */
-  authoredBarRhythm?: RhythmSelection;
   rhythm: RhythmSelection;
   type: "rhythm";
   wood?: WoodSurfaceId;
@@ -265,14 +266,11 @@ export interface MusicPartConfig {
   /** Fallback feel used when no Rhythm module owns the band. */
   automaticRhythm?: AutomaticRhythmConfig;
   /**
-   * The bar's own time signature, shared by every Part in it. Without one, the
-   * drums decide the bar's length.
+   * The bar's own time signature, shared by every Part in it. Without one, it
+   * is the same as the Session.
    */
   barMeter?: RhythmMeter;
-  /**
-   * Optional authored chart duration. It determines automatic Rhythm length;
-   * ordinary Parts without an authored duration use four beats.
-   */
+  /** The share of a bar this Part fills. Without one, it fills a whole bar. */
   durationInBars?: number;
   showHeader?: boolean;
   /**

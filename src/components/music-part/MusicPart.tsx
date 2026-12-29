@@ -26,10 +26,7 @@ import {
 } from "@/types/session";
 import { useControllableState } from "@/hooks/useControllableState";
 import styles from "./MusicPart.module.css";
-import {
-  DEFAULT_PART_LENGTH_BEATS,
-  normalizePartLengthBeats,
-} from "@/utils/music-part/partLength";
+import { DEFAULT_BAR_METER } from "@/utils/rhythm/barMeter";
 import { createDefaultSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
 
 interface MusicPartProps {
@@ -108,6 +105,7 @@ function MusicPartContent({
         <Dialog isOpen={isAddDialogOpen} onClose={closeAddDialog} size="wide">
           <PartModuleCreationDialog
             key={addDialogKey}
+            barMeter={musicPart.barMeter}
             instrumentCreationRangeContext={
               musicPart.instrumentCreationRangeContext
             }
@@ -137,8 +135,8 @@ export function MusicPart({
   noteCollectionKey: controlledNoteCollectionKey,
   initialNoteCollectionKey = "major",
   onNoteCollectionKeyChange,
-  automaticLengthBeats = DEFAULT_PART_LENGTH_BEATS,
-  effectiveLengthBeats,
+  barMeter = DEFAULT_BAR_METER,
+  effectiveLengthBeats = 4,
   band = {
     backingNotes: { mode: "session" },
     rhythm: { mode: "session" },
@@ -172,10 +170,8 @@ export function MusicPart({
   const contextValue: MusicPartContextValue = {
     sessionId,
     partId,
-    automaticLengthBeats:
-      normalizePartLengthBeats(automaticLengthBeats) ??
-      DEFAULT_PART_LENGTH_BEATS,
-    effectiveLengthBeats: effectiveLengthBeats ?? DEFAULT_PART_LENGTH_BEATS,
+    barMeter,
+    effectiveLengthBeats,
     band,
     automaticRhythm,
     bandModuleOptions,
