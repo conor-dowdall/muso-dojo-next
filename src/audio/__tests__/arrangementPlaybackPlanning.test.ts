@@ -8,6 +8,7 @@ import {
 } from "@/audio";
 import { type ArrangementConfig } from "@/types/arrangement";
 import { createDefaultSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
+import { DEFAULT_SONG_PLAYBACK } from "@/utils/arrangement/arrangementPlayback";
 
 function createArrangement(): ArrangementConfig {
   const backingBand = createDefaultSessionBackingBandConfig();
@@ -17,11 +18,13 @@ function createArrangement(): ArrangementConfig {
     name: "Song",
     lastModified: "2026-07-23T00:00:00.000Z",
     tempoBpm: 120,
+    ...DEFAULT_SONG_PLAYBACK,
     playbackMode: "once",
     sections: [
       {
         id: "a",
         backingBand,
+        key: "C",
         parts: [
           {
             id: "a-part",
@@ -41,6 +44,7 @@ function createArrangement(): ArrangementConfig {
       {
         id: "b",
         backingBand: createDefaultSessionBackingBandConfig(),
+        key: "C",
         parts: [
           {
             id: "b-part",

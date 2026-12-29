@@ -28,6 +28,84 @@ describe("normalizeArrangementConfig", () => {
     });
   });
 
+  describe("songs saved before they had a key, time signature and rhythm", () => {
+    const createSection = (
+      id: string,
+      tonalCenter: string | undefined,
+      beats: number,
+      rhythm: unknown = { mode: "automatic" },
+    ) => ({
+      backingBand: { meter: { beats, beatUnit: 4 }, rhythm },
+      id,
+      parts: [
+        {
+          ...(tonalCenter
+            ? {
+                authoredProgression: {
+                  kind: "chord-progression",
+                  noteCollectionKey: "major",
+                  progressionInstanceId: id,
+                  romanSymbol: "V",
+                  rootNote: "D",
+                  source: { kind: "custom", name: "Song" },
+                  tonalCenter,
+                },
+              }
+            : {}),
+          id: `${id}-part`,
+          modules: [],
+          noteCollectionKey: "major",
+          rootNote: "D",
+        },
+      ],
+    });
+    const convert = () =>
+      normalizeArrangementConfig({
+        sections: [
+          createSection("verse", "G", 4),
+          createSection("lift", "A", 3),
+          createSection("vamp", undefined, 4, { mode: "off" }),
+        ],
+        entries: ["verse", "lift", "vamp"].map((sectionId) => ({
+          id: sectionId,
+          sectionId,
+        })),
+      });
+
+    it("take them from the first Section, and Sections keep what differs", () => {
+      const song = convert();
+
+      expect(song).toMatchObject({
+        key: "G",
+        meter: { beats: 4, beatUnit: 4 },
+        rhythm: { mode: "automatic" },
+      });
+      expect(song.entries).toEqual([
+        { id: "verse", playCount: 1, sectionId: "verse" },
+        {
+          id: "lift",
+          keyOverride: "A",
+          meterOverride: { beats: 3, beatUnit: 4 },
+          playCount: 1,
+          sectionId: "lift",
+        },
+        {
+          id: "vamp",
+          playCount: 1,
+          rhythmOverride: expect.objectContaining({ mode: "off" }),
+          sectionId: "vamp",
+        },
+      ]);
+      // Loose chords are taken to be in the song's key.
+      expect(song.sections.map(({ key }) => key)).toEqual(["G", "A", "G"]);
+    });
+
+    it("are converted once, and then left alone", () => {
+      const song = { ...convert(), key: "C" as const };
+      expect(normalizeArrangementConfig(structuredClone(song))).toEqual(song);
+    });
+  });
+
   it("ignores legacy serialized Section names", () => {
     const arrangement = normalizeArrangementConfig({
       sections: [{ id: "section", name: "Legacy Custom Name", parts: [] }],

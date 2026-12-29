@@ -7,6 +7,10 @@ import {
   resolveArrangementEnding,
   type ResolvedArrangementEnding,
 } from "@/utils/arrangement/arrangementEnding";
+import {
+  getArrangementEntryPlayback,
+  resolveArrangementEntrySection,
+} from "@/utils/arrangement/arrangementPlayback";
 import { getBarMeterCountIn } from "@/utils/rhythm/barMeter";
 import {
   createPartSequencePlaybackPlan,
@@ -151,7 +155,7 @@ function createEndingStep({
   const finalEntryIndex = arrangement.entries.length - 1;
   const finalEntry = arrangement.entries[finalEntryIndex]!;
   const finalPart = finalSection.parts.at(-1)!;
-  const tempoBpm = finalEntry.tempoOverrideBpm ?? arrangement.tempoBpm;
+  const { tempoBpm } = getArrangementEntryPlayback(arrangement, finalEntry);
   // The sequence counts in beats, so the length is converted at the tempo it
   // will be played at. The fade is the last part of the length, not an extra.
   const durationBeats =
@@ -203,21 +207,19 @@ function createEndingStep({
 export function createArrangementPlaybackRequest(
   arrangement: ArrangementConfig,
 ): ArrangementPlaybackRequest | undefined {
-  const sectionById = new Map(
-    arrangement.sections.map((section) => [section.id, section]),
+  const entrySections = arrangement.entries.map((entry) =>
+    resolveArrangementEntrySection(arrangement, entry),
   );
   if (
-    arrangement.entries.length === 0 ||
-    arrangement.entries.some(
-      (entry) => (sectionById.get(entry.sectionId)?.parts.length ?? 0) === 0,
-    )
+    entrySections.length === 0 ||
+    entrySections.some((section) => (section?.parts.length ?? 0) === 0)
   ) {
     return undefined;
   }
 
   const steps: PartSequenceStepPlan[] = [];
   arrangement.entries.forEach((entry, entryIndex) => {
-    const section = sectionById.get(entry.sectionId)!;
+    const section = entrySections[entryIndex]!;
     for (let playIndex = 0; playIndex < entry.playCount; playIndex += 1) {
       const sectionSteps = createSectionSteps({
         arrangement,
@@ -226,7 +228,7 @@ export function createArrangementPlaybackRequest(
         playCount: entry.playCount,
         playIndex,
         section,
-        tempoBpm: entry.tempoOverrideBpm ?? arrangement.tempoBpm,
+        tempoBpm: getArrangementEntryPlayback(arrangement, entry).tempoBpm,
       });
       steps.push(
         ...sectionSteps.map((step) => ({
@@ -239,19 +241,16 @@ export function createArrangementPlaybackRequest(
   const loopPartCount = steps.length;
   const ending = resolveArrangementEnding(arrangement);
   if (ending) {
-    const finalEntry = arrangement.entries.at(-1)!;
-    const finalSection = sectionById.get(finalEntry.sectionId)!;
     steps.push(
       createEndingStep({
         arrangement,
         ending,
-        finalSection,
+        finalSection: entrySections.at(-1)!,
         index: steps.length,
       }),
     );
   }
-  const firstSection = sectionById.get(arrangement.entries[0]!.sectionId)!;
-  const countIn = getSectionCountIn(firstSection);
+  const countIn = getSectionCountIn(entrySections[0]!);
   const sourceSignature = createArrangementSourceSignature(
     arrangement.id,
     "arrangement",
@@ -292,9 +291,7 @@ export function createArrangementPlaybackRequestFromEntry(
 ): ArrangementPlaybackRequest | undefined {
   const request = createArrangementPlaybackRequest(arrangement);
   const entry = arrangement.entries.find(({ id }) => id === entryId);
-  const section = arrangement.sections.find(
-    ({ id }) => id === entry?.sectionId,
-  );
+  const section = entry && resolveArrangementEntrySection(arrangement, entry);
   const startIndex = request?.plan.parts.findIndex(
     (step) => step.arrangement?.entryId === entryId,
   );
@@ -355,9 +352,7 @@ export function createArrangementEntryLoopPlaybackRequest(
 ): ArrangementPlaybackRequest | undefined {
   const entryIndex = arrangement.entries.findIndex(({ id }) => id === entryId);
   const entry = arrangement.entries[entryIndex];
-  const section = arrangement.sections.find(
-    ({ id }) => id === entry?.sectionId,
-  );
+  const section = entry && resolveArrangementEntrySection(arrangement, entry);
   if (!entry || !section || section.parts.length === 0) return undefined;
 
   const steps = createSectionSteps({
@@ -367,7 +362,7 @@ export function createArrangementEntryLoopPlaybackRequest(
     playCount: 1,
     playIndex: 0,
     section,
-    tempoBpm: entry.tempoOverrideBpm ?? arrangement.tempoBpm,
+    tempoBpm: getArrangementEntryPlayback(arrangement, entry).tempoBpm,
   });
   const countIn = getSectionCountIn(section);
   const sourceSignature = createArrangementSourceSignature(

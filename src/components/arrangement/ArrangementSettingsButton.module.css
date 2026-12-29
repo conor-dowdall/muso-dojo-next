@@ -1,0 +1,13 @@
+.button {
+  white-space: nowrap;
+}
+
+.values {
+  display: inline-flex;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.values > [data-inherited] {
+  color: var(--color-text-muted);
+}

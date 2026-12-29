@@ -3,6 +3,7 @@ import {
   createKeyboardWorkspaceSnapshot,
   seedDojoWorkspace,
 } from "./fixtures/dojo";
+import { DEFAULT_SONG_PLAYBACK } from "@/utils/arrangement/arrangementPlayback";
 
 async function expectNameSelected(input: Locator) {
   await expect(input).toBeFocused();
@@ -24,6 +25,7 @@ test("selects the existing name in every Session and Arrangement rename input", 
       id: arrangementId,
       lastModified: "2026-01-01T00:00:00.000Z",
       name: "Browser Arrangement",
+      ...DEFAULT_SONG_PLAYBACK,
       playbackMode: "once",
       sections: [],
       tempoBpm: 80,

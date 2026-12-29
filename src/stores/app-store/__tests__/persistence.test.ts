@@ -1,3 +1,4 @@
+import { DEFAULT_SONG_PLAYBACK } from "@/utils/arrangement/arrangementPlayback";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import {
@@ -403,7 +404,7 @@ describe("app store persistence", () => {
         },
         fallbackSnapshot,
       ).arrangements.arrangement,
-    ).toEqual(arrangement);
+    ).toEqual({ ...DEFAULT_SONG_PLAYBACK, ...arrangement });
   });
 
   it("normalizes valid custom dojo note colors", () => {

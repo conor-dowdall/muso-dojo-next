@@ -3,6 +3,7 @@ import {
   createKeyboardWorkspaceSnapshot,
   seedDojoWorkspace,
 } from "./fixtures/dojo";
+import { DEFAULT_SONG_PLAYBACK } from "@/utils/arrangement/arrangementPlayback";
 
 async function expectOnlyDialog(page: Page, name: string) {
   await expect(page.getByRole("dialog", { name })).toBeVisible();
@@ -45,6 +46,7 @@ function createArrangementSnapshot() {
       id: arrangementId,
       lastModified: "2026-08-07T10:30:00.000Z",
       name: "Handoff Arrangement",
+      ...DEFAULT_SONG_PLAYBACK,
       playbackMode: "once",
       sections: [],
       tempoBpm: 80,

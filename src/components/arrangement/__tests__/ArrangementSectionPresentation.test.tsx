@@ -13,9 +13,9 @@ function renderTile(
   return renderToStaticMarkup(
     <ArrangementSectionTile
       current={false}
+      entry={{ id: "entry", playCount: 2, sectionId: "section" }}
       entryIndex={1}
       playbackActive={false}
-      playCount={2}
       selected={false}
       title="Chorus"
       upcoming={false}
@@ -53,6 +53,23 @@ describe("Arrangement Section tile", () => {
     expect(markup).toContain("play 1 of 2");
   });
 
+  it("notes only what the Section has of its own", () => {
+    expect(renderTile()).not.toContain("in C");
+
+    const markup = renderTile({
+      entry: {
+        id: "entry",
+        keyOverride: "A",
+        meterOverride: { beats: 3, beatUnit: 4 },
+        playCount: 1,
+        sectionId: "section",
+      },
+    });
+    expect(markup).toContain(">A<");
+    expect(markup).toContain(">3/4<");
+    expect(markup).toContain("in A, in 3/4");
+  });
+
   it("reports selection when stopped and playback options when playing", () => {
     expect(renderTile({ selected: true })).toContain('aria-pressed="true"');
 
@@ -87,10 +104,20 @@ describe("Arrangement Section presentation", () => {
     );
     expect(getArrangementFinish({ playbackMode: "once" })).toBe("none");
     expect(
-      getArrangementEndingSummary({ ...song, ending, playbackMode: "once" }),
+      getArrangementEndingSummary({
+        key: "C",
+        ...song,
+        ending,
+        playbackMode: "once",
+      }),
     ).toEqual({ lengthSeconds: 5, noteLabel: "C2" });
     expect(
-      getArrangementEndingSummary({ ...song, ending, playbackMode: "loop" }),
+      getArrangementEndingSummary({
+        key: "C",
+        ...song,
+        ending,
+        playbackMode: "loop",
+      }),
     ).toBeUndefined();
   });
 });

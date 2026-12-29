@@ -3,6 +3,7 @@ import { createStoreSnapshot, createTestStore } from "./appStoreTestUtils";
 import { type DojoSettings } from "@/types/session";
 import { createFallbackSessionConfig } from "@/utils/session/createSessionEntities";
 import { partializeAppStoreSnapshot } from "@/stores/app-store/persistence";
+import { DEFAULT_SONG_PLAYBACK } from "@/utils/arrangement/arrangementPlayback";
 
 describe("Dojo data app store actions", () => {
   it("imports selected backup resources without replacing active Dojo data", () => {
@@ -147,6 +148,7 @@ describe("Dojo data app store actions", () => {
           id: "arrangement-1",
           lastModified: "2026-01-02T00:00:00.000Z",
           name: "Store Test Arrangement",
+          ...DEFAULT_SONG_PLAYBACK,
           playbackMode: "once",
           sections: [],
           tempoBpm: 80,

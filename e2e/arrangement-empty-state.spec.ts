@@ -4,6 +4,7 @@ import {
   expectWorkspacePersisted,
   seedDojoWorkspace,
 } from "./fixtures/dojo";
+import { DEFAULT_SONG_PLAYBACK } from "@/utils/arrangement/arrangementPlayback";
 
 function createTwoSessionArrangement() {
   const snapshot = createKeyboardWorkspaceSnapshot();
@@ -24,10 +25,12 @@ function createTwoSessionArrangement() {
       id: "e2e-arrangement",
       lastModified: "2026-01-01T00:00:00.000Z",
       name: "Browser Arrangement",
+      ...DEFAULT_SONG_PLAYBACK,
       playbackMode: "once",
       sections: [
         {
           backingBand: structuredClone(verse.backingBand!),
+          key: "C" as const,
           id: "section-1",
           parts: structuredClone(verse.parts),
           source: {
@@ -88,6 +91,7 @@ test("an Arrangement without Sessions offers one route through the Library", asy
       id: arrangementId,
       lastModified: "2026-01-01T00:00:00.000Z",
       name: "Browser Arrangement",
+      ...DEFAULT_SONG_PLAYBACK,
       playbackMode: "once",
       sections: [],
       tempoBpm: 80,
@@ -123,6 +127,7 @@ test("the first Section replaces the instructional empty state", async ({
       id: arrangementId,
       lastModified: "2026-01-01T00:00:00.000Z",
       name: "Browser Arrangement",
+      ...DEFAULT_SONG_PLAYBACK,
       playbackMode: "once",
       sections: [],
       tempoBpm: 80,
@@ -262,6 +267,7 @@ test("one screen edits, orders, and repeats Sections", async ({ page }) => {
   await expect(secondTile).toHaveAttribute("aria-pressed", "true");
   await expect(secondTile).toBeFocused();
 
+  await page.getByRole("button", { name: "Section 2 menu" }).click();
   await page
     .getByRole("button", { name: /^Change Session for Section 2/ })
     .click();
@@ -390,7 +396,7 @@ test("playing keeps every control in place and pauses editing", async ({
   const selected = page.getByRole("group", { name: "Selected Section" });
   const nowPlaying = page.getByRole("group", { name: "Now playing" });
   const editing = [
-    page.getByRole("button", { name: /^Change Session/ }),
+    page.getByRole("button", { name: /^Settings for Section 1/ }),
     page.getByRole("button", { name: "Add Section to end" }),
     page.getByRole("button", { name: "Section 1 menu" }),
     page.getByRole("button", { name: /^Set tempo for Section 1/ }),
@@ -483,9 +489,11 @@ test("changed Arrangement Sections can be updated together", async ({
       id: arrangementId,
       lastModified: "2026-01-01T00:00:00.000Z",
       name: "Browser Arrangement",
+      ...DEFAULT_SONG_PLAYBACK,
       playbackMode: "once",
       sections: ["1", "2"].map((suffix) => ({
         backingBand: structuredClone(session.backingBand!),
+        key: "C" as const,
         id: `section-${suffix}`,
         parts: [createCapturedPart(suffix)],
         source: {

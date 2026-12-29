@@ -82,7 +82,7 @@ export function getArrangementFinish({
 export function getArrangementEndingSummary(
   arrangement: Pick<
     ArrangementConfig,
-    "ending" | "entries" | "playbackMode" | "sections"
+    "ending" | "entries" | "key" | "playbackMode" | "sections"
   >,
 ) {
   const ending = resolveArrangementEnding(arrangement);

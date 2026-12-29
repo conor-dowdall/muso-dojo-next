@@ -6,6 +6,7 @@ import {
 } from "@/components/rhythm/rhythmRecipeControls";
 import {
   type AutomaticRhythmStyle,
+  type BandRhythmConfig,
   type ExerciseLooperPartModuleConfig,
   type MusicPartConfig,
   type PartBandRole,
@@ -13,7 +14,10 @@ import {
 } from "@/types/session";
 import { DEFAULT_EXERCISE_OCTAVE_OFFSET } from "@/utils/exercise-looper/exerciseConfig";
 import { getAutomaticRhythmSelection } from "@/utils/rhythm/automaticRhythm";
-import { type RhythmMeter } from "@/data/rhythmPresets";
+import {
+  getRhythmGrooveOptionLabel,
+  type RhythmMeter,
+} from "@/data/rhythmPresets";
 import { getRhythmInMeter } from "@/utils/rhythm/barMeter";
 import {
   getRhythmSelectionRecipe,
@@ -34,6 +38,18 @@ export function getBackingNotesSummary(config: BackingNotesConfig) {
     audioPresets[audioPresetId].label,
     formatExerciseOctave(config.octaveOffset ?? DEFAULT_EXERCISE_OCTAVE_OFFSET),
   ]);
+}
+
+export function getBandRhythmModeLabel(mode: BandRhythmConfig["mode"]) {
+  return { automatic: "Band Chooses", custom: "Custom", off: "Off" }[mode];
+}
+
+/** The rhythm in a word or two, where there is no room for its settings. */
+export function getBandRhythmName({ mode, selection }: BandRhythmConfig) {
+  if (mode === "off") return "No Rhythm";
+  return mode === "custom"
+    ? getRhythmGrooveOptionLabel(getRhythmSelectionRecipe(selection).groove)
+    : getBandRhythmModeLabel(mode);
 }
 
 /** Describes drums as they play in a bar of the given time signature. */

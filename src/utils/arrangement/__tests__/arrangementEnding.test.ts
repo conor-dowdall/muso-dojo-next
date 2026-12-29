@@ -1,26 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { type ArrangementConfig } from "@/types/arrangement";
 import {
-  getArrangementOpeningVoice,
+  getArrangementEndingVoice,
   normalizeArrangementEndingConfig,
   releaseCopiedArrangementEnding,
   resolveArrangementEnding,
 } from "@/utils/arrangement/arrangementEnding";
 import { createDefaultSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
+import { DEFAULT_SONG_PLAYBACK } from "@/utils/arrangement/arrangementPlayback";
 
-describe("getArrangementOpeningVoice", () => {
-  it("uses the first Part tonal centre and effective backing-note voice", () => {
+describe("getArrangementEndingVoice", () => {
+  it("plays the song's key in the first Section's backing-note voice", () => {
     const arrangement: ArrangementConfig = {
       id: "arrangement",
       name: "Song",
       lastModified: "2026-08-16T00:00:00.000Z",
       tempoBpm: 120,
+      ...DEFAULT_SONG_PLAYBACK,
       playbackMode: "once",
       entries: [{ id: "entry", sectionId: "section", playCount: 1 }],
       sections: [
         {
           id: "section",
           backingBand: createDefaultSessionBackingBandConfig(),
+          key: "C",
           parts: [
             {
               authoredProgression: {
@@ -63,7 +66,7 @@ describe("getArrangementOpeningVoice", () => {
       ],
     };
 
-    expect(getArrangementOpeningVoice(arrangement)).toEqual({
+    expect(getArrangementEndingVoice(arrangement)).toEqual({
       audioPresetId: "piano",
       octaveOffset: 1,
       rootNote: "C",
@@ -76,12 +79,13 @@ describe("getArrangementOpeningVoice", () => {
       name: "Empty",
       lastModified: "2026-08-16T00:00:00.000Z",
       tempoBpm: 80,
+      ...DEFAULT_SONG_PLAYBACK,
       playbackMode: "once",
       entries: [],
       sections: [],
     } satisfies ArrangementConfig;
 
-    expect(getArrangementOpeningVoice(arrangement)).toEqual({
+    expect(getArrangementEndingVoice(arrangement)).toEqual({
       audioPresetId: "acoustic-bass",
       octaveOffset: -1,
       rootNote: "C",
@@ -96,10 +100,13 @@ function createSong(rootNote: "C" | "D"): ArrangementConfig {
     id: "song",
     lastModified: "2026-08-16T00:00:00.000Z",
     name: "Song",
+    ...DEFAULT_SONG_PLAYBACK,
+    key: rootNote,
     playbackMode: "once",
     sections: [
       {
         backingBand: createDefaultSessionBackingBandConfig(),
+        key: "C",
         id: "section",
         parts: [
           { id: "part", modules: [], noteCollectionKey: "major", rootNote },

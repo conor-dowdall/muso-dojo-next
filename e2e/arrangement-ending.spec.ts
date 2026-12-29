@@ -4,6 +4,7 @@ import {
   expectWorkspacePersisted,
   seedDojoWorkspace,
 } from "./fixtures/dojo";
+import { DEFAULT_SONG_PLAYBACK } from "@/utils/arrangement/arrangementPlayback";
 
 const arrangementId = "ending-arrangement";
 
@@ -18,10 +19,12 @@ function createArrangementSnapshot() {
       id: arrangementId,
       lastModified: "2026-08-16T10:00:00.000Z",
       name: "Ending Arrangement",
+      ...DEFAULT_SONG_PLAYBACK,
       playbackMode: "once",
       sections: [
         {
           backingBand: session.backingBand!,
+          key: "C",
           id: "section",
           parts: session.parts,
           source: {
@@ -92,7 +95,7 @@ test("configures and persists a Band Ending from the end of the song", async ({
   // Choosing to follow the song again releases the note.
   await finish.getByRole("button", { name: /^Change ending note/ }).click();
   await noteDialog
-    .getByRole("button", { name: "Follow the first Section, C" })
+    .getByRole("button", { name: "Follow the Arrangement, C" })
     .click();
   await expect(endingTile).toHaveText("C26sEnding");
 

@@ -26,8 +26,10 @@ import { ArrangementSectionPlaybackDialog } from "./ArrangementSectionPlaybackDi
 import { ArrangementSectionTile } from "./ArrangementSectionTile";
 import { ArrangementSectionUpdateDialog } from "./ArrangementSectionUpdateDialog";
 import { ArrangementSessionDialog } from "./ArrangementSessionDialog";
+import { ArrangementSettingsDialog } from "./ArrangementSettingsDialog";
 import { ArrangementTempoDialog } from "./ArrangementTempoDialog";
 import { ArrangementTopBar } from "./ArrangementTopBar";
+import { resolveArrangementEntrySection } from "@/utils/arrangement/arrangementPlayback";
 import {
   formatSourceNotice,
   getArrangementEndingSummary,
@@ -81,7 +83,7 @@ export function ArrangementWorkspace({
   // The Section dialogs share one target, kept while a dialog animates away.
   const [dialogEntryId, setDialogEntryId] = useState<string | undefined>();
   const [openDialog, setOpenDialog] = useState<
-    "menu" | "playback" | "tempo" | undefined
+    "menu" | "playback" | "settings" | "tempo" | undefined
   >();
   const [isEndingSelected, setIsEndingSelected] = useState(false);
   const [isSectionLoopOn, setIsSectionLoopOn] = useState(false);
@@ -180,7 +182,12 @@ export function ArrangementWorkspace({
   const barSession = barSection
     ? sessions[barSection.source.sessionId]
     : undefined;
-  const presentationSection = findSection(presentation?.sectionId);
+  const presentationEntry = entries.find(
+    ({ id }) => id === presentation?.entryId,
+  );
+  const presentationSection =
+    presentationEntry &&
+    resolveArrangementEntrySection(arrangement, presentationEntry);
   const presentationTitle = getTitle(presentation?.sectionId);
   // While counting in, the Section about to start is the upcoming one.
   let upcomingEntryId: string | undefined;
@@ -303,8 +310,8 @@ export function ArrangementWorkspace({
                 />
               }
             >
-              Adding a Session captures its current Parts and playback settings.
-              If the Session changes, you can update the Section later.
+              Your first Session sets the song&apos;s key, time signature,
+              rhythm and tempo. You can change them for the whole song at once.
             </WorkspaceEmptyState>
           ) : (
             <WorkspaceEmptyState
@@ -373,6 +380,7 @@ export function ArrangementWorkspace({
                 >
                   <ArrangementSectionTile
                     current={transport.activeEntryId === entry.id && !isEnding}
+                    entry={entry}
                     entryIndex={entryIndex}
                     pass={
                       transport.activeEntryId === entry.id
@@ -380,12 +388,10 @@ export function ArrangementWorkspace({
                         : undefined
                     }
                     playbackActive={isPlayingSections}
-                    playCount={entry.playCount}
                     selected={!showsEnding && entry.id === targetEntry?.id}
                     statusLabel={getSectionSourceStatusLabel(
                       sources.statusBySectionId.get(entry.sectionId),
                     )}
-                    tempoOverrideBpm={entry.tempoOverrideBpm}
                     title={getTitle(entry.sectionId)}
                     upcoming={entry.id === upcomingEntryId}
                     onOpenPlayback={() =>
@@ -447,13 +453,12 @@ export function ArrangementWorkspace({
                         ? activePass
                         : undefined
                     }
-                    statusLabel={getSectionSourceStatusLabel(
-                      sources.statusBySectionId.get(barSection.id),
-                    )}
                     title={getTitle(barSection.id)}
-                    onChangeSession={() => openSessionDialog(barEntry.id)}
                     onLoopToggle={() => setIsSectionLoopOn((isOn) => !isOn)}
                     onOpenMenu={() => openSectionDialog("menu", barEntry.id)}
+                    onOpenSettings={() =>
+                      openSectionDialog("settings", barEntry.id)
+                    }
                     onOpenTempo={() => openSectionDialog("tempo", barEntry.id)}
                     onPlayCountChange={(playCount) =>
                       actions.setPlayCount(
@@ -535,6 +540,12 @@ export function ArrangementWorkspace({
               title={dialogTitle}
               onClose={closeSectionDialog}
             />
+            <ArrangementSettingsDialog
+              arrangementId={arrangementId}
+              isOpen={openDialog === "settings"}
+              sectionEntryId={dialogEntry.id}
+              onClose={closeSectionDialog}
+            />
             <ArrangementTempoDialog
               arrangementId={arrangementId}
               isOpen={openDialog === "tempo"}
@@ -545,7 +556,14 @@ export function ArrangementWorkspace({
               entryIndex={dialogEntryIndex}
               isOpen={openDialog === "menu"}
               sectionCount={entries.length}
+              statusLabel={getSectionSourceStatusLabel(
+                sources.statusBySectionId.get(dialogEntry.sectionId),
+              )}
               title={dialogTitle}
+              onChangeSession={() => {
+                closeSectionDialog();
+                openSessionDialog(dialogEntry.id);
+              }}
               onClose={closeSectionDialog}
               onDuplicate={() => {
                 closeSectionDialog();

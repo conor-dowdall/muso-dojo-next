@@ -18,11 +18,12 @@ import { type useArrangementTransport } from "@/hooks/audio/useArrangementTransp
 import { useAppStore } from "@/stores/appStore";
 import { normalizeEntityNameForComparison } from "@/stores/app-store/entityIds";
 import { formatTempo } from "@/utils/formatTempo";
+import { ArrangementSettingsButton } from "./ArrangementSettingsButton";
+import { ArrangementSettingsDialog } from "./ArrangementSettingsDialog";
 import { ArrangementTempoDialog } from "./ArrangementTempoDialog";
 
 /**
- * The whole song: its name, and the three things that shape every
- * play-through. Everything reached less often lives in the menu.
+ * The whole song: its name, how it goes, and the controls that play it. Everything reached less often lives in the menu.
  */
 export function ArrangementTopBar({
   arrangementId,
@@ -39,6 +40,7 @@ export function ArrangementTopBar({
     "library" | "settings" | undefined
   >();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [songSettingsOpen, setSongSettingsOpen] = useState(false);
   const [tempoOpen, setTempoOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const arrangement = useAppStore((state) => state.arrangements[arrangementId]);
@@ -96,7 +98,13 @@ export function ArrangementTopBar({
             },
           }}
           title={<Heading as="h1">{arrangement.name}</Heading>}
-        />
+        >
+          <ArrangementSettingsButton
+            arrangement={arrangement}
+            disabled={arrangement.entries.length === 0}
+            onOpen={() => setSongSettingsOpen(true)}
+          />
+        </TransportRow>
       </header>
 
       <ObjectMenuDialog
@@ -149,6 +157,11 @@ export function ArrangementTopBar({
           />
         </DisclosureListGroup>
       </ObjectMenuDialog>
+      <ArrangementSettingsDialog
+        arrangementId={arrangementId}
+        isOpen={songSettingsOpen}
+        onClose={() => setSongSettingsOpen(false)}
+      />
       <ArrangementTempoDialog
         arrangementId={arrangementId}
         isOpen={tempoOpen}

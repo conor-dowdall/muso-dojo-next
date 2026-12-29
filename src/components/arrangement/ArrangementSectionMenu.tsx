@@ -1,4 +1,11 @@
-import { Copy, Ellipsis, ListEnd, ListStart, Trash2 } from "lucide-react";
+import {
+  Copy,
+  Ellipsis,
+  ListEnd,
+  ListStart,
+  Replace,
+  Trash2,
+} from "lucide-react";
 import {
   DisclosureListAction,
   DisclosureListGroup,
@@ -10,7 +17,9 @@ export function ArrangementSectionMenu({
   entryIndex,
   isOpen,
   sectionCount,
+  statusLabel,
   title,
+  onChangeSession,
   onClose,
   onDuplicate,
   onMove,
@@ -19,7 +28,9 @@ export function ArrangementSectionMenu({
   entryIndex: number;
   isOpen: boolean;
   sectionCount: number;
+  statusLabel?: string;
   title: string;
+  onChangeSession: () => void;
   onClose: () => void;
   onDuplicate: () => void;
   onMove: (direction: "earlier" | "later") => void;
@@ -35,6 +46,15 @@ export function ArrangementSectionMenu({
       title={title}
       onClose={onClose}
     >
+      <DisclosureListGroup>
+        <DisclosureListAction
+          aria-label={`Change Session for ${sectionLabel}. Current: ${title}.${statusLabel ? ` Session ${statusLabel.toLowerCase()}.` : ""}`}
+          icon={<Replace />}
+          label="Change Session"
+          preview={statusLabel}
+          onClick={onChangeSession}
+        />
+      </DisclosureListGroup>
       <DisclosureListGroup>
         <DisclosureListAction
           aria-label={`Move ${sectionLabel} earlier`}

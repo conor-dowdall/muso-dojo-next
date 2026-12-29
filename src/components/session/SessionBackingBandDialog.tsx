@@ -3,7 +3,6 @@
 import { useState } from "react";
 import {
   Disc3,
-  Drum,
   Hourglass,
   Music2,
   SlidersHorizontal,
@@ -14,7 +13,6 @@ import {
   ExercisePlaybackSoundDisclosure,
 } from "@/components/exercise-looper/ExerciseVoiceDisclosureItems";
 import { BarMeterPicker } from "@/components/rhythm/BarMeterPicker";
-import { RhythmCreationPanel } from "@/components/rhythm/RhythmCreationPanel";
 import {
   DisclosureList,
   DisclosureListGroup,
@@ -30,10 +28,9 @@ import {
   MAX_SESSION_BACKING_BAND_COUNT_IN_BARS,
 } from "@/utils/session/sessionBackingBand";
 import { formatBarMeter } from "@/utils/rhythm/barMeter";
+import { BandRhythmDisclosureItem } from "./BandRhythmDisclosureItem";
 import {
   getBackingNotesSummary,
-  getBackingRhythmSummary,
-  getBandChoosesRhythmSummary,
   getSessionBandCoverageSummary,
 } from "./backingBandSummaries";
 
@@ -65,8 +62,6 @@ export function SessionBackingBandDialog({
   const backingNotesDisclosure = useDisclosureList<BackingNotesChoice>(null);
   const [isBackingNotesSettingsOpen, setIsBackingNotesSettingsOpen] =
     useState(false);
-  const [isCustomRhythmSettingsOpen, setIsCustomRhythmSettingsOpen] =
-    useState(false);
   const backingBand = getSessionBackingBandConfig(session?.backingBand);
   const backingNotesPreview = backingBand.looper.enabled ? "On" : "Off";
   const backingNotesSummary = getBackingNotesSummary(backingBand.looper);
@@ -77,20 +72,6 @@ export function SessionBackingBandDialog({
   );
   const rhythmCoverage = getSessionBandCoverageSummary(parts, "rhythm");
   const meterLabel = formatBarMeter(backingBand.meter);
-  const bandChoosesSummary = getBandChoosesRhythmSummary(
-    parts,
-    backingBand.meter,
-  );
-  const customRhythmSummary = getBackingRhythmSummary(
-    backingBand.rhythm.selection,
-    backingBand.meter,
-  );
-  const rhythmPreview =
-    backingBand.rhythm.mode === "custom"
-      ? "Custom"
-      : backingBand.rhythm.mode === "off"
-        ? "Off"
-        : "Band Chooses";
 
   const update = (next: typeof backingBand) =>
     setSessionBackingBand(sessionId, next);
@@ -203,89 +184,16 @@ export function SessionBackingBandDialog({
           </DisclosureList>
         </DisclosureListItem>
 
-        <DisclosureListItem
-          ariaLabel={`Rhythm. Current: ${rhythmPreview}. ${rhythmCoverage}`}
-          icon={<Drum />}
+        <BandRhythmDisclosureItem
           isOpen={mainDisclosure.isOpen("rhythm")}
-          label="Rhythm"
-          panelVariant="menu"
-          preview={rhythmPreview}
+          meter={backingBand.meter}
+          parts={parts}
+          rhythm={backingBand.rhythm}
+          scope="Session"
           subtitle={rhythmCoverage}
+          onChange={(rhythm) => update({ ...backingBand, rhythm })}
           onToggle={() => mainDisclosure.toggleChoice("rhythm")}
-        >
-          <DisclosureList density="compact">
-            <SelectableActionRow
-              label="Band Chooses"
-              selected={backingBand.rhythm.mode === "automatic"}
-              selectedAriaLabel="Band Chooses Rhythm selected"
-              selectedPreviewKind="current"
-              selectAriaLabel="Let the Band choose the Rhythm"
-              subtitle={bandChoosesSummary}
-              onSelect={() => {
-                setIsCustomRhythmSettingsOpen(false);
-                update({
-                  ...backingBand,
-                  rhythm: { ...backingBand.rhythm, mode: "automatic" },
-                });
-              }}
-            />
-            <SelectableActionRow
-              actionDisabled={backingBand.rhythm.mode !== "custom"}
-              actionIcon={<SlidersHorizontal />}
-              actionLabel="Custom Rhythm settings"
-              isActionOpen={
-                backingBand.rhythm.mode === "custom" &&
-                isCustomRhythmSettingsOpen
-              }
-              keepPanelMounted
-              label="Custom"
-              selected={backingBand.rhythm.mode === "custom"}
-              selectedAriaLabel="Custom Rhythm selected"
-              selectedPreviewKind="current"
-              selectAriaLabel="Use Custom Rhythm"
-              subtitle={customRhythmSummary}
-              onAction={() =>
-                setIsCustomRhythmSettingsOpen((current) => !current)
-              }
-              onSelect={() =>
-                update({
-                  ...backingBand,
-                  rhythm: { ...backingBand.rhythm, mode: "custom" },
-                })
-              }
-            >
-              <RhythmCreationPanel
-                ariaLabel="Session Rhythm settings"
-                meter={backingBand.meter}
-                showWood={false}
-                value={{ rhythm: backingBand.rhythm.selection }}
-                onChange={(value) =>
-                  update({
-                    ...backingBand,
-                    rhythm: {
-                      mode: "custom",
-                      selection: value.rhythm ?? backingBand.rhythm.selection,
-                    },
-                  })
-                }
-              />
-            </SelectableActionRow>
-            <SelectableActionRow
-              label="Off"
-              selected={backingBand.rhythm.mode === "off"}
-              selectedAriaLabel="Rhythm off"
-              selectedPreviewKind="current"
-              selectAriaLabel="Turn Rhythm off"
-              onSelect={() => {
-                setIsCustomRhythmSettingsOpen(false);
-                update({
-                  ...backingBand,
-                  rhythm: { ...backingBand.rhythm, mode: "off" },
-                });
-              }}
-            />
-          </DisclosureList>
-        </DisclosureListItem>
+        />
 
         <DisclosureListItem
           ariaLabel={`Count-In. Current: ${formatCountIn(backingBand.countInBars)}`}

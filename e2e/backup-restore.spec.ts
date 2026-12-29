@@ -5,6 +5,7 @@ import {
   expectWorkspacePersisted,
   seedDojoWorkspace,
 } from "./fixtures/dojo";
+import { DEFAULT_SONG_PLAYBACK } from "@/utils/arrangement/arrangementPlayback";
 
 const exportedAt = "2026-07-26T14:30:22.000Z";
 
@@ -30,6 +31,7 @@ function createReplacementSnapshot() {
     id: "restored-arrangement",
     lastModified: "2026-07-26T14:30:22.000Z",
     name: "Restored Arrangement",
+    ...DEFAULT_SONG_PLAYBACK,
     playbackMode: "once",
     sections: [],
     tempoBpm: 80,
@@ -115,6 +117,7 @@ function createAmbiguousPersistedSnapshot() {
   const session = snapshot.sessions["e2e-session"]!;
   const section = {
     backingBand: session.backingBand!,
+    key: "C" as const,
     id: "duplicate-section",
     parts: [],
     source: {
@@ -137,6 +140,7 @@ function createAmbiguousPersistedSnapshot() {
     id: "ambiguous-arrangement",
     lastModified: "2026-07-26T14:30:22.000Z",
     name: "Ambiguous Arrangement",
+    ...DEFAULT_SONG_PLAYBACK,
     playbackMode: "once",
     sections: [section, structuredClone(section)],
     tempoBpm: 80,

@@ -1,6 +1,10 @@
-import { type NoteCollectionKey } from "@musodojo/music-theory-data";
+import {
+  type NoteCollectionKey,
+  type RootNote,
+} from "@musodojo/music-theory-data";
 import { type StateCreator } from "zustand";
 import { type AudioPresetId } from "@/audio/types";
+import { type RhythmMeter } from "@/data/rhythmPresets";
 import { type AppThemeChoice } from "@/data/appThemes";
 import { type WoodSurfaceId } from "@/data/woodSurfaces";
 import { type DisplayFormatId } from "@/data/displayFormats";
@@ -21,10 +25,12 @@ import { type DojoResourceImportResult } from "@/utils/dojo-backup/dojoResourceI
 import {
   type ActiveWorkspaceRef,
   type ArrangementEndingConfig,
+  type ArrangementEntryConfig,
   type ArrangementPlaybackMode,
 } from "@/types/arrangement";
 import {
   type AppStoreSnapshot,
+  type BandRhythmConfig,
   type DronePartModuleConfig,
   type ExerciseCountInBeats,
   type ExerciseLooperPartModuleConfig,
@@ -131,6 +137,13 @@ export interface ArrangementActions {
   removeArrangement: (arrangementId: string) => void;
   renameArrangement: (arrangementId: string, name: string) => void;
   setArrangementTempoBpm: (arrangementId: string, tempoBpm: number) => void;
+  /** Moves the whole song, including Sections in another key. */
+  setArrangementKey: (arrangementId: string, key: RootNote) => void;
+  setArrangementMeter: (arrangementId: string, meter: RhythmMeter) => void;
+  setArrangementRhythm: (
+    arrangementId: string,
+    rhythm: BandRhythmConfig,
+  ) => void;
   setArrangementPlaybackMode: (
     arrangementId: string,
     mode: ArrangementPlaybackMode,
@@ -176,6 +189,15 @@ export interface ArrangementActions {
     arrangementId: string,
     entryId: string,
     tempoBpm: number | undefined,
+  ) => void;
+  /** Gives a Section its own; undefined goes back to following the song. */
+  setArrangementEntryPlayback: (
+    arrangementId: string,
+    entryId: string,
+    change: Pick<
+      ArrangementEntryConfig,
+      "keyOverride" | "meterOverride" | "rhythmOverride"
+    >,
   ) => void;
   removeArrangementEntry: (arrangementId: string, entryId: string) => void;
 }

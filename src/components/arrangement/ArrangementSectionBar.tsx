@@ -1,7 +1,6 @@
 "use client";
 
 import { partSequenceCoordinator } from "@/audio";
-import { Button } from "@/components/ui/buttons/Button";
 import { NumericStepper } from "@/components/ui/numeric-stepper/NumericStepper";
 import { Heading } from "@/components/ui/typography/Heading";
 import { TransportRow } from "@/components/transport/TransportRow";
@@ -14,6 +13,7 @@ import {
   type ArrangementEntryConfig,
 } from "@/types/arrangement";
 import { formatTempo } from "@/utils/formatTempo";
+import { ArrangementSettingsButton } from "./ArrangementSettingsButton";
 import { formatPass } from "./arrangementSectionPresentation";
 
 /**
@@ -32,11 +32,10 @@ export function ArrangementSectionBar({
   isPlaying,
   isUpcoming,
   pass,
-  statusLabel,
   title,
-  onChangeSession,
   onLoopToggle,
   onOpenMenu,
+  onOpenSettings,
   onOpenTempo,
   onPlayCountChange,
 }: {
@@ -49,11 +48,10 @@ export function ArrangementSectionBar({
   /** The chart has turned early to a Section that is about to start. */
   isUpcoming: boolean;
   pass?: { current: number; total: number };
-  statusLabel?: string;
   title: string;
-  onChangeSession: () => void;
   onLoopToggle: () => void;
   onOpenMenu: () => void;
+  onOpenSettings: () => void;
   onOpenTempo: () => void;
   onPlayCountChange: (playCount: number) => void;
 }) {
@@ -69,12 +67,6 @@ export function ArrangementSectionBar({
   const sectionLabel = `Section ${entryIndex + 1}`;
   const isTempoInherited = entry.tempoOverrideBpm === undefined;
   const tempoBpm = entry.tempoOverrideBpm ?? arrangement.tempoBpm;
-  const statusDescription =
-    statusLabel === "Changed"
-      ? " Session changed since it was added."
-      : statusLabel === "Unavailable"
-        ? " Session unavailable."
-        : "";
 
   return (
     <TransportRow
@@ -119,14 +111,11 @@ export function ArrangementSectionBar({
         </Heading>
       }
     >
-      <Button
-        aria-haspopup="dialog"
-        aria-label={`Change Session for ${sectionLabel}. Current: ${title}.${statusDescription}`}
-        density="compact"
+      <ArrangementSettingsButton
+        arrangement={arrangement}
         disabled={isPlaying}
-        label="Change Session"
-        size="lg"
-        onClick={onChangeSession}
+        section={{ entry, label: sectionLabel }}
+        onOpen={onOpenSettings}
       />
       <NumericStepper
         aria-label={`Plays for ${sectionLabel}`}

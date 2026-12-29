@@ -41,8 +41,8 @@ export function ArrangementSectionUpdateDialog({
           {sessionCount} {sessionLabel}?
         </Text>
         <Text as="p" size="sm" variant="muted">
-          Saved Parts and playback settings will be replaced. Arrangement order,
-          play counts, and tempo settings won&apos;t change.
+          Chords, Backing Notes and Count-In will be replaced. The order, play
+          counts, rhythm and tempo won&apos;t change.
         </Text>
       </DialogContent>
       <DialogFooter>

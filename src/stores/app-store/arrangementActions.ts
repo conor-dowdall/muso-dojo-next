@@ -1,14 +1,27 @@
+import { type RootNote } from "@musodojo/music-theory-data";
 import {
   MAX_ARRANGEMENT_ENTRY_PLAY_COUNT,
   MIN_ARRANGEMENT_ENTRY_PLAY_COUNT,
   type ArrangementConfig,
   type ArrangementEndingConfig,
+  type ArrangementEntryConfig,
   type ArrangementSectionConfig,
 } from "@/types/arrangement";
 import { type SessionConfig } from "@/types/session";
 import { cloneMusicPartGraph } from "@/utils/arrangement/cloneMusicPartGraph";
 import { createEntityId } from "@/utils/session/createSessionEntities";
-import { normalizeSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
+import {
+  normalizeBandRhythm,
+  normalizeSessionBackingBandConfig,
+} from "@/utils/session/sessionBackingBand";
+import { normalizeOptionalRootNote } from "@/utils/session/normalizationPrimitives";
+import { barMetersAreEqual, normalizeBarMeter } from "@/utils/rhythm/barMeter";
+import {
+  DEFAULT_SONG_PLAYBACK,
+  getOpeningKey,
+  getProgressionKey,
+  transposeKey,
+} from "@/utils/arrangement/arrangementPlayback";
 import { normalizeArrangementEndingConfig } from "@/utils/arrangement/arrangementEnding";
 import { getUpdateableArrangementSections } from "@/utils/arrangement/arrangementSectionSource";
 import {
@@ -35,6 +48,8 @@ function copySerializable<T>(value: T): T {
 
 function captureSection(
   session: SessionConfig,
+  /** Used for loose chords, which say nothing about a key themselves. */
+  looseKey: RootNote,
   sectionId = createEntityId("section"),
 ): ArrangementSectionConfig {
   const capturedAt = now();
@@ -48,7 +63,81 @@ function captureSection(
       capturedAt,
     },
     backingBand: normalizeSessionBackingBandConfig(session.backingBand),
+    key: getProgressionKey(session.parts) ?? looseKey,
     parts: cloneMusicPartGraph(session.parts),
+  };
+}
+
+/**
+ * The key and time signature are part of what was written, so a Section keeps
+ * its own when they differ from the song's. Its rhythm and tempo are how the
+ * song is played, so it follows those. When a Section is replaced, only a key
+ * or time signature that changed is looked at again.
+ */
+function fitEntryToSong(
+  { keyOverride, meterOverride, ...entry }: ArrangementEntryConfig,
+  song: Pick<ArrangementConfig, "key" | "meter">,
+  section: ArrangementSectionConfig,
+  replaced?: ArrangementSectionConfig,
+): ArrangementEntryConfig {
+  const { meter } = section.backingBand;
+  let key = keyOverride;
+  let ownMeter = meterOverride;
+  if (section.key !== replaced?.key) {
+    key = section.key === song.key ? undefined : section.key;
+  }
+  if (!barMetersAreEqual(meter, replaced?.backingBand.meter)) {
+    ownMeter = barMetersAreEqual(meter, song.meter) ? undefined : meter;
+  }
+  return {
+    ...entry,
+    ...(key ? { keyOverride: key } : {}),
+    ...(ownMeter ? { meterOverride: ownMeter } : {}),
+  };
+}
+
+function replaceSections(
+  arrangement: ArrangementConfig,
+  sessionBySectionId: ReadonlyMap<string, SessionConfig>,
+): Pick<ArrangementConfig, "entries" | "key" | "meter" | "sections"> {
+  const replacedById = new Map(
+    arrangement.sections.map((section) => [section.id, section]),
+  );
+  // A song of one Section still takes its key and time signature from it.
+  const isOnlySection = arrangement.sections.length === 1;
+  const sections = arrangement.sections.map((section) => {
+    const session = sessionBySectionId.get(section.id);
+    if (!session) return section;
+    const looseKey = isOnlySection
+      ? getOpeningKey(session.parts)
+      : section.source.sessionId === session.id
+        ? section.key
+        : arrangement.key;
+    return captureSection(session, looseKey, section.id);
+  });
+  const sectionById = new Map(sections.map((section) => [section.id, section]));
+
+  let { key, meter } = arrangement;
+  const only = isOnlySection ? sections[0] : undefined;
+  if (only) {
+    const replaced = replacedById.get(only.id)!;
+    if (only.key !== replaced.key) key = only.key;
+    if (!barMetersAreEqual(only.backingBand.meter, replaced.backingBand.meter))
+      meter = only.backingBand.meter;
+  }
+
+  return {
+    entries: arrangement.entries.map((entry) =>
+      fitEntryToSong(
+        entry,
+        { key, meter },
+        sectionById.get(entry.sectionId)!,
+        replacedById.get(entry.sectionId),
+      ),
+    ),
+    key,
+    meter,
+    sections,
   };
 }
 
@@ -74,6 +163,7 @@ export function createArrangementActions(
           Object.values(state.arrangements).map(({ name }) => name),
         ),
         lastModified: now(),
+        ...DEFAULT_SONG_PLAYBACK,
         tempoBpm: 80,
         playbackMode: "once",
         ending: {},
@@ -192,6 +282,73 @@ export function createArrangementActions(
         },
       }));
     },
+    setArrangementKey: (arrangementId, value) => {
+      const arrangement = get().arrangements[arrangementId];
+      const key = normalizeOptionalRootNote(value);
+      if (!arrangement || !key || arrangement.key === key) return;
+
+      // The whole song moves together, key changes and chosen Ending included.
+      const { ending } = arrangement;
+      const move = (
+        note: RootNote,
+        entry: ArrangementEntryConfig | undefined,
+      ) =>
+        transposeKey(
+          note,
+          arrangement.key,
+          key,
+          arrangement.sections.find(({ id }) => id === entry?.sectionId)
+            ?.parts ?? [],
+        );
+      set((state) => ({
+        arrangements: {
+          ...state.arrangements,
+          [arrangementId]: touchArrangement(arrangement, {
+            entries: arrangement.entries.map((entry) =>
+              entry.keyOverride
+                ? { ...entry, keyOverride: move(entry.keyOverride, entry) }
+                : entry,
+            ),
+            ...(ending?.rootNote
+              ? {
+                  ending: {
+                    ...ending,
+                    rootNote: move(ending.rootNote, arrangement.entries.at(-1)),
+                  },
+                }
+              : {}),
+            key,
+          }),
+        },
+      }));
+    },
+    setArrangementMeter: (arrangementId, value) => {
+      const arrangement = get().arrangements[arrangementId];
+      const meter = normalizeBarMeter(value);
+      if (!arrangement || !meter || barMetersAreEqual(arrangement.meter, meter))
+        return;
+      set((state) => ({
+        arrangements: {
+          ...state.arrangements,
+          [arrangementId]: touchArrangement(arrangement, { meter }),
+        },
+      }));
+    },
+    setArrangementRhythm: (arrangementId, value) => {
+      const arrangement = get().arrangements[arrangementId];
+      const rhythm = normalizeBandRhythm(value);
+      if (
+        !arrangement ||
+        JSON.stringify(arrangement.rhythm) === JSON.stringify(rhythm)
+      )
+        return;
+      set((state) => ({
+        arrangements: {
+          ...state.arrangements,
+          [arrangementId]: touchArrangement(arrangement, { rhythm }),
+        },
+      }));
+    },
     setArrangementPlaybackMode: (arrangementId, playbackMode) => {
       const arrangement = get().arrangements[arrangementId];
       if (
@@ -236,17 +393,32 @@ export function createArrangementActions(
       if (!arrangement || !session || session.parts.length === 0) {
         return undefined;
       }
-      const section = captureSection(session);
-      const entryId = createEntityId("entry");
-      const entry = { id: entryId, sectionId: section.id, playCount: 1 };
       const firstCapture = arrangement.entries.length === 0;
+      const { meter, rhythm } = normalizeSessionBackingBandConfig(
+        session.backingBand,
+      );
+      const song = firstCapture
+        ? {
+            key: getOpeningKey(session.parts),
+            meter,
+            rhythm,
+            tempoBpm: session.tempoBpm ?? 80,
+          }
+        : { key: arrangement.key, meter: arrangement.meter };
+      const section = captureSection(session, song.key);
+      const entryId = createEntityId("entry");
+      const entry = fitEntryToSong(
+        { id: entryId, sectionId: section.id, playCount: 1 },
+        song,
+        section,
+      );
       const sections = [...arrangement.sections, section];
       const entries = [...arrangement.entries, entry];
       set((current) => ({
         arrangements: {
           ...current.arrangements,
           [arrangementId]: touchArrangement(arrangement, {
-            ...(firstCapture ? { tempoBpm: session.tempoBpm ?? 80 } : {}),
+            ...song,
             sections,
             entries,
           }),
@@ -287,15 +459,13 @@ export function createArrangementActions(
       if (!arrangement || !section || !session || session.parts.length === 0) {
         return false;
       }
-      const replacement = captureSection(session, section.id);
       set((current) => ({
         arrangements: {
           ...current.arrangements,
-          [arrangementId]: touchArrangement(arrangement, {
-            sections: arrangement.sections.map((candidate) =>
-              candidate.id === sectionId ? replacement : candidate,
-            ),
-          }),
+          [arrangementId]: touchArrangement(
+            arrangement,
+            replaceSections(arrangement, new Map([[sectionId, session]])),
+          ),
         },
       }));
       return true;
@@ -311,20 +481,19 @@ export function createArrangementActions(
       );
       if (sections.length === 0) return 0;
 
-      const replacementBySectionId = new Map(
+      const sessionBySectionId = new Map(
         sections.map((section) => [
           section.id,
-          captureSection(state.sessions[section.source.sessionId]!, section.id),
+          state.sessions[section.source.sessionId]!,
         ]),
       );
       set((current) => ({
         arrangements: {
           ...current.arrangements,
-          [arrangementId]: touchArrangement(arrangement, {
-            sections: arrangement.sections.map(
-              (section) => replacementBySectionId.get(section.id) ?? section,
-            ),
-          }),
+          [arrangementId]: touchArrangement(
+            arrangement,
+            replaceSections(arrangement, sessionBySectionId),
+          ),
         },
       }));
 
@@ -450,6 +619,30 @@ export function createArrangementActions(
                 return inheritedEntry;
               }
               return { ...candidate, tempoOverrideBpm: tempoBpm };
+            }),
+          }),
+        },
+      }));
+    },
+    setArrangementEntryPlayback: (arrangementId, entryId, change) => {
+      const arrangement = get().arrangements[arrangementId];
+      if (!arrangement?.entries.some(({ id }) => id === entryId)) return;
+      set((state) => ({
+        arrangements: {
+          ...state.arrangements,
+          [arrangementId]: touchArrangement(arrangement, {
+            entries: arrangement.entries.map((entry) => {
+              if (entry.id !== entryId) return entry;
+              const { keyOverride, meterOverride, rhythmOverride, ...rest } = {
+                ...entry,
+                ...change,
+              };
+              return {
+                ...rest,
+                ...(keyOverride ? { keyOverride } : {}),
+                ...(meterOverride ? { meterOverride } : {}),
+                ...(rhythmOverride ? { rhythmOverride } : {}),
+              };
             }),
           }),
         },

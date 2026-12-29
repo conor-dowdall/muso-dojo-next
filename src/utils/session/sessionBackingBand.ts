@@ -14,13 +14,20 @@ import {
 } from "@/utils/rhythm/rhythmConfig";
 import { DEFAULT_BAR_METER, normalizeBarMeter } from "@/utils/rhythm/barMeter";
 import { type AudioPresetId } from "@/audio/types";
-import { type SessionBackingBandConfig } from "@/types/session";
+import {
+  type BandRhythmConfig,
+  type SessionBackingBandConfig,
+} from "@/types/session";
 import { isRecord } from "./normalizationPrimitives";
 
 export const DEFAULT_SESSION_BACKING_BAND_COUNT_IN_BARS = 1;
 export const DEFAULT_SESSION_BACKING_BAND_AUDIO_PRESET_ID =
   "acoustic-bass" satisfies AudioPresetId;
 export const MAX_SESSION_BACKING_BAND_COUNT_IN_BARS = 4;
+export const DEFAULT_BAND_RHYTHM: BandRhythmConfig = {
+  mode: "automatic",
+  selection: DEFAULT_RHYTHM_SELECTION,
+};
 
 export function createDefaultSessionBackingBandConfig(): SessionBackingBandConfig {
   return {
@@ -31,10 +38,7 @@ export function createDefaultSessionBackingBandConfig(): SessionBackingBandConfi
       octaveOffset: DEFAULT_EXERCISE_OCTAVE_OFFSET,
     },
     meter: DEFAULT_BAR_METER,
-    rhythm: {
-      mode: "automatic",
-      selection: DEFAULT_RHYTHM_SELECTION,
-    },
+    rhythm: DEFAULT_BAND_RHYTHM,
   };
 }
 
@@ -47,13 +51,35 @@ function normalizeCountInBars(value: unknown) {
     : DEFAULT_SESSION_BACKING_BAND_COUNT_IN_BARS;
 }
 
+export function normalizeBandRhythm(value: unknown): BandRhythmConfig {
+  const rhythm = isRecord(value) ? value : {};
+  return {
+    mode:
+      rhythm.mode === "custom" || rhythm.mode === "off"
+        ? rhythm.mode
+        : "automatic",
+    selection: normalizeRhythmSelection(rhythm.selection),
+  };
+}
+
+/** A custom selection kept for later makes no difference until it is used. */
+export function bandRhythmsAreEqual(
+  left: BandRhythmConfig,
+  right: BandRhythmConfig,
+) {
+  return (
+    left.mode === right.mode &&
+    (left.mode !== "custom" ||
+      JSON.stringify(left.selection) === JSON.stringify(right.selection))
+  );
+}
+
 export function normalizeSessionBackingBandConfig(
   value: unknown,
 ): SessionBackingBandConfig {
   const defaults = createDefaultSessionBackingBandConfig();
   const input = isRecord(value) ? value : {};
   const looper = isRecord(input.looper) ? input.looper : {};
-  const rhythm = isRecord(input.rhythm) ? input.rhythm : {};
   const audioPresetId =
     isAudioPresetId(looper.audioPresetId) &&
     isAudioPresetAvailableOn(audioPresets[looper.audioPresetId], "exercise")
@@ -66,10 +92,6 @@ export function normalizeSessionBackingBandConfig(
     looper.octaveOffset <= EXERCISE_MAX_OCTAVE_OFFSET
       ? looper.octaveOffset
       : defaults.looper.octaveOffset;
-  const mode =
-    rhythm.mode === "custom" || rhythm.mode === "off"
-      ? rhythm.mode
-      : "automatic";
 
   return {
     countInBars: normalizeCountInBars(input.countInBars),
@@ -82,10 +104,7 @@ export function normalizeSessionBackingBandConfig(
       octaveOffset,
     },
     meter: normalizeBarMeter(input.meter) ?? defaults.meter,
-    rhythm: {
-      mode,
-      selection: normalizeRhythmSelection(rhythm.selection),
-    },
+    rhythm: normalizeBandRhythm(input.rhythm),
   };
 }
 

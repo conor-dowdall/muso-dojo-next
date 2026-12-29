@@ -76,6 +76,12 @@ export interface PartBandConfig {
 
 export type SessionBackingBandRhythmMode = "automatic" | "custom" | "off";
 
+/** How the drums feel. They never change how long a bar is. */
+export interface BandRhythmConfig {
+  mode: SessionBackingBandRhythmMode;
+  selection: RhythmSelection;
+}
+
 export interface SessionBackingBandConfig {
   countInBars: number;
   looper: {
@@ -85,11 +91,7 @@ export interface SessionBackingBandConfig {
   };
   /** How long a bar is, unless a bar has its own time signature. */
   meter: RhythmMeter;
-  /** How the drums feel. They never change how long a bar is. */
-  rhythm: {
-    mode: SessionBackingBandRhythmMode;
-    selection: RhythmSelection;
-  };
+  rhythm: BandRhythmConfig;
 }
 
 export type PartBandRole = keyof PartBandConfig;

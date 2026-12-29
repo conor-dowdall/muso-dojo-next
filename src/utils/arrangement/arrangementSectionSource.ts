@@ -1,6 +1,10 @@
 import { createPartSequencePlaybackPlan } from "@/audio/partSequencePlanning";
 import { type ArrangementSectionConfig } from "@/types/arrangement";
 import { type MusicPartConfig, type SessionConfig } from "@/types/session";
+import {
+  DEFAULT_BAND_RHYTHM,
+  normalizeSessionBackingBandConfig,
+} from "@/utils/session/sessionBackingBand";
 import { cloneMusicPartGraph } from "./cloneMusicPartGraph";
 
 export type ArrangementSectionSourceStatus =
@@ -23,7 +27,11 @@ function createArrangementRelevantSignature(
 ) {
   const parts = canonicalizeParts(session.parts);
   const plan = createPartSequencePlaybackPlan({
-    backingBand: session.backingBand,
+    // The rhythm and tempo belong to the song, so neither counts as a change.
+    backingBand: {
+      ...normalizeSessionBackingBandConfig(session.backingBand),
+      rhythm: DEFAULT_BAND_RHYTHM,
+    },
     id: "arrangement-source",
     lastModified: "",
     name: "Arrangement Source",

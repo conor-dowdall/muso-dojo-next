@@ -19,7 +19,6 @@ import {
 } from "@/types/arrangement";
 import {
   DEFAULT_ARRANGEMENT_ENDING_SECONDS,
-  getArrangementOpeningVoice,
   resolveArrangementEnding,
   type ResolvedArrangementEnding,
 } from "@/utils/arrangement/arrangementEnding";
@@ -120,7 +119,7 @@ function RingingNote({
 }) {
   const setEnding = useAppStore((state) => state.setArrangementEnding);
   const [isNoteDialogOpen, setIsNoteDialogOpen] = useState(false);
-  const openingNote = getArrangementOpeningVoice(arrangement).rootNote;
+  const songKey = arrangement.key;
   const followsSong = arrangement.ending?.rootNote === undefined;
   const { lengthSeconds, rootNote } = ending;
   const closeNoteDialog = () => setIsNoteDialogOpen(false);
@@ -152,7 +151,7 @@ function RingingNote({
 
       <button
         aria-haspopup="dialog"
-        aria-label={`Change ending note. Current: ${rootNote}, ${followsSong ? "follows the first Section" : "fixed"}`}
+        aria-label={`Change ending note. Current: ${rootNote}, ${followsSong ? "follows the Arrangement" : "fixed"}`}
         className={styles.note}
         data-playing={isPlaying || undefined}
         type="button"
@@ -198,8 +197,8 @@ function RingingNote({
         />
         <DialogContent layout="stack">
           <Button
-            aria-label={`Follow the first Section, ${openingNote}`}
-            label={`Follow First Section, ${openingNote}`}
+            aria-label={`Follow the Arrangement, ${songKey}`}
+            label={`Follow Arrangement, ${songKey}`}
             selected={followsSong}
             size="lg"
             onClick={() => {

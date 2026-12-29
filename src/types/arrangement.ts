@@ -1,4 +1,6 @@
+import { type RhythmMeter } from "@/data/rhythmPresets";
 import {
+  type BandRhythmConfig,
   type MusicPartConfig,
   type SessionBackingBandConfig,
 } from "@/types/session";
@@ -22,13 +24,19 @@ export interface ArrangementSectionConfig {
   id: string;
   source: ArrangementSectionSource;
   backingBand: SessionBackingBandConfig;
+  /** The key its Parts are written in, to move them into another. */
+  key: RootNote;
   parts: MusicPartConfig[];
 }
 
+/** An override is there only when chosen. Without one, the song decides. */
 export interface ArrangementEntryConfig {
   id: string;
   sectionId: string;
   playCount: number;
+  keyOverride?: RootNote;
+  meterOverride?: RhythmMeter;
+  rhythmOverride?: BandRhythmConfig;
   tempoOverrideBpm?: number;
 }
 
@@ -48,6 +56,9 @@ export interface ArrangementConfig {
   id: string;
   name: string;
   lastModified: string;
+  key: RootNote;
+  meter: RhythmMeter;
+  rhythm: BandRhythmConfig;
   tempoBpm: number;
   playbackMode: ArrangementPlaybackMode;
   ending?: ArrangementEndingConfig;

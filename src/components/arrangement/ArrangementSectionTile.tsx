@@ -3,6 +3,8 @@ import {
   ChartBoxContent,
   ChartBoxTitle,
 } from "@/components/ui/chart-box/ChartBox";
+import { type ArrangementEntryConfig } from "@/types/arrangement";
+import { formatBarMeter } from "@/utils/rhythm/barMeter";
 import { formatTempo } from "@/utils/formatTempo";
 import styles from "./ArrangementWorkspace.module.css";
 
@@ -13,36 +15,38 @@ import styles from "./ArrangementWorkspace.module.css";
  */
 export function ArrangementSectionTile({
   current,
+  entry,
   entryIndex,
   pass,
-  playCount,
   playbackActive,
   selected,
   statusLabel,
-  tempoOverrideBpm,
   title,
   upcoming,
   onOpenPlayback,
   onSelect,
 }: {
   current: boolean;
+  entry: ArrangementEntryConfig;
   entryIndex: number;
   /** Which time through, while this Section is sounding. */
   pass?: { current: number; total: number };
-  playCount: number;
   playbackActive: boolean;
   selected: boolean;
   statusLabel?: string;
-  /** Shown only when it differs from the Arrangement's. */
-  tempoOverrideBpm?: number;
   title: string;
   upcoming: boolean;
   onOpenPlayback: () => void;
   onSelect: () => void;
 }) {
+  const { keyOverride, meterOverride, playCount, rhythmOverride } = entry;
+  const { tempoOverrideBpm } = entry;
   const accessibleLabel = [
     `Section ${entryIndex + 1}, ${title}`,
     `plays ${playCount} ${playCount === 1 ? "time" : "times"}`,
+    keyOverride ? `in ${keyOverride}` : undefined,
+    meterOverride ? `in ${formatBarMeter(meterOverride)}` : undefined,
+    rhythmOverride ? "with its own rhythm" : undefined,
     tempoOverrideBpm === undefined
       ? undefined
       : `at ${formatTempo(tempoOverrideBpm)}`,
@@ -67,6 +71,9 @@ export function ArrangementSectionTile({
         <>
           <ChartBoxTitle
             details={[
+              keyOverride,
+              meterOverride && formatBarMeter(meterOverride),
+              rhythmOverride && "Rhythm",
               tempoOverrideBpm === undefined
                 ? undefined
                 : formatTempo(tempoOverrideBpm),

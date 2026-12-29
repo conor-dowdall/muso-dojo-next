@@ -74,7 +74,7 @@ export function normalizeArrangementEndingConfig(
  */
 export function releaseCopiedArrangementEnding(
   ending: ArrangementEndingConfig,
-  arrangement: Pick<ArrangementConfig, "entries" | "sections">,
+  arrangement: Pick<ArrangementConfig, "entries" | "key" | "sections">,
 ): ArrangementEndingConfig {
   const isFullCopy =
     ending.lengthSeconds === undefined &&
@@ -83,7 +83,7 @@ export function releaseCopiedArrangementEnding(
     ending.rootNote !== undefined;
   if (!isFullCopy) return ending;
 
-  const voice = getArrangementOpeningVoice(arrangement);
+  const voice = getArrangementEndingVoice(arrangement);
   return {
     ...(ending.audioPresetId === voice.audioPresetId
       ? {}
@@ -99,19 +99,22 @@ export function releaseCopiedArrangementEnding(
 
 /** The Ending as it will sound: its own choices over the song's voice. */
 export function resolveArrangementEnding(
-  arrangement: Pick<ArrangementConfig, "ending" | "entries" | "sections">,
+  arrangement: Pick<
+    ArrangementConfig,
+    "ending" | "entries" | "key" | "sections"
+  >,
 ): ResolvedArrangementEnding | undefined {
   if (!arrangement.ending) return undefined;
   return {
     lengthSeconds: DEFAULT_ARRANGEMENT_ENDING_SECONDS,
-    ...getArrangementOpeningVoice(arrangement),
+    ...getArrangementEndingVoice(arrangement),
     ...arrangement.ending,
   };
 }
 
-/** The first Section's home note, played by its bass. */
-export function getArrangementOpeningVoice(
-  arrangement: Pick<ArrangementConfig, "entries" | "sections">,
+/** The song's home note, played by the first Section's bass. */
+export function getArrangementEndingVoice(
+  arrangement: Pick<ArrangementConfig, "entries" | "key" | "sections">,
 ): ArrangementEndingVoice {
   const firstEntry = arrangement.entries[0];
   const firstSection = arrangement.sections.find(
@@ -120,7 +123,7 @@ export function getArrangementOpeningVoice(
   const firstPart = firstSection?.parts[0];
 
   if (!firstPart || !firstSection) {
-    return { ...DEFAULT_ARRANGEMENT_ENDING_VOICE };
+    return { ...DEFAULT_ARRANGEMENT_ENDING_VOICE, rootNote: arrangement.key };
   }
 
   const resolvedBand = resolvePartBackingBand(
@@ -128,10 +131,6 @@ export function getArrangementOpeningVoice(
     firstSection.backingBand,
   );
   const selectedModule = resolvedBand.backingNotes.module;
-  const rootNote =
-    firstPart.authoredProgression?.tonalCenter ??
-    normalizeOptionalRootNote(firstPart.rootNote) ??
-    DEFAULT_ARRANGEMENT_ENDING_VOICE.rootNote;
 
   return {
     audioPresetId: selectedModule
@@ -142,7 +141,7 @@ export function getArrangementOpeningVoice(
       ? (selectedModule.octaveOffset ?? DEFAULT_EXERCISE_OCTAVE_OFFSET)
       : (resolvedBand.session.looper.octaveOffset ??
         DEFAULT_ARRANGEMENT_ENDING_VOICE.octaveOffset),
-    rootNote,
+    rootNote: arrangement.key,
   };
 }
 
