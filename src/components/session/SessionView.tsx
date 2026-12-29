@@ -57,7 +57,16 @@ interface SessionChartBar {
   id: string;
   label: string;
   parts: SessionChartPart[];
+  /** Shown when one box stands for several bars, as in "4/4 × 2". */
+  repeatLabel?: string;
   timeSignature?: string;
+}
+
+/** Splits "4/4 × 2" into its time signature and how many bars it covers. */
+function parseMeterLabel(meterLabel = "") {
+  const [timeSignature = "", repeats] = meterLabel.split(" × ");
+
+  return { repeatLabel: repeats ? `×${repeats}` : undefined, timeSignature };
 }
 
 export function SessionView({
@@ -245,17 +254,20 @@ export function SessionChart({
     const barPlan = createSessionBarPlan(parts, backingBand);
 
     return barPlan.entries.map((bar, index) => {
+      const { repeatLabel, timeSignature } = parseMeterLabel(bar.meterLabel);
       // As on a lead sheet, a bar repeats its time signature only when it
       // changes. A Part's also gives its length, so that is always shown.
       const showsTimeSignature =
         barPlan.positionLabel === "Part" ||
-        bar.meterLabel !== barPlan.entries[index - 1]?.meterLabel;
+        timeSignature !==
+          parseMeterLabel(barPlan.entries[index - 1]?.meterLabel).timeSignature;
 
       return {
         accessibleLabel: `${barPlan.positionLabel} ${bar.accessibleLabel} of ${barPlan.totalAccessibleLabel}. ${bar.meterLabel}`,
         id: bar.segments[0]?.part.id ?? bar.label,
         label: bar.accessibleLabel,
-        ...(showsTimeSignature ? { timeSignature: bar.meterLabel } : {}),
+        ...(repeatLabel ? { repeatLabel } : {}),
+        ...(showsTimeSignature ? { timeSignature } : {}),
         parts: bar.segments.map((segment) => {
           const summary = getPartLeadSheetSummary(segment.part, backingBand);
           const segmentDescription = segment.segmentLabel
@@ -366,7 +378,10 @@ function BandSessionView({
             aria-label={bar.accessibleLabel}
             className={styles.bandBar}
           >
-            <ChartBoxTitle details={[bar.timeSignature]} number={bar.label} />
+            <ChartBoxTitle
+              details={[bar.timeSignature, bar.repeatLabel]}
+              number={bar.label}
+            />
             <div
               className={styles.bandBarSegments}
               style={

@@ -87,6 +87,11 @@ export interface RhythmTimekeeperRecipe {
 
 /** Drums as they are saved: how they feel, never how long a bar lasts. */
 export interface RhythmRecipe {
+  /**
+   * The beat these drums were chosen for, in eighths: one in 7/8, three in 6/8.
+   * Without it, they were chosen for quarter-note beats.
+   */
+  beatEighths?: 1 | 3;
   groove: RhythmGroove;
   grouping: RhythmGrouping;
   timekeeper: RhythmTimekeeperRecipe;
@@ -114,6 +119,7 @@ const Q = RHYTHM_PPQ;
 const E = RHYTHM_PPQ / 2;
 const SWING_KIT_KICK_VELOCITY = 0.2;
 
+export const RHYTHM_MIN_BEATS = 1;
 export const RHYTHM_MAX_BEATS = 8;
 
 export const rhythmTimekeeperSoundOptions = [
@@ -497,6 +503,7 @@ export function getRhythmCompatibleTimekeeper(
 
 export function rhythmRecipesAreEqual(left: RhythmRecipe, right: RhythmRecipe) {
   return (
+    left.beatEighths === right.beatEighths &&
     left.groove === right.groove &&
     left.grouping === right.grouping &&
     left.timekeeper.feel === right.timekeeper.feel &&
@@ -515,13 +522,14 @@ export function fittedRhythmsAreEqual(left: FittedRhythm, right: FittedRhythm) {
 
 /** Fits drums to a number of beats, adjusting only what cannot work there. */
 export function fitRhythmToBeats(
-  { groove, grouping, timekeeper }: RhythmRecipe,
+  { beatEighths, groove, grouping, timekeeper }: RhythmRecipe,
   beats: number,
   beatLength = 1,
 ): FittedRhythm {
   const isOneBeat = beats <= 1;
 
   return {
+    ...(beatEighths ? { beatEighths } : {}),
     beats,
     beatLength,
     // One beat has no room for a snare, or for a swung note leading elsewhere.
@@ -1052,6 +1060,49 @@ export function getRhythmTheoryReadout(
   };
 }
 
+const compoundClassLabels: Partial<Record<number, string>> = {
+  1: "Simple Triple",
+  2: "Compound Duple",
+  3: "Compound Triple",
+  4: "Compound Quadruple",
+};
+
+function getCompoundReadout(beats: number): RhythmTheoryReadout {
+  return {
+    title: `${beats * 3}/8`,
+    detail: [
+      compoundClassLabels[beats] ?? "Compound",
+      `${beats} ${beats === 1 ? "Group" : "Groups"} of 3 Eighths`,
+    ].join(" • "),
+  };
+}
+
+/** Names the time signature of a beat that was built rather than chosen. */
+export function getBuiltRhythmReadout(
+  rhythm: FittedRhythm,
+): RhythmTheoryReadout {
+  const { beatEighths, beats, timekeeper } = rhythm;
+  if (beatEighths === 3) return getCompoundReadout(beats);
+  if (beatEighths === 1) {
+    return getRhythmTheoryReadout({ beats, beatUnit: 8 }, rhythm);
+  }
+
+  const repeatedBarBeats = getRepeatedSimpleBarBeatCount(rhythm);
+  if (repeatedBarBeats !== undefined) {
+    const bar = getRhythmTheoryReadout(
+      { beats: repeatedBarBeats, beatUnit: 4 },
+      { ...rhythm, grouping: "auto" },
+    );
+    return { ...bar, title: `${bar.title} × 2` };
+  }
+
+  const playsTriplets =
+    timekeeper.feel === "straight" && timekeeper.subdivision === "3-per-beat";
+  return playsTriplets && beats >= 2 && beats <= 4
+    ? getCompoundReadout(beats)
+    : getRhythmTheoryReadout({ beats, beatUnit: 4 }, rhythm);
+}
+
 function getMeterClassLabel(beats: number, groups: readonly number[]) {
   switch (beats) {
     case 2:
@@ -1098,19 +1149,20 @@ function getRepeatedSimpleBarBeatCount({
     : undefined;
 }
 
-export function getRhythmTimekeeperRhythmReadoutLabel(
-  timekeeper: RhythmTimekeeperRecipe,
-) {
+export function getRhythmTimekeeperRhythmReadoutLabel({
+  beatEighths,
+  timekeeper,
+}: RhythmRecipe) {
   if (timekeeper.feel === "off") {
     return "Off";
   }
 
   if (timekeeper.feel === "swing") {
-    return "Swing Eighths";
+    return beatEighths ? "Swing" : "Swing Eighths";
   }
 
   if (timekeeper.feel === "shuffle") {
-    return "Shuffle Eighths";
+    return beatEighths ? "Shuffle" : "Shuffle Eighths";
   }
 
   if (timekeeper.feel === "triplet") {

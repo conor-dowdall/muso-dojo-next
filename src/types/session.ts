@@ -183,6 +183,11 @@ export interface ExerciseLooperPartModuleConfig extends PartModuleBaseConfig<"ex
 }
 
 export interface RhythmPartModuleConfig extends PartModuleBaseConfig<"rhythm"> {
+  /**
+   * The module's own number of beats. While it is its Part's Rhythm Source, they
+   * set how long the Part lasts. Without them, it follows the Part's bar.
+   */
+  beats?: number;
   rhythm: RhythmSelection;
   type: "rhythm";
   wood?: WoodSurfaceId;
@@ -217,6 +222,7 @@ export interface PartModuleCreationConfigByType {
   };
   instrument: InstrumentPartModuleCreationConfig;
   rhythm: {
+    beats?: number;
     rhythm?: RhythmSelection;
     wood?: WoodSurfaceId;
   };

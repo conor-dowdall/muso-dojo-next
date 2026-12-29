@@ -190,6 +190,23 @@ describe("bar time signatures", () => {
     expect(heard[1]).toMatchObject({ kick: [0, 0.5], snare: [0.25, 0.75] });
   });
 
+  it("plays drums as chosen where the beat is the kind they were chosen for", () => {
+    const getPattern = (recipe: RhythmRecipe, meter: RhythmMeter) =>
+      getBarMeterRhythm(meter, meter, recipe).timekeeper.subdivision;
+    const sixteenths = {
+      ...DEFAULT_RHYTHM_RECIPE,
+      beatEighths: 3 as const,
+      timekeeper: {
+        ...DEFAULT_RHYTHM_RECIPE.timekeeper,
+        subdivision: "6-per-beat" as const,
+      },
+    };
+
+    expect(getPattern(sixteenths, sixEight)).toBe("6-per-beat");
+    expect(getPattern(sixteenths, fourFour)).toBe("2-per-beat");
+    expect(getPattern(DEFAULT_RHYTHM_RECIPE, sixEight)).toBe("3-per-beat");
+  });
+
   it("keeps a chosen variation for bars it suits", () => {
     const drums = { ...DEFAULT_RHYTHM_RECIPE, grouping: "3+1" as const };
     const getGrouping = (meter: RhythmMeter) =>

@@ -62,6 +62,17 @@ function convert(rhythm: unknown, parts: unknown[], countInBeats = 4) {
   };
 }
 
+const fromProgression = {
+  authoredProgression: {
+    kind: "chord-progression",
+    noteCollectionKey: "major",
+    progressionInstanceId: "progression",
+    rootNote: "C",
+    romanSymbol: "I",
+    source: { kind: "custom", name: "Song" },
+    tonalCenter: "C",
+  },
+};
 const automatic = { mode: "automatic", selection: drums(4) };
 const custom = (beats: number, settings?: Record<string, unknown>) => ({
   mode: "custom",
@@ -97,12 +108,47 @@ describe("convertDrumLengths", () => {
     expect(convert(custom(bar), [part("a")], beats).countInBars).toBe(bars);
   });
 
-  it("gives a bar its own time signature where drums made it differ", () => {
+  it("keeps a Part built around its own drums as it was", () => {
+    const { parts } = convert(custom(4), [
+      partWithDrums("a", drums(5)),
+      partWithDrums("b", drums(4)),
+    ]);
+
+    expect(parts.map(({ barMeter }) => barMeter)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(parts.map(({ band }) => band?.rhythm.mode)).toEqual([
+      "module",
+      "module",
+    ]);
+    // With as many beats as the Session, drums follow it until changed.
+    expect(parts.map(({ modules }) => modules[0])).toMatchObject([
+      { beats: 5 },
+      { id: "b-drums" },
+    ]);
+    expect(parts[1]!.modules[0]).not.toHaveProperty("beats");
+  });
+
+  it("keeps the beats of drums that are played by hand", () => {
+    const { parts } = convert(automatic, [
+      part("a", {
+        modules: [
+          { id: "three", rhythm: drums(3), type: "rhythm" },
+          { id: "five", rhythm: drums(5), type: "rhythm" },
+        ],
+      }),
+    ]);
+
+    expect(parts[0]!.modules).toMatchObject([{ beats: 3 }, { beats: 5 }]);
+  });
+
+  it("gives a chord its own time signature where drums made it differ", () => {
     const drive = { groove: "bluegrass" };
     const { parts } = convert(custom(4, drive), [
       part("a"),
-      partWithDrums("b", drums(2, drive)),
-      partWithDrums("c", drums(2, { groove: "pulse" })),
+      partWithDrums("b", drums(2, drive), fromProgression),
+      partWithDrums("c", drums(2, { groove: "pulse" }), fromProgression),
     ]);
 
     expect(parts.map(({ barMeter }) => barMeter)).toEqual([

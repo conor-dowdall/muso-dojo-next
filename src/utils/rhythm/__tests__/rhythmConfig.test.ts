@@ -10,6 +10,7 @@ import {
   fitRhythmToBeats,
   getRhythmGroupingChoiceLabel,
   getRhythmGroupingOptions,
+  getBuiltRhythmReadout,
   getRhythmTheoryReadout,
   RHYTHM_PPQ,
 } from "@/data/rhythmPresets";
@@ -625,6 +626,39 @@ describe("rhythmConfig", () => {
           { ...DEFAULT_RHYTHM_RECIPE, ...settings },
         ),
       ).toStrictEqual({ detail, title: `${beats}/${beatUnit}` });
+    },
+  );
+
+  it.each([
+    [5, {}, "5/4", "Additive • Straight Eighths"],
+    [2, { triplets: true }, "6/8", "Compound Duple • 2 Groups of 3 Eighths"],
+    [3, { triplets: true }, "9/8", "Compound Triple • 3 Groups of 3 Eighths"],
+    [
+      4,
+      { triplets: true },
+      "12/8",
+      "Compound Quadruple • 4 Groups of 3 Eighths",
+    ],
+    [8, {}, "4/4 × 2", "Simple Quadruple • Straight Eighths"],
+    [5, { beatEighths: 1 }, "5/8", "Additive"],
+    [3, { beatEighths: 3 }, "9/8", "Compound Triple • 3 Groups of 3 Eighths"],
+  ] as const)(
+    "names %i built beats with %o as %s",
+    (beats, settings, title, detail) => {
+      const { timekeeper } = DEFAULT_RHYTHM_RECIPE;
+      const rhythm = fitRhythmToBeats(
+        {
+          ...DEFAULT_RHYTHM_RECIPE,
+          ...("beatEighths" in settings ? settings : {}),
+          timekeeper: {
+            ...timekeeper,
+            subdivision: "triplets" in settings ? "3-per-beat" : "2-per-beat",
+          },
+        },
+        beats,
+      );
+
+      expect(getBuiltRhythmReadout(rhythm)).toStrictEqual({ detail, title });
     },
   );
 });

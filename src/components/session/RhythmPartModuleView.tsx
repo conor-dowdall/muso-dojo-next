@@ -4,7 +4,33 @@ import { useShallow } from "zustand/react/shallow";
 import { RhythmModule } from "@/components/rhythm/RhythmModule";
 import { useAppStore } from "@/stores/appStore";
 import { selectPart, selectRhythmPartModule } from "./sessionSelectors";
-import { resolvePartBackingBand } from "@/utils/music-part/resolvePartBackingBand";
+import {
+  resolvePartBackingBand,
+  type ResolvedPartBackingBand,
+} from "@/utils/music-part/resolvePartBackingBand";
+
+/** How a module relates to its Part's length, in words its display can show. */
+function getRhythmModuleLength(
+  { fillsBar, lengthLeader, rhythm }: ResolvedPartBackingBand,
+  moduleId: string,
+) {
+  const isBandSource = rhythm.module?.id === moduleId;
+  const leadsPart = isBandSource && lengthLeader === "rhythm";
+
+  return {
+    // Chords sharing a bar follow it, so their drums cannot change its length.
+    canSetBeats: fillsBar || !isBandSource,
+    isBandSource,
+    leadsPart,
+    lengthStatus: !isBandSource
+      ? "Plays on Its Own"
+      : leadsPart
+        ? "Sets Part Length"
+        : fillsBar
+          ? `Follows ${lengthLeader === "part" ? "Part" : "Session"}`
+          : "Follows Bar",
+  };
+}
 
 export function RhythmPartModuleView({
   isPerformanceMode = false,
@@ -31,7 +57,7 @@ export function RhythmPartModuleView({
 
       return {
         ...rhythm,
-        isBandSource: band.rhythm.module?.id === moduleId,
+        ...getRhythmModuleLength(band, moduleId),
         meter: band.barMeter,
         sessionMeter: band.session.meter,
         tempoBpm: session.tempoBpm ?? 80,
@@ -42,6 +68,7 @@ export function RhythmPartModuleView({
     useShallow((state) => ({
       clonePartModule: state.clonePartModule,
       removePartModule: state.removePartModule,
+      setRhythmBeats: state.setRhythmBeats,
       setRhythmRecipe: state.setRhythmRecipe,
       setRhythmWood: state.setRhythmWood,
     })),
@@ -67,8 +94,11 @@ export function RhythmPartModuleView({
           ? undefined
           : () => actions.removePartModule(sessionId, partId, moduleId)
       }
-      onRhythmRecipeChange={(value) =>
-        actions.setRhythmRecipe(sessionId, partId, moduleId, value)
+      onBeatsChange={(beats) =>
+        actions.setRhythmBeats(sessionId, partId, moduleId, beats)
+      }
+      onRhythmRecipeChange={(value, beats) =>
+        actions.setRhythmRecipe(sessionId, partId, moduleId, value, beats)
       }
       onWoodChange={(value) =>
         actions.setRhythmWood(sessionId, partId, moduleId, value)

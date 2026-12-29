@@ -2,12 +2,15 @@ import {
   getRhythmGroupingChoiceLabel,
   getRhythmGrooveOptionLabel,
   getRhythmTimekeeperRhythmReadoutLabel,
+  fitRhythmToBeats,
   type RhythmMeter,
 } from "@/data/rhythmPresets";
-import { getRhythmInMeter } from "@/utils/rhythm/barMeter";
+import { type RhythmPartModuleConfig } from "@/types/session";
+import { getRhythmModuleRhythm } from "@/utils/rhythm/barMeter";
 import { formatValueSummary } from "@/utils/valueSummary";
 import {
   DEFAULT_RHYTHM_RECIPE,
+  getRhythmSelectionRecipe,
   getRhythmTimekeeperOptionLabel,
   normalizeRhythmRecipe,
   rhythmRecipesAreEqual,
@@ -129,6 +132,17 @@ export const rhythmStarterChoices = [
   { id: "triplets", label: "Triplets" },
 ] as const;
 
+/** Presets that also set how many beats there are, for a drum module. */
+export const rhythmMeterStarterChoices = [
+  { beats: 3, id: "straight", label: "3/4" },
+  { beats: 2, id: "triplets", label: "6/8" },
+  { beats: 4, id: "triplets", label: "12/8" },
+] as const satisfies readonly {
+  beats: number;
+  id: RhythmStarterId;
+  label: string;
+}[];
+
 export type RhythmStarterId = (typeof rhythmStarterChoices)[number]["id"];
 type RhythmTimekeeperSubdivisionChoice =
   (typeof rhythmTimekeeperSubdivisionChoices)[number];
@@ -228,31 +242,35 @@ export function getRecipeWithTimekeeper(
   });
 }
 
-/** Choices are available where a bar would play them as they are named. */
+/** Choices are available where that many beats would play them as named. */
 export function isRhythmGrooveChoiceAvailable(
   recipe: RhythmRecipe,
-  meter: RhythmMeter,
+  beats: number,
   groove: RhythmGroove,
 ) {
   return (
-    getRhythmInMeter(getRecipeWithGroove(recipe, groove), meter).groove ===
+    fitRhythmToBeats(getRecipeWithGroove(recipe, groove), beats).groove ===
     groove
   );
 }
 
 export function isRhythmTimekeeperSubdivisionChoiceAvailable(
   recipe: RhythmRecipe,
-  meter: RhythmMeter,
+  beats: number,
   { feel, subdivision }: RhythmTimekeeperSubdivisionChoice,
 ) {
   if (recipe.timekeeper.feel === "off") return false;
 
-  const { timekeeper } = getRhythmInMeter(
+  const { timekeeper } = fitRhythmToBeats(
     getRecipeWithTimekeeper(recipe, { feel, subdivision }),
-    meter,
+    beats,
   );
 
   return timekeeper.feel === feel && timekeeper.subdivision === subdivision;
+}
+
+export function getRhythmBeatsLabel(beats: number) {
+  return `${beats} ${beats === 1 ? "Beat" : "Beats"}`;
 }
 
 export function getRhythmGroupingControlLabel(
@@ -269,7 +287,7 @@ export function getRhythmRecipeSummaryParts(recipe: RhythmRecipe) {
     groove: getRhythmGrooveOptionLabel(recipe.groove),
     timekeeperRhythm: timekeeperOff
       ? "Off"
-      : getRhythmTimekeeperRhythmReadoutLabel(recipe.timekeeper),
+      : getRhythmTimekeeperRhythmReadoutLabel(recipe),
     timekeeperSound: timekeeperOff
       ? undefined
       : getRhythmTimekeeperOptionLabel("sound", recipe.timekeeper),
@@ -283,5 +301,18 @@ export function getRhythmRecipeSummary(recipe: RhythmRecipe) {
     summary.groove,
     summary.timekeeperSound,
     summary.timekeeperRhythm,
+  ]);
+}
+
+/** Describes a drum module as it plays in a bar of the given time signature. */
+export function getRhythmModuleSummary(
+  { beats, rhythm }: Pick<RhythmPartModuleConfig, "beats" | "rhythm">,
+  meter: RhythmMeter,
+) {
+  const recipe = getRhythmSelectionRecipe(rhythm);
+
+  return formatValueSummary([
+    beats === undefined ? undefined : getRhythmBeatsLabel(beats),
+    getRhythmRecipeSummary(getRhythmModuleRhythm(meter, meter, recipe, beats)),
   ]);
 }

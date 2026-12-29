@@ -3,7 +3,7 @@ import {
   type MusicPartConfig,
   type SessionBackingBandConfig,
 } from "@/types/session";
-import { barMetersAreEqual, formatBarMeter } from "@/utils/rhythm/barMeter";
+import { barMetersAreEqual } from "@/utils/rhythm/barMeter";
 import { getPartDurationChartUnits } from "./partDuration";
 import {
   createPartBarTimeline,
@@ -127,7 +127,7 @@ function completeBarEntry(entry: PendingBarEntry): SessionBarPlanEntry {
     accessibleLabel: entry.accessibleLabel,
     ...(barRhythm ? { barRhythm } : {}),
     label: entry.label,
-    meterLabel: formatBarMeter(entry.segments[0]!.resolvedBand.barMeter),
+    meterLabel: entry.segments[0]!.resolvedBand.meterReadout.title,
     segments: entry.segments,
   };
 }

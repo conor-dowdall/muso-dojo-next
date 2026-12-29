@@ -61,11 +61,15 @@ test("writes a riff in eighths and shows it in the Chart", async ({ page }) => {
     .click();
   const playback = page.getByRole("dialog", { name: "Playback for Part 02" });
   await playback
-    .getByRole("button", { name: "Time Signature. Current: 4/8" })
+    .getByRole("button", {
+      name: "Part Length. Current: 4/8, set by This Part",
+    })
     .click();
   await playback.getByRole("button", { name: "2/4", exact: true }).click();
   await expect(
-    playback.getByRole("button", { name: "Time Signature. Current: 2/4" }),
+    playback.getByRole("button", {
+      name: "Part Length. Current: 2/4, set by This Part",
+    }),
   ).toBeVisible();
   await playback.getByRole("button", { name: "Close", exact: true }).click();
   await expect(chart.getByText("2/4")).toBeVisible();

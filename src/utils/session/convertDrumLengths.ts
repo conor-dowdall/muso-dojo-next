@@ -78,6 +78,9 @@ function readPart(value: unknown) {
       : undefined;
 
   return {
+    // Chords from a progression belong to a song. Any other Part is one that
+    // was built from its modules.
+    isFromProgression: isRecord(savedPart.authoredProgression),
     drums: drumModule && {
       beats: readDrums(drumModule.rhythm).beats,
       selection: readDrums(restoreWholeBarDrums(drumModule).rhythm).selection,
@@ -89,6 +92,7 @@ function readPart(value: unknown) {
     ),
     hasMeter: normalizeBarMeter(savedPart.barMeter) !== undefined,
     isOff: source.mode === "off",
+    sourceId: drumModule?.id,
     part: {
       ...savedPart,
       modules: savedModules.map((partModule) =>
@@ -158,11 +162,10 @@ function chordsSharedBars(
   });
 }
 
-function playsSixEight({ beats, selection }: SavedDrums) {
+function playsTriplets({ selection }: SavedDrums) {
   const { groove, timekeeper } = selection.recipe;
 
   return (
-    beats === 2 &&
     groove !== "bluegrass" &&
     timekeeper.feel === "straight" &&
     timekeeper.subdivision === "3-per-beat"
@@ -185,8 +188,15 @@ export function convertDrumLengths(input: SavedRecord): SavedRecord {
   const sharedBars = chordsSharedBars(parts, sessionDrums);
   const isSixEight =
     sessionDrums !== undefined &&
-    playsSixEight(sessionDrums) &&
-    parts.every(({ drums, hasMeter, isOff }) => !drums && !hasMeter && !isOff);
+    sessionDrums.beats === 2 &&
+    playsTriplets(sessionDrums) &&
+    parts.every(
+      (part) =>
+        !part.hasMeter &&
+        !part.isOff &&
+        (!part.drums ||
+          (keepsOwnDrums(part, sharedBars) && playsTriplets(part.drums))),
+    );
   const { countInBeats = DEFAULT_BEATS, ...savedBand } = band;
 
   return {
@@ -202,23 +212,83 @@ export function convertDrumLengths(input: SavedRecord): SavedRecord {
         : { beats: sessionBeats, beatUnit: 4 },
     },
     parts: parts.map((saved) => {
-      const part = followSessionDrumsWhereEqual(saved, rhythm, sessionDrums);
-      if (saved.hasMeter) return part;
-
+      const ownsLength = keepsOwnDrums(saved, sharedBars);
+      const part = ownsLength
+        ? saved.part
+        : followSessionDrumsWhereEqual(saved, rhythm, sessionDrums);
       const drums = getDrums(saved, sessionDrums);
       const lastedAsLongAsDrums = !sharedBars && drums !== undefined;
       const beats = lastedAsLongAsDrums
         ? drums.beats
         : getBarBeats(saved, sessionDrums);
+      const barMeter = saved.hasMeter
+        ? normalizeBarMeter(part.barMeter)
+        : beats !== sessionBeats && isDrumLength(beats) && !ownsLength
+          ? { beats, beatUnit: 4 }
+          : undefined;
 
       return {
         ...part,
-        ...(lastedAsLongAsDrums ? { durationInBars: undefined } : {}),
-        ...(beats !== sessionBeats && isDrumLength(beats)
-          ? { barMeter: { beats, beatUnit: 4 } }
+        ...(lastedAsLongAsDrums && !saved.hasMeter
+          ? { durationInBars: undefined }
           : {}),
+        ...(barMeter ? { barMeter } : {}),
+        modules: (part.modules as SavedRecord[]).map((drumModule) =>
+          drumModule.type === "rhythm"
+            ? keepModuleBeats(drumModule, {
+                barBeats: barMeter?.beats ?? sessionBeats,
+                isSixEight,
+                ownsLength: ownsLength || drumModule.id !== saved.sourceId,
+              })
+            : drumModule,
+        ),
       };
     }),
+  };
+}
+
+/** A Part built around its own drums is still as long as they are. */
+function keepsOwnDrums(
+  { drums, duration, hasMeter, isFromProgression }: SavedPart,
+  sharedBars: boolean,
+) {
+  return (
+    drums !== undefined &&
+    !hasMeter &&
+    !isFromProgression &&
+    (duration === 1 || !sharedBars)
+  );
+}
+
+/**
+ * Every drum module had its own number of beats. Drums that set their Part's
+ * length keep theirs, and so do drums that are only played by hand.
+ */
+function keepModuleBeats(
+  drumModule: SavedRecord,
+  {
+    barBeats,
+    isSixEight,
+    ownsLength,
+  }: { barBeats: number; isSixEight: boolean; ownsLength: boolean },
+): SavedRecord {
+  const drums = readDrums(drumModule.rhythm);
+  const { beats, selection } = drums;
+  // Beats of triplets were named 6/8, 9/8 or 12/8, which a bar of quarter
+  // notes is not.
+  const hasOwnName = !isSixEight && beats > 1 && playsTriplets(drums);
+
+  return {
+    ...drumModule,
+    ...(ownsLength && (beats !== barBeats || hasOwnName) ? { beats } : {}),
+    ...(isSixEight
+      ? {
+          rhythm: {
+            ...selection,
+            recipe: { ...selection.recipe, beatEighths: 3 },
+          },
+        }
+      : {}),
   };
 }
 

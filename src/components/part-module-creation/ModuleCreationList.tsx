@@ -17,7 +17,7 @@ import { DroneCreationPanel } from "@/components/drone/DroneCreationPanel";
 import { ExerciseLooperCreationPanel } from "@/components/exercise-looper/ExerciseLooperCreationPanel";
 import { RhythmCreationPanel } from "@/components/rhythm/RhythmCreationPanel";
 import {
-  getRhythmRecipeSummary,
+  getRhythmModuleSummary,
   getRhythmStarterRecipe,
   type RhythmStarterId,
 } from "@/components/rhythm/rhythmRecipeControls";
@@ -48,11 +48,7 @@ import { getExerciseBaseOctave } from "@/utils/exercise-looper/exerciseSequence"
 import { getModuleCreationKindsForContext } from "@/utils/instrument-creation/moduleCreationDefaults";
 import { areRangesEqual } from "@/utils/range/numberRange";
 import { type RhythmMeter } from "@/data/rhythmPresets";
-import { getRhythmInMeter } from "@/utils/rhythm/barMeter";
-import {
-  DEFAULT_RHYTHM_SELECTION,
-  getRhythmSelectionRecipe,
-} from "@/utils/rhythm/rhythmConfig";
+import { DEFAULT_RHYTHM_SELECTION } from "@/utils/rhythm/rhythmConfig";
 import { type ModuleCreationListDraft } from "./moduleCreationDraft";
 
 export type { ModuleCreationListDraft } from "./moduleCreationDraft";
@@ -63,6 +59,8 @@ interface ModuleCreationListProps {
   onDraftChange: (draft: ModuleCreationListDraft) => void;
   /** The time signature new drums play in. */
   rhythmMeter: RhythmMeter;
+  /** Chords in a progression follow the Session, so drums set no length. */
+  rhythmCanSetBeats?: boolean;
   rhythmPreferredStarterId?: RhythmStarterId;
 }
 
@@ -134,13 +132,12 @@ function getModuleCreationSummary({
     case "keyboard":
       return formatKeyboardCreationSummary(keyboardSelection);
     case "rhythm":
-      return getRhythmRecipeSummary(
-        getRhythmInMeter(
-          getRhythmSelectionRecipe(
-            rhythmSelection.rhythm ?? DEFAULT_RHYTHM_SELECTION,
-          ),
-          rhythmMeter,
-        ),
+      return getRhythmModuleSummary(
+        {
+          beats: rhythmSelection.beats,
+          rhythm: rhythmSelection.rhythm ?? DEFAULT_RHYTHM_SELECTION,
+        },
+        rhythmMeter,
       );
     default:
       return assertNever(kind, "Unsupported module creation kind");
@@ -194,6 +191,7 @@ export function ModuleCreationList({
   context,
   instrumentCreationRangeContext,
   onDraftChange,
+  rhythmCanSetBeats = true,
   rhythmMeter,
   rhythmPreferredStarterId,
 }: ModuleCreationListProps) {
@@ -249,17 +247,24 @@ export function ModuleCreationList({
   const hasFretboard = includesKind(moduleKinds, "fretboard");
   const hasKeyboard = includesKind(moduleKinds, "keyboard");
   const effectiveRhythmSelection = useMemo(
-    (): RhythmModuleCreationDefault =>
-      rhythmPreferredStarterId && !rhythmWasEdited
+    (): RhythmModuleCreationDefault => ({
+      ...rhythmSelection,
+      ...(rhythmPreferredStarterId && !rhythmWasEdited
         ? {
-            ...rhythmSelection,
             rhythm: {
               recipe: getRhythmStarterRecipe(rhythmPreferredStarterId),
               source: "recipe",
             },
           }
-        : rhythmSelection,
-    [rhythmPreferredStarterId, rhythmSelection, rhythmWasEdited],
+        : {}),
+      beats: rhythmCanSetBeats ? rhythmSelection.beats : undefined,
+    }),
+    [
+      rhythmCanSetBeats,
+      rhythmPreferredStarterId,
+      rhythmSelection,
+      rhythmWasEdited,
+    ],
   );
 
   const draft = useMemo<ModuleCreationListDraft>(() => {
@@ -434,6 +439,7 @@ export function ModuleCreationList({
                   />
                 ) : option.kind === "rhythm" ? (
                   <RhythmCreationPanel
+                    canSetBeats={rhythmCanSetBeats}
                     meter={rhythmMeter}
                     closeSignal={closeSignal}
                     value={effectiveRhythmSelection}

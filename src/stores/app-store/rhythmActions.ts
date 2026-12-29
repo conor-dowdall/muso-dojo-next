@@ -1,5 +1,6 @@
 import {
   getRhythmSelectionRecipe,
+  normalizeRhythmBeats,
   normalizeRhythmRecipe,
   normalizeRhythmSelection,
 } from "@/utils/rhythm/rhythmConfig";
@@ -52,14 +53,25 @@ export function createRhythmActions(
         ),
       );
     },
-    setRhythmRecipe: (sessionId, partId, moduleId, value) => {
+    setRhythmBeats: (sessionId, partId, moduleId, value) => {
+      const beats = normalizeRhythmBeats(value);
+      const partModule = getRhythmModule(sessionId, partId, moduleId);
+      if (!partModule || beats === undefined || beats === partModule.beats) {
+        return;
+      }
+
+      get().updateRhythmSettings(sessionId, partId, moduleId, { beats });
+    },
+    setRhythmRecipe: (sessionId, partId, moduleId, value, presetBeats) => {
       const partModule = getRhythmModule(sessionId, partId, moduleId);
       if (!partModule) return;
 
       const current = getRhythmSelectionRecipe(partModule.rhythm);
       const next = normalizeRhythmRecipe(resolveSettingValue(value, current));
+      const beats = normalizeRhythmBeats(presetBeats);
 
       get().updateRhythmSettings(sessionId, partId, moduleId, {
+        ...(beats === undefined ? {} : { beats }),
         rhythm: normalizeRhythmSelection({
           recipe: next,
           source: "recipe",

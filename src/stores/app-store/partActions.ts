@@ -1,6 +1,10 @@
 import { createDefaultMusicPartConfig } from "@/utils/session/createSessionEntities";
 import { getCollectionTonePresentationMetadata } from "@/utils/note-collection/collectionTonePresentation";
-import { type PartModuleConfig } from "@/types/session";
+import {
+  type MusicPartConfig,
+  type PartModuleConfig,
+  type SessionConfig,
+} from "@/types/session";
 import { cloneMusicPartConfig } from "./cloneConfig";
 import { resolveSettingValue } from "./settingValue";
 import {
@@ -20,6 +24,7 @@ import {
 import { type AppStoreGet, type AppStoreSet, type PartActions } from "./types";
 import { setPartBandSource as applyPartBandSource } from "@/utils/music-part/partBand";
 import { createPartBarTimeline } from "@/utils/music-part/partBarTimeline";
+import { resolvePartBackingBand } from "@/utils/music-part/resolvePartBackingBand";
 import { barMetersAreEqual } from "@/utils/rhythm/barMeter";
 
 function resolveTargetSessionId(
@@ -32,6 +37,31 @@ function resolveTargetSessionId(
   return targetSessionId && state.sessions[targetSessionId]
     ? targetSessionId
     : undefined;
+}
+
+/** Gives the whole bar that holds a Part one time signature. */
+function withBarMeter(
+  session: SessionConfig,
+  partId: string,
+  barMeter: MusicPartConfig["barMeter"],
+): SessionConfig {
+  const { entries } = createPartBarTimeline(session.parts);
+  const barNumber = entries.find((entry) => entry.partId === partId)?.barNumber;
+  const partIds = new Set(
+    entries
+      .filter((entry) => entry.barNumber === barNumber)
+      .map((entry) => entry.partId),
+  );
+
+  return {
+    ...session,
+    parts: session.parts.map((candidate) => {
+      if (!partIds.has(candidate.id)) return candidate;
+
+      const { barMeter: _replaced, ...withoutBarMeter } = candidate;
+      return barMeter ? { ...withoutBarMeter, barMeter } : withoutBarMeter;
+    }),
+  };
 }
 
 function resetCollectionDependentNoteRange(
@@ -240,35 +270,61 @@ export function createPartActions(
       });
     },
     setPartBarMeter: (sessionId, partId, barMeter) => {
+      const part = findPartById(get().sessions[sessionId], partId);
+      if (!part || barMetersAreEqual(part.barMeter, barMeter)) return;
+
+      set((state) =>
+        updateSessionById(state, sessionId, (session) =>
+          withBarMeter(session, partId, barMeter),
+        ),
+      );
+    },
+    setPartLengthLeader: (sessionId, partId, leader) => {
       const session = get().sessions[sessionId];
       const part = findPartById(session, partId);
+      if (!session || !part) return;
 
-      if (!session || !part || barMetersAreEqual(part.barMeter, barMeter)) {
+      const {
+        barRhythm,
+        fillsBar,
+        lengthLeader,
+        rhythm,
+        session: band,
+      } = resolvePartBackingBand(part, session.backingBand);
+      const sourceId = rhythm.module?.id;
+      if (
+        leader === lengthLeader ||
+        (leader === "rhythm" && (!fillsBar || sourceId === undefined))
+      ) {
         return;
       }
 
-      const { entries } = createPartBarTimeline(session.parts);
-      const barNumber = entries.find(
-        (entry) => entry.partId === partId,
-      )?.barNumber;
-      const partIds = new Set(
-        entries
-          .filter((entry) => entry.barNumber === barNumber)
-          .map((entry) => entry.partId),
-      );
+      const barMeter =
+        leader === "session"
+          ? undefined
+          : leader === "part"
+            ? (part.barMeter ?? band.meter)
+            : part.barMeter;
 
       set((state) =>
-        updateSessionById(state, sessionId, (currentSession) => ({
-          ...currentSession,
-          parts: currentSession.parts.map((candidate) => {
-            if (!partIds.has(candidate.id)) return candidate;
+        updateSessionById(state, sessionId, (current) =>
+          updatePartById(
+            withBarMeter(current, partId, barMeter),
+            partId,
+            (currentPart) => ({
+              ...currentPart,
+              modules: currentPart.modules.map((partModule) => {
+                if (partModule.type !== "rhythm" || partModule.id !== sourceId)
+                  return partModule;
 
-            const { barMeter: _replaced, ...withoutBarMeter } = candidate;
-            return barMeter
-              ? { ...withoutBarMeter, barMeter }
-              : withoutBarMeter;
-          }),
-        })),
+                const { beats: _replaced, ...following } = partModule;
+                return leader === "rhythm"
+                  ? { ...following, beats: barRhythm.beats }
+                  : following;
+              }),
+            }),
+          ),
+        ),
       );
     },
     setPartBandSource: (sessionId, partId, role, source) => {

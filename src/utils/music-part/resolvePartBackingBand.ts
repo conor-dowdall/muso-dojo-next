@@ -9,14 +9,22 @@ import {
   type SessionBackingBandConfig,
 } from "@/types/session";
 import { getAutomaticRhythmSelection } from "@/utils/rhythm/automaticRhythm";
-import { type FittedRhythm, type RhythmMeter } from "@/data/rhythmPresets";
+import {
+  getBuiltRhythmReadout,
+  getRhythmTheoryReadout,
+  type FittedRhythm,
+  type RhythmMeter,
+  type RhythmTheoryReadout,
+} from "@/data/rhythmPresets";
 import { getRhythmSelectionRecipe } from "@/utils/rhythm/rhythmConfig";
 import {
   getBarMeterRhythm,
   getBarMeterTempoBeats,
+  getRhythmModuleRhythm,
 } from "@/utils/rhythm/barMeter";
 import { getSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
 import { getPartBandConfig, getPartBandModules } from "./partBand";
+import { normalizePartDurationInBars } from "./partDuration";
 
 export interface PartBackingBandInput {
   automaticRhythm?: AutomaticRhythmConfig;
@@ -34,6 +42,9 @@ interface ResolvedBackingBandLane<
   source: PartBandSourceConfig;
 }
 
+/** Whatever sets how long a Part lasts. Everything else in it follows. */
+export type PartLengthLeader = "session" | "part" | "rhythm";
+
 export interface ResolvedPartBackingBand {
   backingNotes: ResolvedBackingBandLane<ExerciseLooperPartModuleConfig>;
   band: PartBandConfig;
@@ -42,6 +53,11 @@ export interface ResolvedPartBackingBand {
   /** The Part's drums across its whole bar. */
   barRhythm: FittedRhythm;
   durationBeats: number;
+  /** Chords sharing a bar follow it, so none of them can set its length. */
+  fillsBar: boolean;
+  lengthLeader: PartLengthLeader;
+  /** Names the Part's time signature, whether it was chosen or built. */
+  meterReadout: RhythmTheoryReadout;
   rhythm: ResolvedBackingBandLane<RhythmPartModuleConfig> & {
     /** The Part's drums across its own share of the bar. */
     fitted: FittedRhythm;
@@ -90,6 +106,19 @@ export function resolvePartBackingBand(
         : getAutomaticRhythmSelection(input.automaticRhythm?.style)),
   );
   const barMeter = input.barMeter ?? session.meter;
+  const fillsBar =
+    normalizePartDurationInBars(input.durationInBars) === undefined;
+  const builtRhythm =
+    fillsBar && selectedRhythmModule?.beats !== undefined
+      ? getRhythmModuleRhythm(
+          barMeter,
+          session.meter,
+          drums,
+          selectedRhythmModule.beats,
+        )
+      : undefined;
+  const barRhythm =
+    builtRhythm ?? getBarMeterRhythm(barMeter, session.meter, drums);
 
   return {
     backingNotes: {
@@ -103,22 +132,22 @@ export function resolvePartBackingBand(
     },
     band,
     barMeter,
-    barRhythm: getBarMeterRhythm(barMeter, session.meter, drums),
-    durationBeats: getBarMeterTempoBeats(
-      barMeter,
-      session.meter,
-      input.durationInBars,
-    ),
+    barRhythm,
+    durationBeats: builtRhythm
+      ? builtRhythm.beats * builtRhythm.beatLength
+      : getBarMeterTempoBeats(barMeter, session.meter, input.durationInBars),
+    fillsBar,
+    lengthLeader: builtRhythm ? "rhythm" : input.barMeter ? "part" : "session",
+    meterReadout: builtRhythm
+      ? getBuiltRhythmReadout(builtRhythm)
+      : getRhythmTheoryReadout(barMeter, barRhythm),
     rhythm: {
       enabled:
         band.rhythm.mode === "module" ||
         (band.rhythm.mode === "session" && session.rhythm.mode !== "off"),
-      fitted: getBarMeterRhythm(
-        barMeter,
-        session.meter,
-        drums,
-        input.durationInBars,
-      ),
+      fitted:
+        builtRhythm ??
+        getBarMeterRhythm(barMeter, session.meter, drums, input.durationInBars),
       ...(selectedRhythmModule ? { module: selectedRhythmModule } : {}),
       source: band.rhythm,
     },

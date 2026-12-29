@@ -1,5 +1,4 @@
 import { rootAndNoteCollection } from "@musodojo/music-theory-data";
-import { getRhythmTheoryReadout } from "@/data/rhythmPresets";
 import {
   type MusicPartConfig,
   type SessionBackingBandConfig,
@@ -30,10 +29,7 @@ export function getPartLeadSheetSummary(
 ): PartLeadSheetSummary {
   const identity = rootAndNoteCollection.getIdentity(part);
   const resolvedBand = resolvePartBackingBand(part, backingBand);
-  const meterReadout = getRhythmTheoryReadout(
-    resolvedBand.barMeter,
-    resolvedBand.barRhythm,
-  );
+  const { meterReadout } = resolvedBand;
   const sessionRhythmDescription =
     resolvedBand.session.rhythm.mode === "custom"
       ? meterReadout.detail

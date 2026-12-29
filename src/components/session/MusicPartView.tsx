@@ -12,10 +12,8 @@ import { getPartBandModules } from "@/utils/music-part/partBand";
 import { resolvePartBackingBand } from "@/utils/music-part/resolvePartBackingBand";
 import { PartModuleView } from "./PartModuleView";
 import { getSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
-import {
-  getBackingNotesSummary,
-  getBackingRhythmSummary,
-} from "./backingBandSummaries";
+import { getRhythmModuleSummary } from "@/components/rhythm/rhythmRecipeControls";
+import { getBackingNotesSummary } from "./backingBandSummaries";
 
 interface MusicPartViewProps {
   sessionId: string;
@@ -137,10 +135,7 @@ export function MusicPartView({
                 label: `Rhythm ${index + 1}`,
                 detail:
                   module.type === "rhythm"
-                    ? getBackingRhythmSummary(
-                        module.rhythm,
-                        resolvedBand.barMeter,
-                      )
+                    ? getRhythmModuleSummary(module, resolvedBand.barMeter)
                     : undefined,
               })),
             },

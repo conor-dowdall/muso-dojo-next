@@ -1,15 +1,7 @@
 "use client";
 
 import { type ReactNode } from "react";
-import {
-  Disc3,
-  Drum,
-  Infinity,
-  ListVideo,
-  Music2,
-  Square,
-  Timer,
-} from "lucide-react";
+import { Disc3, Drum, Infinity, ListVideo, Music2, Square } from "lucide-react";
 import {
   DisclosureList,
   DisclosureListAction,
@@ -27,17 +19,15 @@ import {
   getBackingNotesSummary,
   getBackingRhythmSummary,
 } from "@/components/session/backingBandSummaries";
-import { BarMeterPicker } from "@/components/rhythm/BarMeterPicker";
-import { useAppStore } from "@/stores/appStore";
-import { SAME_BAR_METER_LABEL, formatBarMeter } from "@/utils/rhythm/barMeter";
 import { getAutomaticRhythmSelection } from "@/utils/rhythm/automaticRhythm";
 import { type PartBandRole, type PartBandSourceConfig } from "@/types/session";
+import { PartLengthDisclosureItem } from "./PartLengthDisclosureItem";
 import {
   type MusicPartContextValue,
   useOptionalMusicPart,
 } from "./MusicPartContext";
 
-type PlaybackChoice = "backingNotes" | "barMeter" | "rhythm";
+type PlaybackChoice = "backingNotes" | "length" | "rhythm";
 
 export type PartPlaybackDialogModel = Pick<
   MusicPartContextValue,
@@ -112,14 +102,6 @@ function ResolvedPartPlaybackDialog({
   );
   const { isOpen: isChoiceOpen, toggleChoice } =
     useDisclosureList<PlaybackChoice>(null);
-  const ownBarMeter = useAppStore((state) =>
-    part.sessionId
-      ? state.sessions[part.sessionId]?.parts.find(
-          ({ id }) => id === part.partId,
-        )?.barMeter
-      : undefined,
-  );
-  const setPartBarMeter = useAppStore((state) => state.setPartBarMeter);
   const { rhythm: sessionRhythm } = part.sessionBackingBand;
   const sessionBackingNotesSummary = part.sessionBackingBand.looper.enabled
     ? getBackingNotesSummary(part.sessionBackingBand.looper)
@@ -133,9 +115,6 @@ function ResolvedPartPlaybackDialog({
             : getAutomaticRhythmSelection(part.automaticRhythm.style),
           part.barMeter,
         );
-  const barMeterLabel = ownBarMeter
-    ? formatBarMeter(ownBarMeter)
-    : SAME_BAR_METER_LABEL;
   const backingNotesPreview = getSourcePreview(part, "backingNotes");
   const rhythmPreview = getSourcePreview(part, "rhythm");
 
@@ -180,24 +159,16 @@ function ResolvedPartPlaybackDialog({
       ) : null}
       {part.sessionId ? (
         <DisclosureListGroup>
-          <DisclosureListItem
-            ariaLabel={`Time Signature. Current: ${barMeterLabel}`}
-            icon={<Timer />}
-            isOpen={isChoiceOpen("barMeter")}
-            label="Time Signature"
-            panelVariant="menu"
-            preview={barMeterLabel}
-            onToggle={() => toggleChoice("barMeter")}
-          >
-            <BarMeterPicker
-              ariaLabel="Time signature for this bar"
-              value={ownBarMeter}
-              onChange={(nextBarMeter) => {
-                setPartBarMeter(part.sessionId!, part.partId, nextBarMeter);
-                toggleChoice("barMeter");
-              }}
-            />
-          </DisclosureListItem>
+          <PartLengthDisclosureItem
+            isOpen={isChoiceOpen("length")}
+            partId={part.partId}
+            rhythmLabel={
+              part.band.rhythm.mode === "module" ? rhythmPreview : undefined
+            }
+            sessionBackingBand={part.sessionBackingBand}
+            sessionId={part.sessionId}
+            onToggle={() => toggleChoice("length")}
+          />
         </DisclosureListGroup>
       ) : null}
       <DisclosureListGroup aria-label="Playback" role="group">

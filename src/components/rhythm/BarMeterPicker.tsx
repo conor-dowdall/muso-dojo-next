@@ -12,21 +12,21 @@ import styles from "./BarMeterPicker.module.css";
 /** Chooses a time signature, or for one bar, the same one as its Session. */
 export function BarMeterPicker({
   ariaLabel,
-  forSession = false,
+  offersSame = true,
   isAvailable = () => true,
   value,
   onChange,
 }: {
   ariaLabel: string;
-  /** A Session always has a time signature of its own. */
-  forSession?: boolean;
+  /** Offers the Session's time signature, for a bar that can follow it. */
+  offersSame?: boolean;
   isAvailable?: (meter: RhythmMeter | undefined) => boolean;
   value: RhythmMeter | undefined;
   onChange: (meter: RhythmMeter | undefined) => void;
 }) {
   return (
     <div aria-label={ariaLabel} className={styles.picker} role="group">
-      {forSession ? null : (
+      {offersSame ? (
         <OptionButton
           className={`${choiceGridStyles.tokenChoice} ${styles.choice} ${styles.sameChoice}`}
           disabled={!isAvailable(undefined)}
@@ -36,7 +36,7 @@ export function BarMeterPicker({
           selected={value === undefined}
           onClick={() => onChange(undefined)}
         />
-      )}
+      ) : null}
       {barMeterOptions.map((meter) => (
         <OptionButton
           key={formatBarMeter(meter)}

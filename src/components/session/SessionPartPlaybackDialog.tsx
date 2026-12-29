@@ -9,10 +9,8 @@ import { useAppStore } from "@/stores/appStore";
 import { getPartBandModules } from "@/utils/music-part/partBand";
 import { resolvePartBackingBand } from "@/utils/music-part/resolvePartBackingBand";
 import { getSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
-import {
-  getBackingNotesSummary,
-  getBackingRhythmSummary,
-} from "./backingBandSummaries";
+import { getRhythmModuleSummary } from "@/components/rhythm/rhythmRecipeControls";
+import { getBackingNotesSummary } from "./backingBandSummaries";
 
 export function SessionPartPlaybackDialog({
   isOpen,
@@ -54,7 +52,7 @@ export function SessionPartPlaybackDialog({
         rhythm: rhythmModules.map((module, index) => ({
           detail:
             module.type === "rhythm"
-              ? getBackingRhythmSummary(module.rhythm, resolvedBand.barMeter)
+              ? getRhythmModuleSummary(module, resolvedBand.barMeter)
               : undefined,
           id: module.id,
           label: `Rhythm ${index + 1}`,

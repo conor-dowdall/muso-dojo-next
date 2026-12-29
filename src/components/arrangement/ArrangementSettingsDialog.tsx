@@ -129,7 +129,7 @@ export function ArrangementSettingsDialog({
             ) : null}
             <BarMeterPicker
               ariaLabel={`Time signature for this ${entry ? "Section" : "Arrangement"}`}
-              forSession
+              offersSame={false}
               value={entry ? entry.meterOverride : meter}
               onChange={(nextMeter) => {
                 if (!nextMeter) return;

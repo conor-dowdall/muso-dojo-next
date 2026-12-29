@@ -1,3 +1,7 @@
+.sameBeats {
+  grid-column: 1 / -1;
+}
+
 .variationGrid {
   grid-auto-columns: var(--space-16);
   grid-auto-flow: column;

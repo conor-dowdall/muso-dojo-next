@@ -104,9 +104,42 @@ function getFeltBeatLength(meter: RhythmMeter, sessionMeter: RhythmMeter) {
  */
 export const getAutomaticNoteSpacing = getFeltBeatLength;
 
+const PATTERN_FOR_BEAT = {
+  1: "1-per-beat",
+  2: "2-per-beat",
+  3: "3-per-beat",
+} as const;
+
 /**
- * Fits drums to a bar, or to a chord's share of one. This is the only place
- * drums are given a length.
+ * Drums play as they were chosen wherever the beat is the kind they were chosen
+ * for. Bars with another kind of beat get eighth notes, which suit any of them.
+ */
+export function adaptRhythmToBeat(
+  drums: RhythmRecipe,
+  meter: RhythmMeter,
+): RhythmRecipe {
+  const { eighths } = getFeltBeats(meter);
+  if ((drums.beatEighths ?? 2) === eighths) return drums;
+
+  return {
+    ...(eighths === 1 || eighths === 3 ? { beatEighths: eighths } : {}),
+    // Drive plays between the beats, which is too busy between eighths.
+    groove:
+      drums.groove === "bluegrass" && eighths !== 2 ? "kit" : drums.groove,
+    grouping: drums.grouping,
+    timekeeper: {
+      ...drums.timekeeper,
+      feel: drums.timekeeper.feel === "off" ? "off" : "straight",
+      subdivision:
+        PATTERN_FOR_BEAT[eighths as keyof typeof PATTERN_FOR_BEAT] ??
+        "2-per-beat",
+    },
+  };
+}
+
+/**
+ * Fits drums to a bar, or to a chord's share of one. Apart from a drum module
+ * with beats of its own, this is the only place drums are given a length.
  */
 export function getBarMeterRhythm(
   meter: RhythmMeter,
@@ -114,29 +147,31 @@ export function getBarMeterRhythm(
   drums: RhythmRecipe,
   durationInBars = 1,
 ): FittedRhythm {
-  const { count, eighths } = getFeltBeats(meter);
+  const { count } = getFeltBeats(meter);
   const requestedBeats = snapToWholeBeats(count * durationInBars);
   const beats = Number.isInteger(requestedBeats) ? requestedBeats : count;
-  const beatLength = getFeltBeatLength(meter, sessionMeter);
-
-  if (!meterSetsTimekeeperPattern(meter)) {
-    return fitRhythmToBeats(drums, beats, beatLength);
-  }
 
   return fitRhythmToBeats(
-    {
-      ...drums,
-      // Drive plays between the beats, which is too busy between eighths.
-      groove: drums.groove === "bluegrass" ? "kit" : drums.groove,
-      timekeeper: {
-        ...drums.timekeeper,
-        feel: drums.timekeeper.feel === "off" ? "off" : "straight",
-        subdivision: eighths === 3 ? "3-per-beat" : "1-per-beat",
-      },
-    },
+    adaptRhythmToBeat(drums, meter),
     beats,
-    beatLength,
+    getFeltBeatLength(meter, sessionMeter),
   );
+}
+
+/** What a drum module plays: its own number of beats, or its bar's. */
+export function getRhythmModuleRhythm(
+  meter: RhythmMeter,
+  sessionMeter: RhythmMeter,
+  drums: RhythmRecipe,
+  beats: number | undefined,
+): FittedRhythm {
+  return beats === undefined
+    ? getBarMeterRhythm(meter, sessionMeter, drums)
+    : fitRhythmToBeats(
+        adaptRhythmToBeat(drums, meter),
+        beats,
+        getFeltBeatLength(meter, sessionMeter),
+      );
 }
 
 /** Drums as they play in a bar, for showing and choosing their settings. */
@@ -144,9 +179,9 @@ export function getRhythmInMeter(drums: RhythmRecipe, meter: RhythmMeter) {
   return getBarMeterRhythm(meter, meter, drums);
 }
 
-/** In eighth-note bars the timekeeper plays the bar's own eighth notes. */
-export function meterSetsTimekeeperPattern({ beatUnit }: RhythmMeter) {
-  return beatUnit === 8;
+/** Whether a bar is counted in quarter notes, as most presets are. */
+export function countsQuarterNotes({ beatUnit }: RhythmMeter) {
+  return beatUnit === 4;
 }
 
 /** Counts whole bars in, one click for each beat they are felt in. */

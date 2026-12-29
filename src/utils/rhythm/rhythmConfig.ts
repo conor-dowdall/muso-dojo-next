@@ -4,6 +4,8 @@ import {
   getRhythmTimekeeperOptionLabel,
   rhythmRecipesAreEqual,
   getRhythmCompatibleTimekeeper,
+  RHYTHM_MAX_BEATS,
+  RHYTHM_MIN_BEATS,
   rhythmGroupingOptions,
   rhythmGrooveOptions,
   rhythmTimekeeperFeelOptions,
@@ -88,6 +90,9 @@ export function normalizeRhythmRecipe(value: unknown): RhythmRecipe {
   );
 
   return {
+    ...(value.beatEighths === 1 || value.beatEighths === 3
+      ? { beatEighths: value.beatEighths }
+      : {}),
     groove,
     grouping,
     timekeeper,
@@ -119,6 +124,16 @@ function normalizeRhythmTimekeeperRecipe(
     ),
     subdivision: rawSubdivision,
   });
+}
+
+/** A drum module's own number of beats. Without one, it follows its bar. */
+export function normalizeRhythmBeats(value: unknown): number | undefined {
+  return typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= RHYTHM_MIN_BEATS &&
+    value <= RHYTHM_MAX_BEATS
+    ? value
+    : undefined;
 }
 
 export function normalizeRhythmSelection(value: unknown): RhythmSelection {

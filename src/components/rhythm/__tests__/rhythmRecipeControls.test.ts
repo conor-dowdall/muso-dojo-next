@@ -12,10 +12,9 @@ import {
   rhythmStarterChoices,
   rhythmTimekeeperSubdivisionChoices,
 } from "@/components/rhythm/rhythmRecipeControls";
-import { type RhythmMeter } from "@/data/rhythmPresets";
+import { adaptRhythmToBeat } from "@/utils/rhythm/barMeter";
 
 const straight = getRhythmStarterRecipe("straight");
-const fourFour = { beats: 4, beatUnit: 4 } as const;
 
 describe("rhythmRecipeControls", () => {
   it("names presets for their feel and recognizes each one again", () => {
@@ -58,31 +57,34 @@ describe("rhythmRecipeControls", () => {
     }
   });
 
-  it("offers only what a bar can play", () => {
-    const getGrooves = (meter: RhythmMeter) =>
+  it("offers only what that many beats can play", () => {
+    const getGrooves = (beats: number) =>
       rhythmGrooveChoices
         .filter(({ groove }) =>
-          isRhythmGrooveChoiceAvailable(straight, meter, groove),
+          isRhythmGrooveChoiceAvailable(straight, beats, groove),
         )
         .map(({ text }) => text);
-    const getPatterns = (meter: RhythmMeter, recipe = straight) =>
+    const getPatterns = (beats: number, recipe = straight) =>
       rhythmTimekeeperSubdivisionChoices
         .filter((choice) =>
-          isRhythmTimekeeperSubdivisionChoiceAvailable(recipe, meter, choice),
+          isRhythmTimekeeperSubdivisionChoiceAvailable(recipe, beats, choice),
         )
         .map(({ text }) => text);
 
-    expect(getGrooves(fourFour)).toEqual(["Pulse", "Kit", "Drive"]);
-    expect(getGrooves({ beats: 6, beatUnit: 8 })).toEqual(["Pulse", "Kit"]);
-    expect(getPatterns(fourFour)).toHaveLength(
-      rhythmTimekeeperSubdivisionChoices.length,
+    expect(getGrooves(4)).toEqual(["Pulse", "Kit", "Drive"]);
+    expect(getGrooves(1)).toEqual(["Pulse", "Drive"]);
+    // A 6/8 bar offers every pattern too, once its drums suit its beat.
+    [straight, adaptRhythmToBeat(straight, { beats: 6, beatUnit: 8 })].forEach(
+      (recipe) =>
+        expect(getPatterns(2, recipe)).toHaveLength(
+          rhythmTimekeeperSubdivisionChoices.length,
+        ),
     );
-    expect(getPatterns(fourFour, getRhythmStarterRecipe("country"))).toEqual(
+    expect(getPatterns(4, getRhythmStarterRecipe("country"))).toEqual(
       expect.not.arrayContaining(["Sw", "Shf"]),
     );
-    expect(getPatterns({ beats: 6, beatUnit: 8 })).toEqual(["3"]);
     expect(
-      getPatterns(fourFour, getRecipeWithTimekeeper(straight, { feel: "off" })),
+      getPatterns(4, getRecipeWithTimekeeper(straight, { feel: "off" })),
     ).toEqual([]);
   });
 });

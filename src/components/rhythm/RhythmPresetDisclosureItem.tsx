@@ -5,17 +5,25 @@ import {
   DisclosureListItem,
 } from "@/components/ui/disclosure-list/DisclosureList";
 import { type RhythmRecipe } from "@/utils/rhythm/rhythmConfig";
+import { formatValueSummary } from "@/utils/valueSummary";
 import {
+  getRhythmBeatsLabel,
   getRhythmStarterChoiceForRecipe,
   getRhythmStarterRecipe,
   getRhythmStarterSummary,
+  rhythmMeterStarterChoices,
   rhythmStarterChoices,
 } from "./rhythmRecipeControls";
 
 interface RhythmPresetDisclosureItemProps {
   icon?: ReactNode;
   isOpen: boolean;
-  onChange: (recipe: RhythmRecipe) => void;
+  /** A drum module's own number of beats. */
+  beats?: number;
+  /** Offers presets that set the number of beats too. */
+  canSetBeats?: boolean;
+  /** Beats are given only by a preset that sets them. */
+  onChange: (recipe: RhythmRecipe, beats?: number) => void;
   onClose: () => void;
   onToggle: () => void;
   recipe: RhythmRecipe;
@@ -23,6 +31,8 @@ interface RhythmPresetDisclosureItemProps {
 
 /** A shared recipe-template picker for Rhythm creation and local editing. */
 export function RhythmPresetDisclosureItem({
+  beats,
+  canSetBeats = false,
   icon,
   isOpen,
   onChange,
@@ -30,7 +40,18 @@ export function RhythmPresetDisclosureItem({
   onToggle,
   recipe,
 }: RhythmPresetDisclosureItemProps) {
-  const selectedPreset = getRhythmStarterChoiceForRecipe(recipe);
+  const feelPreset = getRhythmStarterChoiceForRecipe(recipe);
+  const presets = [
+    ...rhythmStarterChoices,
+    ...(canSetBeats ? rhythmMeterStarterChoices : []),
+  ];
+  const selectedPreset =
+    presets.find(
+      (preset) =>
+        "beats" in preset &&
+        preset.beats === beats &&
+        preset.id === feelPreset?.id,
+    ) ?? feelPreset;
   const presetLabel = selectedPreset?.label ?? "Custom";
 
   return (
@@ -44,19 +65,28 @@ export function RhythmPresetDisclosureItem({
       onToggle={onToggle}
     >
       <DisclosureList density="compact">
-        {rhythmStarterChoices.map((choice) => (
-          <DisclosureListChoice
-            key={choice.id}
-            aria-label={`Use ${choice.label} rhythm preset`}
-            label={choice.label}
-            selected={selectedPreset?.id === choice.id}
-            subtitle={getRhythmStarterSummary(choice.id)}
-            onClick={() => {
-              onChange(getRhythmStarterRecipe(choice.id));
-              onClose();
-            }}
-          />
-        ))}
+        {presets.map((preset) => {
+          const presetBeats = "beats" in preset ? preset.beats : undefined;
+
+          return (
+            <DisclosureListChoice
+              key={preset.label}
+              aria-label={`Use ${preset.label} rhythm preset`}
+              label={preset.label}
+              selected={selectedPreset?.label === preset.label}
+              subtitle={formatValueSummary([
+                presetBeats === undefined
+                  ? undefined
+                  : getRhythmBeatsLabel(presetBeats),
+                getRhythmStarterSummary(preset.id),
+              ])}
+              onClick={() => {
+                onChange(getRhythmStarterRecipe(preset.id), presetBeats);
+                onClose();
+              }}
+            />
+          );
+        })}
       </DisclosureList>
     </DisclosureListItem>
   );

@@ -1,3 +1,4 @@
+import { type PartLengthLeader } from "@/utils/music-part/resolvePartBackingBand";
 import {
   type NoteCollectionKey,
   type RootNote,
@@ -252,6 +253,12 @@ export interface PartActions {
     partId: string,
     barMeter: MusicPartConfig["barMeter"],
   ) => void;
+  /** Chooses what sets how long a Part lasts, starting from its length now. */
+  setPartLengthLeader: (
+    sessionId: string,
+    partId: string,
+    leader: PartLengthLeader,
+  ) => void;
   setPartBandSource: (
     sessionId: string,
     partId: string,
@@ -439,11 +446,19 @@ export interface RhythmActions {
     moduleId: string,
     patch: RhythmSettingsPatch,
   ) => void;
+  /** Gives a drum module beats of its own, so it no longer follows its bar. */
+  setRhythmBeats: (
+    sessionId: string,
+    partId: string,
+    moduleId: string,
+    beats: number,
+  ) => void;
   setRhythmRecipe: (
     sessionId: string,
     partId: string,
     moduleId: string,
     recipe: SettingValue<RhythmRecipe>,
+    beats?: number,
   ) => void;
   setRhythmWood: (
     sessionId: string,

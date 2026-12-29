@@ -96,7 +96,7 @@ export function SessionBackingBandDialog({
         >
           <BarMeterPicker
             ariaLabel="Time signature for this Session"
-            forSession
+            offersSame={false}
             value={backingBand.meter}
             onChange={(meter) => {
               if (meter) update({ ...backingBand, meter });

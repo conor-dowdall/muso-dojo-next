@@ -45,6 +45,8 @@ export interface ExerciseLooperModuleCreationDefault {
 }
 
 export interface RhythmModuleCreationDefault {
+  /** Its own number of beats, for the module being added. Never remembered. */
+  beats?: number;
   rhythm?: RhythmSelection;
   wood?: WoodSurfaceId;
 }

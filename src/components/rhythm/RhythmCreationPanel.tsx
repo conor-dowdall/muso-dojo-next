@@ -20,12 +20,14 @@ import {
   getRhythmGroupingOptions,
   getRhythmGrooveOptionLabel,
   getRhythmTimekeeperRhythmReadoutLabel,
+  RHYTHM_MAX_BEATS,
   type RhythmMeter,
 } from "@/data/rhythmPresets";
 import { type RhythmModuleCreationDefault } from "@/types/instrument-creation-defaults";
 import {
-  getRhythmInMeter,
-  meterSetsTimekeeperPattern,
+  adaptRhythmToBeat,
+  countsQuarterNotes,
+  getRhythmModuleRhythm,
 } from "@/utils/rhythm/barMeter";
 import {
   DEFAULT_RHYTHM_SELECTION,
@@ -38,6 +40,7 @@ import {
   getRecipeWithGrouping,
   getRecipeWithGroove,
   getRecipeWithTimekeeper,
+  getRhythmBeatsLabel,
   getRhythmGroupingControlLabel,
   isRhythmGrooveChoiceAvailable,
   isRhythmTimekeeperSubdivisionChoiceAvailable,
@@ -49,8 +52,15 @@ import {
 import { RhythmPresetDisclosureItem } from "./RhythmPresetDisclosureItem";
 import styles from "./RhythmCreationPanel.module.css";
 
+const beatChoices = Array.from(
+  { length: RHYTHM_MAX_BEATS },
+  (_, index) => index + 1,
+);
+
 interface RhythmCreationPanelProps {
   ariaLabel?: string;
+  /** For a drum module, which can have a number of beats of its own. */
+  canSetBeats?: boolean;
   closeSignal?: number;
   /** The bar the drums play in, which decides what they can do. */
   meter: RhythmMeter;
@@ -61,6 +71,7 @@ interface RhythmCreationPanelProps {
 
 export function RhythmCreationPanel({
   ariaLabel = "Rhythm settings",
+  canSetBeats = false,
   closeSignal,
   meter,
   onChange,
@@ -73,6 +84,7 @@ export function RhythmCreationPanel({
     isOpen: isChoiceOpen,
     toggleChoice,
   } = useDisclosureList<
+    | "beats"
     | "foundation"
     | "preset"
     | "subdivision"
@@ -81,9 +93,11 @@ export function RhythmCreationPanel({
     | "wood"
   >(null);
   const rhythm = value.rhythm ?? DEFAULT_RHYTHM_SELECTION;
-  const recipe = getRhythmSelectionRecipe(rhythm);
-  const played = getRhythmInMeter(recipe, meter);
-  const showsPattern = !meterSetsTimekeeperPattern(meter);
+  const recipe = adaptRhythmToBeat(getRhythmSelectionRecipe(rhythm), meter);
+  const beats = canSetBeats ? value.beats : undefined;
+  const played = getRhythmModuleRhythm(meter, meter, recipe, beats);
+  const beatsLabel =
+    beats === undefined ? "Same as Part" : getRhythmBeatsLabel(beats);
   const groupingChoices = getRhythmGroupingOptions(played.beats);
   const groupingLabel = getRhythmGroupingChoiceLabel(
     played.beats,
@@ -95,12 +109,11 @@ export function RhythmCreationPanel({
   const timekeeperLabel = isTimekeeperOff
     ? "Off"
     : getRhythmTimekeeperOptionLabel("sound", recipe.timekeeper);
-  const subdivisionLabel = getRhythmTimekeeperRhythmReadoutLabel(
-    recipe.timekeeper,
-  );
-  const updateRecipe = (nextRecipe: RhythmRecipe) => {
+  const subdivisionLabel = getRhythmTimekeeperRhythmReadoutLabel(recipe);
+  const updateRecipe = (nextRecipe: RhythmRecipe, nextBeats = value.beats) => {
     onChange({
       ...value,
+      beats: nextBeats,
       rhythm: { recipe: nextRecipe, source: "recipe" },
     });
   };
@@ -142,14 +155,52 @@ export function RhythmCreationPanel({
   return (
     <section className={creationStyles.section} aria-label={ariaLabel}>
       <DisclosureList>
-        {showsPattern ? (
+        {countsQuarterNotes(meter) ? (
           <RhythmPresetDisclosureItem
+            beats={beats}
+            canSetBeats={canSetBeats}
             isOpen={isChoiceOpen("preset")}
             recipe={recipe}
             onChange={updateRecipe}
             onClose={() => closeChoice("preset")}
             onToggle={() => toggleChoice("preset")}
           />
+        ) : null}
+
+        {canSetBeats ? (
+          <DisclosureListItem
+            ariaLabel={`Beats. Current: ${beatsLabel}`}
+            isOpen={isChoiceOpen("beats")}
+            label="Beats"
+            panelVariant="menu"
+            preview={beatsLabel}
+            onToggle={() => toggleChoice("beats")}
+          >
+            <div
+              aria-label="Rhythm beats"
+              className={`${choiceGridStyles.tokenGrid} ${choiceGridStyles.numericTokenGrid}`}
+              role="group"
+            >
+              <OptionButton
+                className={`${choiceGridStyles.tokenChoice} ${styles.sameBeats}`}
+                label="Same as Part"
+                presentation="tile"
+                selected={beats === undefined}
+                onClick={() => onChange({ ...value, beats: undefined })}
+              />
+              {beatChoices.map((choice) => (
+                <OptionButton
+                  key={choice}
+                  aria-label={`Use ${getRhythmBeatsLabel(choice).toLowerCase()}`}
+                  className={`${choiceGridStyles.tokenChoice} ${choiceGridStyles.squareTokenChoice}`}
+                  label={choice}
+                  presentation="tile"
+                  selected={beats === choice}
+                  onClick={() => onChange({ ...value, beats: choice })}
+                />
+              ))}
+            </div>
+          </DisclosureListItem>
         ) : null}
 
         {groupingChoices.length > 1 ? (
@@ -200,7 +251,11 @@ export function RhythmCreationPanel({
                 key={choice.groove}
                 aria-label={choice.label}
                 disabled={
-                  !isRhythmGrooveChoiceAvailable(recipe, meter, choice.groove)
+                  !isRhythmGrooveChoiceAvailable(
+                    recipe,
+                    played.beats,
+                    choice.groove,
+                  )
                 }
                 label={choice.text}
                 selected={played.groove === choice.groove}
@@ -245,91 +300,89 @@ export function RhythmCreationPanel({
           </div>
         </DisclosureListItem>
 
-        {showsPattern ? (
-          <DisclosureListItem
-            ariaLabel={`Timekeeper Pattern. Current: ${subdivisionLabel}`}
-            disabled={isTimekeeperOff}
-            isOpen={isChoiceOpen("subdivision")}
-            label="Timekeeper Pattern"
-            panelVariant="menu"
-            preview={subdivisionLabel}
-            onToggle={() => toggleChoice("subdivision")}
-          >
-            <div className={styles.patternContainer}>
-              <div className={styles.patternGroups}>
-                <div
-                  aria-label="Even subdivisions per beat"
-                  className={`${choiceGridStyles.tokenGrid} ${choiceGridStyles.numericTokenGrid}`}
-                  role="group"
-                >
-                  {rhythmTimekeeperStraightSubdivisionChoices.map((choice) => (
-                    <OptionButton
-                      key={`${choice.subdivision}-${choice.feel}`}
-                      aria-label={choice.label}
-                      className={`${choiceGridStyles.tokenChoice} ${choiceGridStyles.squareTokenChoice}`}
-                      disabled={
-                        !isRhythmTimekeeperSubdivisionChoiceAvailable(
-                          recipe,
-                          meter,
-                          choice,
-                        )
-                      }
-                      label={choice.text}
-                      presentation="tile"
-                      selected={
-                        recipe.timekeeper.feel === choice.feel &&
-                        recipe.timekeeper.subdivision === choice.subdivision
-                      }
-                      onClick={() =>
-                        updateRecipe(
-                          getRecipeWithTimekeeper(recipe, {
-                            feel: choice.feel,
-                            subdivision: choice.subdivision,
-                          }),
-                        )
-                      }
-                    />
-                  ))}
-                </div>
+        <DisclosureListItem
+          ariaLabel={`Timekeeper Pattern. Current: ${subdivisionLabel}`}
+          disabled={isTimekeeperOff}
+          isOpen={isChoiceOpen("subdivision")}
+          label="Timekeeper Pattern"
+          panelVariant="menu"
+          preview={subdivisionLabel}
+          onToggle={() => toggleChoice("subdivision")}
+        >
+          <div className={styles.patternContainer}>
+            <div className={styles.patternGroups}>
+              <div
+                aria-label="Even subdivisions per beat"
+                className={`${choiceGridStyles.tokenGrid} ${choiceGridStyles.numericTokenGrid}`}
+                role="group"
+              >
+                {rhythmTimekeeperStraightSubdivisionChoices.map((choice) => (
+                  <OptionButton
+                    key={`${choice.subdivision}-${choice.feel}`}
+                    aria-label={choice.label}
+                    className={`${choiceGridStyles.tokenChoice} ${choiceGridStyles.squareTokenChoice}`}
+                    disabled={
+                      !isRhythmTimekeeperSubdivisionChoiceAvailable(
+                        recipe,
+                        played.beats,
+                        choice,
+                      )
+                    }
+                    label={choice.text}
+                    presentation="tile"
+                    selected={
+                      played.timekeeper.feel === choice.feel &&
+                      played.timekeeper.subdivision === choice.subdivision
+                    }
+                    onClick={() =>
+                      updateRecipe(
+                        getRecipeWithTimekeeper(recipe, {
+                          feel: choice.feel,
+                          subdivision: choice.subdivision,
+                        }),
+                      )
+                    }
+                  />
+                ))}
+              </div>
 
-                <div
-                  aria-label="Timekeeper feel"
-                  className={`${choiceGridStyles.tokenGrid} ${styles.feelGrid}`}
-                  role="group"
-                >
-                  {rhythmTimekeeperFeelSubdivisionChoices.map((choice) => (
-                    <OptionButton
-                      key={`${choice.subdivision}-${choice.feel}`}
-                      aria-label={choice.label}
-                      className={choiceGridStyles.tokenChoice}
-                      disabled={
-                        !isRhythmTimekeeperSubdivisionChoiceAvailable(
-                          recipe,
-                          meter,
-                          choice,
-                        )
-                      }
-                      label={choice.feel === "swing" ? "Swing" : "Shuffle"}
-                      presentation="tile"
-                      selected={
-                        recipe.timekeeper.feel === choice.feel &&
-                        recipe.timekeeper.subdivision === choice.subdivision
-                      }
-                      onClick={() =>
-                        updateRecipe(
-                          getRecipeWithTimekeeper(recipe, {
-                            feel: choice.feel,
-                            subdivision: choice.subdivision,
-                          }),
-                        )
-                      }
-                    />
-                  ))}
-                </div>
+              <div
+                aria-label="Timekeeper feel"
+                className={`${choiceGridStyles.tokenGrid} ${styles.feelGrid}`}
+                role="group"
+              >
+                {rhythmTimekeeperFeelSubdivisionChoices.map((choice) => (
+                  <OptionButton
+                    key={`${choice.subdivision}-${choice.feel}`}
+                    aria-label={choice.label}
+                    className={choiceGridStyles.tokenChoice}
+                    disabled={
+                      !isRhythmTimekeeperSubdivisionChoiceAvailable(
+                        recipe,
+                        played.beats,
+                        choice,
+                      )
+                    }
+                    label={choice.feel === "swing" ? "Swing" : "Shuffle"}
+                    presentation="tile"
+                    selected={
+                      played.timekeeper.feel === choice.feel &&
+                      played.timekeeper.subdivision === choice.subdivision
+                    }
+                    onClick={() =>
+                      updateRecipe(
+                        getRecipeWithTimekeeper(recipe, {
+                          feel: choice.feel,
+                          subdivision: choice.subdivision,
+                        }),
+                      )
+                    }
+                  />
+                ))}
               </div>
             </div>
-          </DisclosureListItem>
-        ) : null}
+          </div>
+        </DisclosureListItem>
 
         {showWood ? (
           <WoodSurfaceDisclosureItem
