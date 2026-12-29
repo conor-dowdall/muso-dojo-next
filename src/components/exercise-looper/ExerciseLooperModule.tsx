@@ -50,7 +50,7 @@ import {
   exercisePatternsAreEqual,
 } from "@/utils/exercise-looper/exerciseConfig";
 import {
-  createExerciseSequence,
+  createPlayableExercise,
   EXERCISE_MAX_OCTAVE_SPAN,
   getCollectionRangeBoundary,
   getExerciseAnchorPositionBounds,
@@ -65,6 +65,12 @@ import {
   resolveExerciseStudyDisplay,
   type ExerciseStudyAnchorIdentity,
 } from "@/utils/exercise-looper/exerciseStudyDisplay";
+import { getExerciseBeats } from "@/utils/exercise-looper/exerciseLength";
+import {
+  formatBeatCount,
+  formatPartLengthBeats,
+} from "@/utils/music-part/partLength";
+import { type BeatEighths } from "@/utils/rhythm/meterTheory";
 import { getClosestNoteInColumn } from "@/utils/instrument/getClosestNoteInColumn";
 import { ExerciseLooperNoteGrid } from "./ExerciseLooperNoteGrid";
 import { ExerciseLooperOptionsDialog } from "./ExerciseLooperOptionsDialog";
@@ -79,8 +85,13 @@ const countInChoices = [2, 3, 4] as const satisfies readonly Exclude<
 
 export function ExerciseLooperModule({
   audioPresetId,
+  beatEighths = 2,
+  beatLength = 1,
+  canLeadPart = false,
   end,
   isBandSource = false,
+  leadsPart = false,
+  lengthStatus,
   moduleId,
   metronomeEnabled = DEFAULT_EXERCISE_METRONOME_ENABLED,
   noteCollectionKey,
@@ -93,8 +104,10 @@ export function ExerciseLooperModule({
   onPatternChange,
   onRemove,
   onOpenSessionTempo,
+  onSetsPartLengthChange,
   onSubdivisionChange,
   onWoodChange,
+  partBeats,
   pattern = DEFAULT_EXERCISE_PATTERN,
   rootNote,
   showHeader = true,
@@ -104,12 +117,19 @@ export function ExerciseLooperModule({
   wood = DEFAULT_WOOD_SURFACE_ID,
 }: {
   audioPresetId?: AudioPresetId;
+  /** The length of the bar's beat, in eighths and in beats of the tempo. */
+  beatEighths?: BeatEighths;
+  beatLength?: number;
+  canLeadPart?: boolean;
   end?: CollectionRangeBoundary;
   isBandSource?: boolean;
+  leadsPart?: boolean;
+  /** Says whether the module or something else sets its Part's length. */
+  lengthStatus?: string;
   moduleId: string;
   metronomeEnabled?: boolean;
   noteCollectionKey: Parameters<
-    typeof createExerciseSequence
+    typeof createPlayableExercise
   >[0]["noteCollectionKey"];
   octaveOffset?: number;
   onAudioPresetIdChange?: (value: AudioPresetId) => void;
@@ -120,8 +140,11 @@ export function ExerciseLooperModule({
   onPatternChange?: (value: ExercisePattern) => void;
   onRemove?: () => void;
   onOpenSessionTempo?: () => void;
+  onSetsPartLengthChange?: (value: boolean) => void;
   onSubdivisionChange?: (value: ExerciseSubdivision) => void;
   onWoodChange?: (value: WoodSurfaceId) => void;
+  /** How many of the bar's beats the Part lasts. */
+  partBeats?: number;
   pattern?: ExercisePattern;
   rootNote: string;
   showHeader?: boolean;
@@ -134,9 +157,9 @@ export function ExerciseLooperModule({
   const [selectedStudyAnchor, setSelectedStudyAnchor] =
     useState<ExerciseStudyAnchorIdentity>();
   const noteColors = useNoteColors();
-  const requestedSequence = useMemo(
+  const { pattern: effectivePattern, sequence } = useMemo(
     () =>
-      createExerciseSequence({
+      createPlayableExercise({
         end,
         noteCollectionKey,
         octaveOffset,
@@ -146,37 +169,7 @@ export function ExerciseLooperModule({
       }),
     [end, noteCollectionKey, octaveOffset, pattern, rootNote, start],
   );
-  const effectivePattern = useMemo(
-    () =>
-      requestedSequence.supportsScaleDegreeExercises ||
-      pattern.mode === "single"
-        ? pattern
-        : { ...pattern, mode: "single" as const },
-    [pattern, requestedSequence.supportsScaleDegreeExercises],
-  );
-  const sequence = useMemo(
-    () =>
-      exercisePatternsAreEqual(effectivePattern, pattern)
-        ? requestedSequence
-        : createExerciseSequence({
-            end,
-            noteCollectionKey,
-            octaveOffset,
-            pattern: effectivePattern,
-            rootNote,
-            start,
-          }),
-    [
-      effectivePattern,
-      end,
-      noteCollectionKey,
-      octaveOffset,
-      pattern,
-      requestedSequence,
-      rootNote,
-      start,
-    ],
-  );
+  const exerciseBeats = getExerciseBeats(sequence.steps, subdivision);
   const bounds = useMemo(
     () =>
       getExerciseAnchorPositionBounds({
@@ -189,6 +182,7 @@ export function ExerciseLooperModule({
   );
   const playback = useExerciseLooperPlayback({
     audioPresetId,
+    beatLength,
     id: moduleId,
     metronomeEnabled,
     steps: sequence.steps,
@@ -563,7 +557,20 @@ export function ExerciseLooperModule({
             </div>
 
             <ExercisePatternControls
+              beatEighths={beatEighths}
+              leadsPart={leadsPart}
+              lengthLabel={
+                isBandSource &&
+                partBeats !== undefined &&
+                partBeats < exerciseBeats
+                  ? `${formatBeatCount(partBeats)} of ${formatPartLengthBeats(exerciseBeats)}`
+                  : formatPartLengthBeats(exerciseBeats)
+              }
+              lengthStatus={lengthStatus}
               onChange={onPatternChange}
+              onSetsPartLengthChange={
+                canLeadPart ? onSetsPartLengthChange : undefined
+              }
               onSubdivisionChange={onSubdivisionChange}
               pattern={effectivePattern}
               studyDisplay={studyDisplay}

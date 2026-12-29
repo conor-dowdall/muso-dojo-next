@@ -1,4 +1,4 @@
-import { exerciseSubdivisionBeats } from "@/utils/exercise-looper/exerciseConfig";
+import { getExerciseNoteLength } from "@/utils/exercise-looper/exerciseLength";
 import { type ExerciseSequenceStep } from "@/utils/exercise-looper/exerciseSequence";
 import {
   type ExerciseCountInBeats,
@@ -14,13 +14,25 @@ import {
 export function createExercisePlaybackEvents(
   steps: readonly ExerciseSequenceStep[],
   subdivision: ExerciseSubdivision,
-  noteSpacing = exerciseSubdivisionBeats[subdivision],
+  {
+    beatLength = 1,
+    lengthBeats,
+  }: {
+    /** The beat the notes divide, in beats of the tempo. */
+    beatLength?: number;
+    /** Holds the last note until here, in beats of the tempo. */
+    lengthBeats?: number;
+  } = {},
 ) {
+  const noteLength = getExerciseNoteLength(subdivision) * beatLength;
   let offsetBeats = 0;
   const events: ExercisePlaybackEvent[] = [];
 
   steps.forEach((step, stepIndex) => {
-    const durationBeats = step.durationUnits * noteSpacing;
+    const isHeld = lengthBeats !== undefined && stepIndex === steps.length - 1;
+    const durationBeats = isHeld
+      ? Math.max(noteLength, lengthBeats - offsetBeats)
+      : step.durationUnits * noteLength;
 
     step.notes.forEach((note) => {
       events.push({
@@ -48,27 +60,34 @@ export function getExercisePlaybackCycleDurationBeats(
 
 export function createExercisePlaybackRequest({
   audioPresetId,
+  beatLength = 1,
   countInBeats = 0,
   id,
+  lengthBeats,
   metronomeEnabled,
-  noteSpacing,
   steps,
   subdivision,
   tempoBpm,
 }: {
   audioPresetId?: AudioPresetId;
+  /** The beat being divided and clicked, in beats of the tempo. */
+  beatLength?: number;
   countInBeats?: ExerciseCountInBeats;
   id: string;
+  /** How long the exercise lasts, when its last note is held. */
+  lengthBeats?: number;
   metronomeEnabled: boolean;
-  /** Beats between notes, when a subdivision of the tempo cannot say it. */
-  noteSpacing?: number;
   steps: readonly ExerciseSequenceStep[];
   subdivision: ExerciseSubdivision;
   tempoBpm: number;
 }): ExercisePlaybackRequest {
   return {
+    beatLength,
     countInBeats,
-    events: createExercisePlaybackEvents(steps, subdivision, noteSpacing),
+    events: createExercisePlaybackEvents(steps, subdivision, {
+      beatLength,
+      lengthBeats,
+    }),
     id,
     metronomeEnabled,
     presetId: audioPresetId ?? getDefaultAudioPresetId("exercise"),

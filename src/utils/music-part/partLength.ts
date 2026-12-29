@@ -1,7 +1,7 @@
-export function formatPartLengthBeats(lengthBeats: number) {
-  const label = lengthBeats.toLocaleString(undefined, {
-    maximumFractionDigits: 3,
-  });
+export function formatBeatCount(beats: number) {
+  return beats.toLocaleString(undefined, { maximumFractionDigits: 3 });
+}
 
-  return `${label} ${lengthBeats === 1 ? "Beat" : "Beats"}`;
+export function formatPartLengthBeats(lengthBeats: number) {
+  return `${formatBeatCount(lengthBeats)} ${lengthBeats === 1 ? "Beat" : "Beats"}`;
 }

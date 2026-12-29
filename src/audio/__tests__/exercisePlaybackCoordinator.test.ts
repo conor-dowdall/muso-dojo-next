@@ -60,6 +60,7 @@ function createHarness(prime: () => Promise<boolean> = async () => true) {
   const noteSchedulerOptions: LookaheadSchedulerOptions<ExercisePlaybackEvent>[] =
     [];
   const metronomeSchedulers: LookaheadScheduler[] = [];
+  const metronomeSchedulerOptions: LookaheadSchedulerOptions<true>[] = [];
   const audioEngine: ExercisePlaybackAudioEngine = {
     cancelPlaybackGroup,
     createPlaybackGroup: () => `group-${groupIndex++}` as PlaybackGroupHandle,
@@ -80,7 +81,8 @@ function createHarness(prime: () => Promise<boolean> = async () => true) {
       noteSchedulers.push(scheduler);
       return scheduler;
     },
-    () => {
+    (options) => {
+      metronomeSchedulerOptions.push(options);
       const scheduler = createScheduler();
       metronomeSchedulers.push(scheduler);
       return scheduler;
@@ -90,6 +92,7 @@ function createHarness(prime: () => Promise<boolean> = async () => true) {
   return {
     cancelPlaybackGroup,
     coordinator,
+    metronomeSchedulerOptions,
     metronomeSchedulers,
     noteSchedulerOptions,
     noteSchedulers,
@@ -357,6 +360,22 @@ describe("ExercisePlaybackCoordinator", () => {
     expect(coordinator.getSnapshot().playbacks.a).toBeDefined();
     expect(noteSchedulers[0]?.stop).toHaveBeenCalledOnce();
     expect(noteSchedulers[1]?.stop).not.toHaveBeenCalled();
+  });
+
+  it("counts in and clicks the beat its bar is felt in", async () => {
+    const { coordinator, metronomeSchedulerOptions } = createHarness();
+    await coordinator.start(
+      createRequest("seven-eight", {
+        beatLength: 0.5,
+        countInBeats: 4,
+        metronomeEnabled: true,
+      }),
+    );
+
+    expect(metronomeSchedulerOptions[0]?.events[0]?.duration).toBe(0.5);
+    const { countInStartTime, originTime } =
+      coordinator.getSnapshot().playbacks["seven-eight"]!;
+    expect(originTime - countInStartTime).toBeCloseTo(2);
   });
 
   it("hands the metronome lane to the replacement Looper", async () => {

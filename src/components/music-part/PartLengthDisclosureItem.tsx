@@ -10,6 +10,7 @@ import {
   DisclosureListItem,
 } from "@/components/ui/disclosure-list/DisclosureList";
 import { useAppStore } from "@/stores/appStore";
+import { formatRhythmTheoryTitle } from "@/data/rhythmPresets";
 import { type SessionBackingBandConfig } from "@/types/session";
 import { resolvePartBackingBand } from "@/utils/music-part/resolvePartBackingBand";
 import { formatBarMeter } from "@/utils/rhythm/barMeter";
@@ -17,6 +18,7 @@ import { formatBarMeter } from "@/utils/rhythm/barMeter";
 /** Shows what sets how long a Part lasts, and lets something else do it. */
 export function PartLengthDisclosureItem({
   isOpen,
+  looperLabel,
   onToggle,
   partId,
   rhythmLabel,
@@ -24,6 +26,8 @@ export function PartLengthDisclosureItem({
   sessionId,
 }: {
   isOpen: boolean;
+  /** Names the Part's Backing Notes Source, when it is a module of its own. */
+  looperLabel?: string;
   onToggle: () => void;
   partId: string;
   /** Names the Part's Rhythm Source, when that is a module of its own. */
@@ -42,9 +46,14 @@ export function PartLengthDisclosureItem({
   );
   if (!part || !band) return null;
 
-  const { fillsBar, lengthLeader, meterReadout } = band;
+  const { fillsBar, lengthLabel, lengthLeader, meterReadout } = band;
+  const length =
+    lengthLeader === "looper" && lengthLabel
+      ? lengthLabel
+      : formatRhythmTheoryTitle(meterReadout);
   const place = fillsBar ? "Part" : "Bar";
   const leaderLabel = {
+    looper: looperLabel ?? "Looper",
     part: `This ${place}`,
     rhythm: rhythmLabel ?? "Rhythm",
     session: "Session",
@@ -52,12 +61,12 @@ export function PartLengthDisclosureItem({
 
   return (
     <DisclosureListItem
-      ariaLabel={`${place} Length. Current: ${meterReadout.title}, set by ${leaderLabel}`}
+      ariaLabel={`${place} Length. Current: ${length}, set by ${leaderLabel}`}
       icon={<Timer />}
       isOpen={isOpen}
       label={`${place} Length`}
       panelVariant="menu"
-      preview={meterReadout.title}
+      preview={length}
       subtitle={`Set by ${leaderLabel}`}
       onToggle={onToggle}
     >
@@ -80,6 +89,17 @@ export function PartLengthDisclosureItem({
                 : "Its Own Number of Beats"
             }
             onClick={() => setLeader(sessionId, partId, "rhythm")}
+          />
+        ) : null}
+        {looperLabel && fillsBar ? (
+          <DisclosureListChoice
+            label={looperLabel}
+            selected={lengthLeader === "looper"}
+            selectedPreviewKind="current"
+            subtitle={
+              lengthLeader === "looper" ? lengthLabel : "Its Whole Exercise"
+            }
+            onClick={() => setLeader(sessionId, partId, "looper")}
           />
         ) : null}
         <DisclosureListChoice

@@ -77,7 +77,7 @@ describe("createSessionBarPlan", () => {
     expect(plan.entries[0]).toMatchObject({
       accessibleLabel: "1",
       label: "01",
-      meterLabel: "4/4",
+      timeSignature: "4/4",
       segments: [
         { part: { id: "a" }, segmentLabel: "a" },
         { part: { id: "b" }, segmentLabel: "b" },
@@ -145,7 +145,7 @@ describe("createSessionBarPlan", () => {
     ]);
 
     expect(plan.layout).toBe("linear");
-    expect(plan.entries.map(({ meterLabel }) => meterLabel)).toEqual([
+    expect(plan.entries.map(({ timeSignature }) => timeSignature)).toEqual([
       "3/4",
       "4/4",
     ]);
@@ -163,7 +163,7 @@ describe("createSessionBarPlan", () => {
       },
     );
 
-    expect(plan.entries.map(({ meterLabel }) => meterLabel)).toEqual([
+    expect(plan.entries.map(({ timeSignature }) => timeSignature)).toEqual([
       "6/8",
       "6/8",
     ]);

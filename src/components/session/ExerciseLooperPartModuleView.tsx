@@ -4,6 +4,8 @@ import { useShallow } from "zustand/react/shallow";
 import { ExerciseLooperModule } from "@/components/exercise-looper/ExerciseLooperModule";
 import { useAppStore } from "@/stores/appStore";
 import { selectExerciseLooperPartModule, selectPart } from "./sessionSelectors";
+import { getMeterBeats } from "@/utils/rhythm/meterTheory";
+import { getModuleLengthStatus } from "@/utils/music-part/partLengthStatus";
 import { resolvePartBackingBand } from "@/utils/music-part/resolvePartBackingBand";
 
 export function ExerciseLooperPartModuleView({
@@ -29,17 +31,20 @@ export function ExerciseLooperPartModuleView({
         partId,
         moduleId,
       );
-      return session && part && looper
-        ? {
-            ...looper,
-            isBandSource:
-              resolvePartBackingBand(part, session.backingBand).backingNotes
-                .module?.id === moduleId,
-            noteCollectionKey: part.noteCollectionKey,
-            rootNote: part.rootNote,
-            tempoBpm: session.tempoBpm ?? 80,
-          }
-        : undefined;
+      if (!session || !part || !looper) return undefined;
+
+      const band = resolvePartBackingBand(part, session.backingBand);
+
+      return {
+        ...looper,
+        ...getModuleLengthStatus(band, "looper", moduleId),
+        beatEighths: getMeterBeats(band.barMeter).eighths,
+        beatLength: band.beatLength,
+        noteCollectionKey: part.noteCollectionKey,
+        partBeats: band.durationBeats / band.beatLength,
+        rootNote: part.rootNote,
+        tempoBpm: session.tempoBpm ?? 80,
+      };
     }),
   );
   const actions = useAppStore(
@@ -52,6 +57,7 @@ export function ExerciseLooperPartModuleView({
         state.setExerciseLooperMetronomeEnabled,
       setExerciseLooperOctaveOffset: state.setExerciseLooperOctaveOffset,
       setExerciseLooperPattern: state.setExerciseLooperPattern,
+      setExerciseLooperSetsPartLength: state.setExerciseLooperSetsPartLength,
       setExerciseLooperSubdivision: state.setExerciseLooperSubdivision,
       setExerciseLooperWood: state.setExerciseLooperWood,
     })),
@@ -109,6 +115,14 @@ export function ExerciseLooperPartModuleView({
         isPerformanceMode
           ? undefined
           : () => actions.removePartModule(sessionId, partId, moduleId)
+      }
+      onSetsPartLengthChange={(value) =>
+        actions.setExerciseLooperSetsPartLength(
+          sessionId,
+          partId,
+          moduleId,
+          value,
+        )
       }
       onSubdivisionChange={(value) =>
         actions.setExerciseLooperSubdivision(sessionId, partId, moduleId, value)

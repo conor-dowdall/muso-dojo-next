@@ -60,7 +60,7 @@ interface ModuleCreationListProps {
   /** The time signature new drums play in. */
   rhythmMeter: RhythmMeter;
   /** Chords in a progression follow the Session, so drums set no length. */
-  rhythmCanSetBeats?: boolean;
+  canSetPartLength?: boolean;
   rhythmPreferredStarterId?: RhythmStarterId;
 }
 
@@ -126,6 +126,7 @@ function getModuleCreationSummary({
               DEFAULT_EXERCISE_OCTAVE_OFFSET,
           ),
         ),
+        exerciseLooperSelection.setsPartLength ? "Whole Exercise" : undefined,
       ]);
     case "fretboard":
       return formatFretboardCreationSummary(fretboardSelection);
@@ -191,7 +192,7 @@ export function ModuleCreationList({
   context,
   instrumentCreationRangeContext,
   onDraftChange,
-  rhythmCanSetBeats = true,
+  canSetPartLength = true,
   rhythmMeter,
   rhythmPreferredStarterId,
 }: ModuleCreationListProps) {
@@ -224,6 +225,15 @@ export function ModuleCreationList({
       wood:
         moduleCreationDefaults?.exerciseLooper?.wood ?? DEFAULT_WOOD_SURFACE_ID,
     }));
+  const effectiveLooperSelection = useMemo(
+    (): ExerciseLooperModuleCreationDefault => ({
+      ...exerciseLooperSelection,
+      setsPartLength: canSetPartLength
+        ? exerciseLooperSelection.setsPartLength
+        : undefined,
+    }),
+    [canSetPartLength, exerciseLooperSelection],
+  );
   const [rhythmSelection, setRhythmSelection] =
     useState<RhythmModuleCreationDefault>(() => ({
       rhythm:
@@ -257,10 +267,10 @@ export function ModuleCreationList({
             },
           }
         : {}),
-      beats: rhythmCanSetBeats ? rhythmSelection.beats : undefined,
+      beats: canSetPartLength ? rhythmSelection.beats : undefined,
     }),
     [
-      rhythmCanSetBeats,
+      canSetPartLength,
       rhythmPreferredStarterId,
       rhythmSelection,
       rhythmWasEdited,
@@ -273,7 +283,7 @@ export function ModuleCreationList({
       moduleRequests: moduleKinds.map((kind) =>
         getModuleCreationRequest({
           droneSelection,
-          exerciseLooperSelection,
+          exerciseLooperSelection: effectiveLooperSelection,
           fretboardSelection,
           keyboardSelection,
           kind,
@@ -282,7 +292,7 @@ export function ModuleCreationList({
       ),
       ...(includesKind(moduleKinds, "drone") ? { drone: droneSelection } : {}),
       ...(includesKind(moduleKinds, "exercise-looper")
-        ? { exerciseLooper: exerciseLooperSelection }
+        ? { exerciseLooper: effectiveLooperSelection }
         : {}),
       ...(includesKind(moduleKinds, "rhythm")
         ? { rhythm: effectiveRhythmSelection }
@@ -305,7 +315,7 @@ export function ModuleCreationList({
   }, [
     droneSelection,
     effectiveRhythmSelection,
-    exerciseLooperSelection,
+    effectiveLooperSelection,
     explicitRange.fretboard,
     explicitRange.keyboard,
     fretboardSelection,
@@ -387,7 +397,7 @@ export function ModuleCreationList({
         const isSettingsOpen = selected && openSettingsKind === option.kind;
         const summary = getModuleCreationSummary({
           droneSelection,
-          exerciseLooperSelection,
+          exerciseLooperSelection: effectiveLooperSelection,
           fretboardSelection,
           keyboardSelection,
           kind: option.kind,
@@ -433,13 +443,14 @@ export function ModuleCreationList({
                   />
                 ) : option.kind === "exercise-looper" ? (
                   <ExerciseLooperCreationPanel
+                    canSetPartLength={canSetPartLength}
                     closeSignal={closeSignal}
-                    value={exerciseLooperSelection}
+                    value={effectiveLooperSelection}
                     onChange={setExerciseLooperSelection}
                   />
                 ) : option.kind === "rhythm" ? (
                   <RhythmCreationPanel
-                    canSetBeats={rhythmCanSetBeats}
+                    canSetBeats={canSetPartLength}
                     meter={rhythmMeter}
                     closeSignal={closeSignal}
                     value={effectiveRhythmSelection}

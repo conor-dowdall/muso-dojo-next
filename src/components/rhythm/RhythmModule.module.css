@@ -67,24 +67,6 @@
   line-height: var(--leading-tight);
 }
 
-.lengthStatus {
-  align-self: center;
-  padding-block-start: var(--space-0_5);
-  color: color-mix(
-    in srgb,
-    var(--color-hardware-display-text-soft) 68%,
-    transparent
-  );
-  font-size: var(--text-2xs);
-  font-weight: var(--font-medium);
-  line-height: var(--leading-tight);
-}
-
-.lengthStatus[data-leads] {
-  color: var(--color-hardware-display-text-soft);
-  font-weight: var(--font-bold);
-}
-
 .timekeeperRhythmButtonLabel {
   --part-module-text-icon-min-inline-size: 1.35em;
 }

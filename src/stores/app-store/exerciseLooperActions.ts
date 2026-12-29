@@ -134,6 +134,16 @@ export function createExerciseLooperActions(
         });
       }
     },
+    setExerciseLooperSetsPartLength: (sessionId, partId, moduleId, value) => {
+      const partModule = getLooper(sessionId, partId, moduleId);
+      if (!partModule) return;
+      const current = partModule.setsPartLength === true;
+      if (value !== current) {
+        get().updateExerciseLooperSettings(sessionId, partId, moduleId, {
+          setsPartLength: value || undefined,
+        });
+      }
+    },
     setExerciseLooperStart: (sessionId, partId, moduleId, value) => {
       const partModule = getLooper(sessionId, partId, moduleId);
       if (!partModule) return;

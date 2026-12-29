@@ -22,6 +22,7 @@ import { useAppStore } from "@/stores/appStore";
 import { type MusicPartConfig } from "@/types/session";
 import { getPartLeadSheetSummary } from "@/utils/music-part/partLeadSheet";
 import { PART_DURATION_CHART_BAR_UNITS } from "@/utils/music-part/partDuration";
+import { formatValueSummary } from "@/utils/valueSummary";
 import { createSessionBarPlan } from "@/utils/music-part/sessionBarPlan";
 import { getSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
 import { MusicPartView } from "./MusicPartView";
@@ -57,16 +58,9 @@ interface SessionChartBar {
   id: string;
   label: string;
   parts: SessionChartPart[];
-  /** Shown when one box stands for several bars, as in "4/4 × 2". */
-  repeatLabel?: string;
+  /** Says how long the bar is, where its time signature does not. */
+  lengthLabel?: string;
   timeSignature?: string;
-}
-
-/** Splits "4/4 × 2" into its time signature and how many bars it covers. */
-function parseMeterLabel(meterLabel = "") {
-  const [timeSignature = "", repeats] = meterLabel.split(" × ");
-
-  return { repeatLabel: repeats ? `×${repeats}` : undefined, timeSignature };
 }
 
 export function SessionView({
@@ -254,19 +248,18 @@ export function SessionChart({
     const barPlan = createSessionBarPlan(parts, backingBand);
 
     return barPlan.entries.map((bar, index) => {
-      const { repeatLabel, timeSignature } = parseMeterLabel(bar.meterLabel);
+      const { lengthLabel, timeSignature } = bar;
       // As on a lead sheet, a bar repeats its time signature only when it
       // changes. A Part's also gives its length, so that is always shown.
       const showsTimeSignature =
         barPlan.positionLabel === "Part" ||
-        timeSignature !==
-          parseMeterLabel(barPlan.entries[index - 1]?.meterLabel).timeSignature;
+        timeSignature !== barPlan.entries[index - 1]?.timeSignature;
 
       return {
-        accessibleLabel: `${barPlan.positionLabel} ${bar.accessibleLabel} of ${barPlan.totalAccessibleLabel}. ${bar.meterLabel}`,
+        accessibleLabel: `${barPlan.positionLabel} ${bar.accessibleLabel} of ${barPlan.totalAccessibleLabel}. ${formatValueSummary([timeSignature, lengthLabel])}`,
         id: bar.segments[0]?.part.id ?? bar.label,
         label: bar.accessibleLabel,
-        ...(repeatLabel ? { repeatLabel } : {}),
+        ...(lengthLabel ? { lengthLabel } : {}),
         ...(showsTimeSignature ? { timeSignature } : {}),
         parts: bar.segments.map((segment) => {
           const summary = getPartLeadSheetSummary(segment.part, backingBand);
@@ -379,7 +372,7 @@ function BandSessionView({
             className={styles.bandBar}
           >
             <ChartBoxTitle
-              details={[bar.timeSignature, bar.repeatLabel]}
+              details={[bar.timeSignature, bar.lengthLabel]}
               number={bar.label}
             />
             <div

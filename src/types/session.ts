@@ -176,6 +176,11 @@ export interface ExerciseLooperPartModuleConfig extends PartModuleBaseConfig<"ex
   metronomeEnabled?: boolean;
   octaveOffset?: number;
   pattern?: ExercisePattern;
+  /**
+   * Makes its Part last for the whole exercise, while the module is the Part's
+   * Backing Notes Source. Without it, the exercise is cut to fit the Part.
+   */
+  setsPartLength?: true;
   start?: CollectionRangeBoundary;
   subdivision?: ExerciseSubdivision;
   type: "exercise-looper";
@@ -218,6 +223,7 @@ export interface PartModuleCreationConfigByType {
   "exercise-looper": {
     audioPresetId?: AudioPresetId;
     octaveOffset?: number;
+    setsPartLength?: true;
     wood?: WoodSurfaceId;
   };
   instrument: InstrumentPartModuleCreationConfig;

@@ -29,8 +29,10 @@ export interface SessionBarPlanEntry {
   /** The drums a full bar plays throughout, when all its chords share them. */
   barRhythm?: FittedRhythm;
   label: string;
-  meterLabel: string;
+  /** Says how long the bar is, where its time signature does not. */
+  lengthLabel?: string;
   segments: readonly SessionBarPlanSegment[];
+  timeSignature: string;
 }
 
 export interface SessionBarPlan {
@@ -114,6 +116,8 @@ function getSharedBarRhythm(entry: PendingBarEntry) {
     entry.segments.every(
       ({ resolvedBand }) =>
         resolvedBand.rhythm.enabled &&
+        // An exercise can end partway through a bar, so the drums start again.
+        resolvedBand.lengthLeader !== "looper" &&
         fittedRhythmsAreEqual(resolvedBand.barRhythm, barRhythm),
     )
     ? barRhythm
@@ -122,13 +126,15 @@ function getSharedBarRhythm(entry: PendingBarEntry) {
 
 function completeBarEntry(entry: PendingBarEntry): SessionBarPlanEntry {
   const barRhythm = getSharedBarRhythm(entry);
+  const { lengthLabel, meterReadout } = entry.segments[0]!.resolvedBand;
 
   return {
     accessibleLabel: entry.accessibleLabel,
     ...(barRhythm ? { barRhythm } : {}),
     label: entry.label,
-    meterLabel: entry.segments[0]!.resolvedBand.meterReadout.title,
+    ...(lengthLabel ? { lengthLabel } : {}),
     segments: entry.segments,
+    timeSignature: meterReadout.title,
   };
 }
 

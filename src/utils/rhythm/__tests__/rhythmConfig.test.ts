@@ -10,6 +10,7 @@ import {
   fitRhythmToBeats,
   getRhythmGroupingChoiceLabel,
   getRhythmGroupingOptions,
+  formatRhythmTheoryTitle,
   getBuiltRhythmReadout,
   getRhythmTheoryReadout,
   RHYTHM_PPQ,
@@ -658,7 +659,9 @@ describe("rhythmConfig", () => {
         beats,
       );
 
-      expect(getBuiltRhythmReadout(rhythm)).toStrictEqual({ detail, title });
+      const readout = getBuiltRhythmReadout(rhythm);
+      expect(readout.detail).toBe(detail);
+      expect(formatRhythmTheoryTitle(readout)).toBe(title);
     },
   );
 });

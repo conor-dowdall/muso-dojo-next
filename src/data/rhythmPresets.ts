@@ -8,6 +8,7 @@ import {
   getBeatSubdivisionDescription,
   getBeatSubdivisionTheoryLabel,
 } from "@/data/beatSubdivisions";
+import { getMeterBeats, type RhythmMeter } from "@/utils/rhythm/meterTheory";
 
 export const RHYTHM_PPQ = 480;
 
@@ -27,10 +28,7 @@ export type PercussionSampleId =
   | "high-woodblock"
   | "low-woodblock";
 
-export interface RhythmMeter {
-  beatUnit: 4 | 8;
-  beats: number;
-}
+export { type RhythmMeter } from "@/utils/rhythm/meterTheory";
 
 export interface RhythmSwing {
   ratio: number;
@@ -112,7 +110,18 @@ export interface RhythmRecipeOption<T extends string> {
 
 export interface RhythmTheoryReadout {
   detail: string;
+  /** How many bars there are, when there is more than one. */
+  repeats?: number;
+  /** The time signature, such as "4/4". */
   title: string;
+}
+
+/** A time signature with its number of bars, such as "4/4 × 2". */
+export function formatRhythmTheoryTitle({
+  repeats,
+  title,
+}: RhythmTheoryReadout) {
+  return repeats ? `${title} × ${repeats}` : title;
 }
 
 const Q = RHYTHM_PPQ;
@@ -1036,17 +1045,14 @@ export function getRhythmTheoryReadout(
   meter: RhythmMeter,
   { grouping, timekeeper }: RhythmRecipe,
 ): RhythmTheoryReadout {
-  const groups =
-    meter.beats === 6
-      ? getRhythmBeatGroups(6, meter.beatUnit === 8 ? "auto" : grouping)
-      : getRhythmBeatGroups(meter.beats, grouping);
+  const { count, eighths } = getMeterBeats(meter);
+  if (eighths === 3) return getCompoundReadout(count);
+
+  const groups = getRhythmBeatGroups(meter.beats, grouping);
   const isCompound =
     groups.length === 2 && groups.every((group) => group === 3);
   const details = isCompound
-    ? [
-        "Compound Duple",
-        `2 Groups of 3 ${meter.beatUnit === 8 ? "Eighths" : "Quarter Notes"}`,
-      ]
+    ? ["Compound Duple", "2 Groups of 3 Quarter Notes"]
     : [
         getMeterClassLabel(meter.beats, groups),
         meter.beatUnit === 8
@@ -1093,7 +1099,7 @@ export function getBuiltRhythmReadout(
       { beats: repeatedBarBeats, beatUnit: 4 },
       { ...rhythm, grouping: "auto" },
     );
-    return { ...bar, title: `${bar.title} × 2` };
+    return { ...bar, repeats: 2 };
   }
 
   const playsTriplets =

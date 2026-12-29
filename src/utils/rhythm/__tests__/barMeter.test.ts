@@ -243,7 +243,7 @@ describe("bar time signatures", () => {
 
     expect(barPlan.layout).toBe("authored");
     expect(barPlan.entries).toHaveLength(1);
-    expect(barPlan.entries[0]!.meterLabel).toBe("7/8");
+    expect(barPlan.entries[0]!.timeSignature).toBe("7/8");
     expect(parts.map(({ durationBeats }) => durationBeats)).toEqual([
       2, 0.5, 0.5, 0.5,
     ]);

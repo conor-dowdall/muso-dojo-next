@@ -1,4 +1,5 @@
 import {
+  getExerciseBeatSeconds,
   exercisePlaybackCoordinator,
   getExercisePlaybackOwner,
   type ExercisePlaybackCoordinator,
@@ -292,8 +293,7 @@ export class BeatTransportCoordinator {
       countInBeats: active.countInBeats,
     };
     const originTime =
-      replacementTime +
-      active.countInBeats * (60 / normalizeTempo(request.tempoBpm));
+      replacementTime + active.countInBeats * getExerciseBeatSeconds(request);
 
     return this.exercise.start(nextRequest, {
       handoff: true,

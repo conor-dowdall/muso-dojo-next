@@ -425,6 +425,13 @@ export interface ExerciseLooperActions {
     moduleId: string,
     start: SettingValue<CollectionRangeBoundary>,
   ) => void;
+  /** Makes the Part last for the whole exercise, or gives its length back. */
+  setExerciseLooperSetsPartLength: (
+    sessionId: string,
+    partId: string,
+    moduleId: string,
+    setsPartLength: boolean,
+  ) => void;
   setExerciseLooperSubdivision: (
     sessionId: string,
     partId: string,

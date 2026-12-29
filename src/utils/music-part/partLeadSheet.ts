@@ -7,6 +7,7 @@ import {
   getPartDurationChartUnits,
   isPartialPartDuration,
 } from "@/utils/music-part/partDuration";
+import { formatRhythmTheoryTitle } from "@/data/rhythmPresets";
 import { formatPartLengthBeats } from "@/utils/music-part/partLength";
 import { resolvePartBackingBand } from "./resolvePartBackingBand";
 import { getValidAuthoredRomanSymbol } from "./partProgressionAnalysis";
@@ -36,7 +37,7 @@ export function getPartLeadSheetSummary(
       : `${
           part.automaticRhythm?.style === "swing" ? "Swing" : "Straight"
         } Session rhythm`;
-  const meterLabel = meterReadout.title;
+  const meterLabel = formatRhythmTheoryTitle(meterReadout);
   const meterDetail = [
     !resolvedBand.rhythm.enabled
       ? "No band rhythm"

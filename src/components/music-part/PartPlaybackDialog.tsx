@@ -161,6 +161,11 @@ function ResolvedPartPlaybackDialog({
         <DisclosureListGroup>
           <PartLengthDisclosureItem
             isOpen={isChoiceOpen("length")}
+            looperLabel={
+              part.band.backingNotes.mode === "module"
+                ? backingNotesPreview
+                : undefined
+            }
             partId={part.partId}
             rhythmLabel={
               part.band.rhythm.mode === "module" ? rhythmPreview : undefined

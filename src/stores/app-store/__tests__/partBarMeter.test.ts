@@ -63,6 +63,28 @@ describe("setPartBarMeter", () => {
     expect(getParts()[0]).not.toHaveProperty("barMeter");
   });
 
+  it("gives the length back when a Looper stops setting it", () => {
+    const store = useAppStore.getState();
+    const partId = getParts()[0]!.id;
+    store.addPartModules(sessionId, partId, [
+      { type: "exercise-looper" },
+      { settings: { beats: 3 }, type: "rhythm" },
+    ]);
+    const looperId = getParts()[0]!.modules.find(
+      ({ type }) => type === "exercise-looper",
+    )!.id;
+    const getLeader = () => resolvePartBackingBand(getParts()[0]!).lengthLeader;
+
+    expect(getLeader()).toBe("rhythm");
+    store.setPartLengthLeader(sessionId, partId, "looper");
+    expect(getLeader()).toBe("looper");
+    store.setExerciseLooperSetsPartLength(sessionId, partId, looperId, false);
+    expect(getLeader()).toBe("rhythm");
+    store.setPartLengthLeader(sessionId, partId, "looper");
+    store.setPartLengthLeader(sessionId, partId, "session");
+    expect(getLeader()).toBe("session");
+  });
+
   it("keeps a chord that shares a bar the length of its share", () => {
     const store = useAppStore.getState();
     const partId = getParts()[1]!.id;

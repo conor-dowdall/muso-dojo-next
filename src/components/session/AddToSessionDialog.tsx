@@ -505,7 +505,7 @@ export function AddToSessionDialog({
             context="session"
             instrumentCreationRangeContext={instrumentCreationRangeContext}
             onDraftChange={setModuleDraft}
-            rhythmCanSetBeats={selectedMode !== "chord-progression"}
+            canSetPartLength={selectedMode !== "chord-progression"}
             rhythmMeter={sessionMeter}
             rhythmPreferredStarterId={rhythmPreferredStarterId}
           />

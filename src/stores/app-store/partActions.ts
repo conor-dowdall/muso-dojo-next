@@ -285,17 +285,29 @@ export function createPartActions(
       if (!session || !part) return;
 
       const {
+        backingNotes,
         barRhythm,
         fillsBar,
         lengthLeader,
         rhythm,
         session: band,
       } = resolvePartBackingBand(part, session.backingBand);
-      const sourceId = rhythm.module?.id;
-      if (
-        leader === lengthLeader ||
-        (leader === "rhythm" && (!fillsBar || sourceId === undefined))
-      ) {
+      const looperId = backingNotes.module?.id;
+      const rhythmId = rhythm.module?.id;
+      const canLead = {
+        looper: fillsBar && looperId !== undefined,
+        part: true,
+        rhythm: fillsBar && rhythmId !== undefined,
+        session: true,
+      };
+      if (leader === lengthLeader || !canLead[leader]) return;
+
+      if (leader === "looper") {
+        // The exercise plays over the bars that were already there, so their
+        // time signature stays and comes back when the Looper stops leading.
+        get().updateExerciseLooperSettings(sessionId, partId, looperId!, {
+          setsPartLength: true,
+        });
         return;
       }
 
@@ -314,8 +326,19 @@ export function createPartActions(
             (currentPart) => ({
               ...currentPart,
               modules: currentPart.modules.map((partModule) => {
-                if (partModule.type !== "rhythm" || partModule.id !== sourceId)
+                if (
+                  partModule.type === "exercise-looper" &&
+                  partModule.id === looperId
+                ) {
+                  const { setsPartLength: _led, ...following } = partModule;
+                  return following;
+                }
+                if (
+                  partModule.type !== "rhythm" ||
+                  partModule.id !== rhythmId
+                ) {
                   return partModule;
+                }
 
                 const { beats: _replaced, ...following } = partModule;
                 return leader === "rhythm"

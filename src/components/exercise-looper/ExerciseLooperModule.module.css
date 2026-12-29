@@ -43,13 +43,23 @@
   gap: var(--part-module-control-gap);
 }
 
+/* Wide enough for "14 of 128 Beats", so the row keeps its width. */
+.lengthControl {
+  min-inline-size: calc(
+    var(--part-module-control-size) * 3 + var(--part-module-control-gap) * 2
+  );
+}
+
 .studyReadout {
   container-type: inline-size;
+  block-size: var(--space-20);
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding-block-end: var(--space-2);
 }
 
 .studyDisplayContent {
   display: flex;
-  grid-row: 1 / -1;
+  grid-row: 1;
   inline-size: 100%;
   min-inline-size: 0;
   align-self: stretch;

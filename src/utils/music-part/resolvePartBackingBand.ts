@@ -20,11 +20,16 @@ import { getRhythmSelectionRecipe } from "@/utils/rhythm/rhythmConfig";
 import {
   getBarMeterRhythm,
   getBarMeterTempoBeats,
+  getFeltBeatLength,
   getRhythmModuleRhythm,
 } from "@/utils/rhythm/barMeter";
 import { getSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
+import { DEFAULT_EXERCISE_SUBDIVISION } from "@/utils/exercise-looper/exerciseConfig";
+import { getExerciseBeats } from "@/utils/exercise-looper/exerciseLength";
+import { createPlayableExercise } from "@/utils/exercise-looper/exerciseSequence";
 import { getPartBandConfig, getPartBandModules } from "./partBand";
 import { normalizePartDurationInBars } from "./partDuration";
+import { formatPartLengthBeats } from "./partLength";
 
 export interface PartBackingBandInput {
   automaticRhythm?: AutomaticRhythmConfig;
@@ -32,6 +37,9 @@ export interface PartBackingBandInput {
   barMeter?: MusicPartConfig["barMeter"];
   durationInBars?: number;
   modules?: readonly PartModuleConfig[];
+  /** The Part's scale or chord, which decides how long an exercise is. */
+  noteCollectionKey?: MusicPartConfig["noteCollectionKey"];
+  rootNote?: MusicPartConfig["rootNote"];
 }
 
 interface ResolvedBackingBandLane<
@@ -43,7 +51,7 @@ interface ResolvedBackingBandLane<
 }
 
 /** Whatever sets how long a Part lasts. Everything else in it follows. */
-export type PartLengthLeader = "session" | "part" | "rhythm";
+export type PartLengthLeader = "session" | "part" | "rhythm" | "looper";
 
 export interface ResolvedPartBackingBand {
   backingNotes: ResolvedBackingBandLane<ExerciseLooperPartModuleConfig>;
@@ -52,9 +60,13 @@ export interface ResolvedPartBackingBand {
   barMeter: RhythmMeter;
   /** The Part's drums across its whole bar. */
   barRhythm: FittedRhythm;
+  /** One beat the bar is felt in, measured in beats of the tempo. */
+  beatLength: number;
   durationBeats: number;
   /** Chords sharing a bar follow it, so none of them can set its length. */
   fillsBar: boolean;
+  /** Says how long the Part is, where its time signature does not. */
+  lengthLabel?: string;
   lengthLeader: PartLengthLeader;
   /** Names the Part's time signature, whether it was chosen or built. */
   meterReadout: RhythmTheoryReadout;
@@ -63,6 +75,32 @@ export interface ResolvedPartBackingBand {
     fitted: FittedRhythm;
   };
   session: SessionBackingBandConfig;
+}
+
+/** The whole exercise, in beats, when a Looper has been asked to play it. */
+function getLeadingExerciseBeats(
+  module: ExerciseLooperPartModuleConfig | undefined,
+  { noteCollectionKey, rootNote }: PartBackingBandInput,
+) {
+  if (!module?.setsPartLength || !noteCollectionKey || !rootNote) {
+    return undefined;
+  }
+
+  const { sequence } = createPlayableExercise({
+    end: module.end,
+    noteCollectionKey,
+    octaveOffset: module.octaveOffset,
+    pattern: module.pattern,
+    rootNote,
+    start: module.start,
+  });
+
+  return (
+    getExerciseBeats(
+      sequence.steps,
+      module.subdivision ?? DEFAULT_EXERCISE_SUBDIVISION,
+    ) || undefined
+  );
 }
 
 function findSelectedModule<TModule extends PartModuleConfig>(
@@ -119,6 +157,18 @@ export function resolvePartBackingBand(
       : undefined;
   const barRhythm =
     builtRhythm ?? getBarMeterRhythm(barMeter, session.meter, drums);
+  const beatLength = getFeltBeatLength(barMeter, session.meter);
+  const exerciseBeats = fillsBar
+    ? getLeadingExerciseBeats(selectedBackingNotesModule, input)
+    : undefined;
+  const meterReadout = builtRhythm
+    ? getBuiltRhythmReadout(builtRhythm)
+    : getRhythmTheoryReadout(barMeter, barRhythm);
+  const lengthLabel = exerciseBeats
+    ? formatPartLengthBeats(exerciseBeats)
+    : meterReadout.repeats
+      ? `×${meterReadout.repeats}`
+      : undefined;
 
   return {
     backingNotes: {
@@ -133,14 +183,22 @@ export function resolvePartBackingBand(
     band,
     barMeter,
     barRhythm,
-    durationBeats: builtRhythm
-      ? builtRhythm.beats * builtRhythm.beatLength
-      : getBarMeterTempoBeats(barMeter, session.meter, input.durationInBars),
+    beatLength,
+    durationBeats: exerciseBeats
+      ? exerciseBeats * beatLength
+      : builtRhythm
+        ? builtRhythm.beats * beatLength
+        : getBarMeterTempoBeats(barMeter, session.meter, input.durationInBars),
     fillsBar,
-    lengthLeader: builtRhythm ? "rhythm" : input.barMeter ? "part" : "session",
-    meterReadout: builtRhythm
-      ? getBuiltRhythmReadout(builtRhythm)
-      : getRhythmTheoryReadout(barMeter, barRhythm),
+    ...(lengthLabel ? { lengthLabel } : {}),
+    lengthLeader: exerciseBeats
+      ? "looper"
+      : builtRhythm
+        ? "rhythm"
+        : input.barMeter
+          ? "part"
+          : "session",
+    meterReadout,
     rhythm: {
       enabled:
         band.rhythm.mode === "module" ||

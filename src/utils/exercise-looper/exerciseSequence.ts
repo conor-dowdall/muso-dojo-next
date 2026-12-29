@@ -20,6 +20,7 @@ import {
   createScaleAnchors,
 } from "./exercisePatternPositions";
 import {
+  DEFAULT_EXERCISE_OCTAVE_OFFSET,
   getCollectionPosition,
   getExerciseAnchorPositionBounds,
   getMidiForCollectionPosition,
@@ -415,4 +416,23 @@ export function getExerciseIntervalLabel(interval: number) {
             : "th";
 
   return `${resolvedInterval}${suffix}`;
+}
+
+/** An exercise as it will play: a pattern its notes cannot make is simplified. */
+export function createPlayableExercise({
+  octaveOffset = DEFAULT_EXERCISE_OCTAVE_OFFSET,
+  pattern = DEFAULT_EXERCISE_PATTERN,
+  ...range
+}: Parameters<typeof createExerciseSequence>[0]) {
+  const input = { ...range, octaveOffset };
+  const sequence = createExerciseSequence({ ...input, pattern });
+  if (sequence.supportsScaleDegreeExercises || pattern.mode === "single") {
+    return { pattern, sequence };
+  }
+
+  const singlePattern = { ...pattern, mode: "single" as const };
+  return {
+    pattern: singlePattern,
+    sequence: createExerciseSequence({ ...input, pattern: singlePattern }),
+  };
 }

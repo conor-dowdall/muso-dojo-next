@@ -4,6 +4,7 @@ import {
   type RhythmMeter,
   type RhythmRecipe,
 } from "@/data/rhythmPresets";
+import { getMeterBeats } from "@/utils/rhythm/meterTheory";
 import { isRecord } from "@/utils/session/normalizationPrimitives";
 
 export const DEFAULT_BAR_METER = {
@@ -56,20 +57,12 @@ export function formatBarMeter({ beats, beatUnit }: RhythmMeter) {
   return `${beats}/${beatUnit}`;
 }
 
-/** The beats a bar is felt in: 6/8 has two, each lasting three eighths. */
-function getFeltBeats({ beats, beatUnit }: RhythmMeter) {
-  return beatUnit === 8 && beats === 6
-    ? { count: 2, eighths: 3 }
-    : { count: beats, eighths: 8 / beatUnit };
-}
-
 /**
  * Tempo counts dotted quarters in a 6/8 Session and quarter notes in any other.
  * Eighth notes therefore keep their speed through bars that differ.
  */
 function getTempoBeatEighths(sessionMeter: RhythmMeter) {
-  const { count, eighths } = getFeltBeats(sessionMeter);
-  return count === 2 && eighths === 3 ? 3 : 2;
+  return getMeterBeats(sessionMeter).eighths === 3 ? 3 : 2;
 }
 
 /** How many of a bar's own beats a chord lasts, ignoring stored rounding. */
@@ -94,15 +87,12 @@ export function getBarMeterTempoBeats(
 }
 
 /** One felt beat of a bar, in beats of the tempo. */
-function getFeltBeatLength(meter: RhythmMeter, sessionMeter: RhythmMeter) {
-  return getFeltBeats(meter).eighths / getTempoBeatEighths(sessionMeter);
+export function getFeltBeatLength(
+  meter: RhythmMeter,
+  sessionMeter: RhythmMeter,
+) {
+  return getMeterBeats(meter).eighths / getTempoBeatEighths(sessionMeter);
 }
-
-/**
- * How far apart automatic Backing Notes are, in beats of the tempo. They play
- * every beat the bar is felt in.
- */
-export const getAutomaticNoteSpacing = getFeltBeatLength;
 
 const PATTERN_FOR_BEAT = {
   1: "1-per-beat",
@@ -118,11 +108,11 @@ export function adaptRhythmToBeat(
   drums: RhythmRecipe,
   meter: RhythmMeter,
 ): RhythmRecipe {
-  const { eighths } = getFeltBeats(meter);
+  const { eighths } = getMeterBeats(meter);
   if ((drums.beatEighths ?? 2) === eighths) return drums;
 
   return {
-    ...(eighths === 1 || eighths === 3 ? { beatEighths: eighths } : {}),
+    ...(eighths === 2 ? {} : { beatEighths: eighths }),
     // Drive plays between the beats, which is too busy between eighths.
     groove:
       drums.groove === "bluegrass" && eighths !== 2 ? "kit" : drums.groove,
@@ -130,9 +120,7 @@ export function adaptRhythmToBeat(
     timekeeper: {
       ...drums.timekeeper,
       feel: drums.timekeeper.feel === "off" ? "off" : "straight",
-      subdivision:
-        PATTERN_FOR_BEAT[eighths as keyof typeof PATTERN_FOR_BEAT] ??
-        "2-per-beat",
+      subdivision: PATTERN_FOR_BEAT[eighths],
     },
   };
 }
@@ -147,7 +135,7 @@ export function getBarMeterRhythm(
   drums: RhythmRecipe,
   durationInBars = 1,
 ): FittedRhythm {
-  const { count } = getFeltBeats(meter);
+  const { count } = getMeterBeats(meter);
   const requestedBeats = snapToWholeBeats(count * durationInBars);
   const beats = Number.isInteger(requestedBeats) ? requestedBeats : count;
 
@@ -188,6 +176,6 @@ export function countsQuarterNotes({ beatUnit }: RhythmMeter) {
 export function getBarMeterCountIn(sessionMeter: RhythmMeter, bars: number) {
   return {
     durationBeats: getBarMeterTempoBeats(sessionMeter, sessionMeter) * bars,
-    pulses: getFeltBeats(sessionMeter).count * bars,
+    pulses: getMeterBeats(sessionMeter).count * bars,
   };
 }

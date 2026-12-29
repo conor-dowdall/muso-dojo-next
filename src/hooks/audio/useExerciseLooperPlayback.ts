@@ -98,6 +98,7 @@ export function getExerciseVisualStepLeadSeconds(
 
 export function useExerciseLooperPlayback({
   audioPresetId,
+  beatLength = 1,
   id,
   metronomeEnabled,
   steps,
@@ -105,6 +106,8 @@ export function useExerciseLooperPlayback({
   tempoBpm,
 }: {
   audioPresetId?: AudioPresetId;
+  /** The beat being divided and clicked, in beats of the tempo. */
+  beatLength?: number;
   id: string;
   metronomeEnabled: boolean;
   steps: readonly ExerciseSequenceStep[];
@@ -135,6 +138,7 @@ export function useExerciseLooperPlayback({
     () =>
       createExercisePlaybackRequest({
         audioPresetId,
+        beatLength,
         countInBeats: 0 as ExerciseCountInBeats,
         id,
         metronomeEnabled,
@@ -142,7 +146,15 @@ export function useExerciseLooperPlayback({
         subdivision,
         tempoBpm,
       }),
-    [audioPresetId, id, metronomeEnabled, steps, subdivision, tempoBpm],
+    [
+      audioPresetId,
+      beatLength,
+      id,
+      metronomeEnabled,
+      steps,
+      subdivision,
+      tempoBpm,
+    ],
   );
   const events = request.events;
   const visualStepLeadSeconds = useMemo(

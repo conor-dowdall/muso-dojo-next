@@ -103,6 +103,8 @@ export function MusicPartView({
               barMeter: partSource.barMeter,
               durationInBars: partSource.durationInBars,
               modules: [...backingNotesModules, ...rhythmModules],
+              noteCollectionKey: partSource.noteCollectionKey,
+              rootNote: partSource.rootNote,
             },
             sessionBackingBand,
           )

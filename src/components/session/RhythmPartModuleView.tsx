@@ -4,33 +4,8 @@ import { useShallow } from "zustand/react/shallow";
 import { RhythmModule } from "@/components/rhythm/RhythmModule";
 import { useAppStore } from "@/stores/appStore";
 import { selectPart, selectRhythmPartModule } from "./sessionSelectors";
-import {
-  resolvePartBackingBand,
-  type ResolvedPartBackingBand,
-} from "@/utils/music-part/resolvePartBackingBand";
-
-/** How a module relates to its Part's length, in words its display can show. */
-function getRhythmModuleLength(
-  { fillsBar, lengthLeader, rhythm }: ResolvedPartBackingBand,
-  moduleId: string,
-) {
-  const isBandSource = rhythm.module?.id === moduleId;
-  const leadsPart = isBandSource && lengthLeader === "rhythm";
-
-  return {
-    // Chords sharing a bar follow it, so their drums cannot change its length.
-    canSetBeats: fillsBar || !isBandSource,
-    isBandSource,
-    leadsPart,
-    lengthStatus: !isBandSource
-      ? "Plays on Its Own"
-      : leadsPart
-        ? "Sets Part Length"
-        : fillsBar
-          ? `Follows ${lengthLeader === "part" ? "Part" : "Session"}`
-          : "Follows Bar",
-  };
-}
+import { getModuleLengthStatus } from "@/utils/music-part/partLengthStatus";
+import { resolvePartBackingBand } from "@/utils/music-part/resolvePartBackingBand";
 
 export function RhythmPartModuleView({
   isPerformanceMode = false,
@@ -54,10 +29,17 @@ export function RhythmPartModuleView({
       if (!session || !part || !rhythm) return undefined;
 
       const band = resolvePartBackingBand(part, session.backingBand);
+      const { canLeadPart, isBandSource, ...length } = getModuleLengthStatus(
+        band,
+        "rhythm",
+        moduleId,
+      );
 
       return {
         ...rhythm,
-        ...getRhythmModuleLength(band, moduleId),
+        canSetBeats: canLeadPart || !isBandSource,
+        isBandSource,
+        ...length,
         meter: band.barMeter,
         sessionMeter: band.session.meter,
         tempoBpm: session.tempoBpm ?? 80,

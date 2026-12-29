@@ -32,6 +32,8 @@ export interface ExercisePlaybackEvent {
 }
 
 export interface ExercisePlaybackRequest {
+  /** One counted or clicked beat, in beats of the tempo. */
+  beatLength?: number;
   countInBeats: ExerciseCountInBeats;
   events: readonly ExercisePlaybackEvent[];
   id: string;
@@ -152,6 +154,7 @@ export function exercisePlaybackRestartRequestsAreEqual(
   return (
     left.id === right.id &&
     left.presetId === right.presetId &&
+    (left.beatLength ?? 1) === (right.beatLength ?? 1) &&
     normalizeTempo(left.tempoBpm) === normalizeTempo(right.tempoBpm) &&
     left.events.length === right.events.length &&
     left.events.every((event, index) => {
@@ -170,6 +173,14 @@ export function exercisePlaybackRestartRequestsAreEqual(
 
 function normalizeTempo(tempoBpm: number) {
   return Math.min(300, Math.max(30, Math.round(tempoBpm)));
+}
+
+/** One counted or clicked beat, which an eighth-note bar makes shorter. */
+export function getExerciseBeatSeconds({
+  beatLength = 1,
+  tempoBpm,
+}: Pick<ExercisePlaybackRequest, "beatLength" | "tempoBpm">) {
+  return (60 / normalizeTempo(tempoBpm)) * beatLength;
 }
 
 function getCycleDuration(events: readonly ExercisePlaybackEvent[]) {
@@ -450,13 +461,13 @@ export class ExercisePlaybackCoordinator {
 
   private createClickScheduler({
     group,
-    secondsPerBeat,
+    beatSeconds,
   }: {
     group: PlaybackGroupHandle;
-    secondsPerBeat: number;
+    beatSeconds: number;
   }) {
     return this.createMetronomeScheduler({
-      events: [{ duration: secondsPerBeat, offset: 0, payload: true }],
+      events: [{ duration: beatSeconds, offset: 0, payload: true }],
       getCurrentTime: this.audioEngine.getCurrentTime,
       onSchedule: (_event, startTime) => {
         this.audioEngine.scheduleMetronomeClick({
@@ -499,7 +510,7 @@ export class ExercisePlaybackCoordinator {
     const group = this.audioEngine.createPlaybackGroup();
     const scheduler = this.createClickScheduler({
       group,
-      secondsPerBeat: provider.snapshot.secondsPerBeat,
+      beatSeconds: getExerciseBeatSeconds(provider.request),
     });
     provider.metronomeGroup = group;
     provider.metronomeScheduler = scheduler;
@@ -510,17 +521,17 @@ export class ExercisePlaybackCoordinator {
     countInBeats,
     countInStartTime,
     group,
-    secondsPerBeat,
+    beatSeconds,
     currentTime,
   }: {
     countInBeats: ExerciseCountInBeats;
     countInStartTime: number;
     group: PlaybackGroupHandle;
-    secondsPerBeat: number;
+    beatSeconds: number;
     currentTime: number;
   }) {
     scheduleCountInClicks(this.audioEngine, {
-      durationSeconds: countInBeats * secondsPerBeat,
+      durationSeconds: countInBeats * beatSeconds,
       group,
       minimumStartTime: currentTime + AUDIO_SCHEDULER_MINIMUM_LEAD_SECONDS,
       pulses: countInBeats,
@@ -605,13 +616,13 @@ export class ExercisePlaybackCoordinator {
     }
 
     const secondsPerBeat = 60 / normalizeTempo(request.tempoBpm);
+    const beatSeconds = getExerciseBeatSeconds(request);
+    const countInSeconds = request.countInBeats * beatSeconds;
     const countInStartTime =
       options.originTime === undefined
         ? currentTime + AUDIO_PLAYBACK_START_LEAD_SECONDS
-        : options.originTime - request.countInBeats * secondsPerBeat;
-    const originTime =
-      options.originTime ??
-      countInStartTime + request.countInBeats * secondsPerBeat;
+        : options.originTime - countInSeconds;
+    const originTime = options.originTime ?? countInStartTime + countInSeconds;
     const replacementTime =
       options.replacementTime ??
       (request.countInBeats > 0 ? countInStartTime : originTime);
@@ -657,7 +668,7 @@ export class ExercisePlaybackCoordinator {
         countInStartTime,
         currentTime,
         group: countInGroup,
-        secondsPerBeat,
+        beatSeconds,
       });
     }
     noteScheduler.start(originTime);

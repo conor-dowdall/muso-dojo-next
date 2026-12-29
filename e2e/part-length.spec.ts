@@ -56,3 +56,37 @@ test("builds a beat that sets its Part's length, then hands it back", async ({
   await playback.getByRole("button", { name: "Close", exact: true }).click();
   await expect(theory).toHaveAccessibleName(/4\/4.*Follows Session/);
 });
+
+test("plays a whole scale instead of cutting it off", async ({ page }) => {
+  await page.goto("/dojo");
+  await page
+    .getByRole("button", { name: "Add to session", exact: true })
+    .click();
+  await page.getByRole("button", { name: /^(Add|Remove|Use) Looper/ }).click();
+  await page.getByRole("button", { name: "Add Part", exact: true }).click();
+
+  const length = page.getByLabel(/^Exercise length: /);
+  const wholeExercise = page.getByRole("button", {
+    name: "Play the whole exercise in this Part",
+  });
+  await expect(length).toHaveText(/^4 of \d+ Beats$/);
+  const beats = /of (\d+)/.exec((await length.textContent()) ?? "")![1];
+
+  await wholeExercise.click();
+  await expect(length).toHaveText(`${beats} Beats`);
+  await expect(page.getByText("Sets Part Length")).toBeVisible();
+  await page
+    .getByRole("button", {
+      name: new RegExp(`Current Part length: ${beats} Beats`),
+    })
+    .click();
+  await expect(
+    page.getByRole("button", {
+      name: `Part Length. Current: ${beats} Beats, set by Looper 1`,
+    }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
+  await wholeExercise.click();
+  await expect(length).toHaveText(`4 of ${beats} Beats`);
+});

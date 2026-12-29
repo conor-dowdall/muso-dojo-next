@@ -11,6 +11,7 @@ import {
   Plus,
   Spline,
   Split,
+  Timer,
 } from "lucide-react";
 import { PartModuleControlButton } from "@/components/part-module/PartModuleControlButton";
 import controlStyles from "@/components/part-module/PartModuleControls.module.css";
@@ -18,10 +19,11 @@ import { TactileControlGroup } from "@/components/ui/tactile-control-group/Tacti
 import { type ExerciseSubdivision } from "@/types/session";
 import { getExerciseDegreeOptions } from "@/utils/exercise-looper/exerciseConfig";
 import {
-  exerciseSubdivisionChoices,
-  getExerciseSubdivisionAriaLabel,
-  getExerciseSubdivisionLabel,
-} from "@/utils/exercise-looper/exerciseRhythm";
+  beatSubdivisionOptions,
+  getBeatSubdivisionDensityLabel,
+  getBeatSubdivisionNoteLabel,
+} from "@/data/beatSubdivisions";
+import { type BeatEighths } from "@/utils/rhythm/meterTheory";
 import {
   getExerciseIntervalLabel,
   type ExerciseNotePlayback,
@@ -74,10 +76,20 @@ function ExerciseStudyNotePairs({
   );
 }
 
-function ExerciseStudyReadout({ display }: { display: ExerciseStudyDisplay }) {
+function ExerciseStudyReadout({
+  display,
+  leadsPart,
+  lengthStatus,
+}: {
+  display: ExerciseStudyDisplay;
+  leadsPart: boolean;
+  lengthStatus?: string;
+}) {
   return (
     <output
-      aria-label={getStudyDisplayAriaLabel(display)}
+      aria-label={[getStudyDisplayAriaLabel(display), lengthStatus]
+        .filter(Boolean)
+        .join(". ")}
       aria-live="off"
       className={`${controlStyles.moduleReadoutPanel} ${styles.studyReadout}`}
     >
@@ -99,6 +111,14 @@ function ExerciseStudyReadout({ display }: { display: ExerciseStudyDisplay }) {
           notes={display.notes}
         />
       </span>
+      {lengthStatus ? (
+        <span
+          className={controlStyles.moduleLengthStatus}
+          data-leads={leadsPart || undefined}
+        >
+          {lengthStatus}
+        </span>
+      ) : null}
     </output>
   );
 }
@@ -158,7 +178,12 @@ const notePlaybackChoices = [
 }[];
 
 export function ExercisePatternControls({
+  beatEighths,
+  leadsPart,
+  lengthLabel,
+  lengthStatus,
   onChange,
+  onSetsPartLengthChange,
   onSubdivisionChange,
   pattern,
   studyDisplay,
@@ -166,7 +191,14 @@ export function ExercisePatternControls({
   supportsScaleDegreeExercises,
   supportsTertianExercises,
 }: {
+  /** The beat being divided, in eighths, which decides what notes these are. */
+  beatEighths: BeatEighths;
+  leadsPart: boolean;
+  /** How much of the exercise the Part plays, such as "4 of 14 Beats". */
+  lengthLabel: string;
+  lengthStatus?: string;
   onChange?: (pattern: ExercisePattern) => void;
+  onSetsPartLengthChange?: (setsPartLength: boolean) => void;
   onSubdivisionChange?: (subdivision: ExerciseSubdivision) => void;
   pattern: ExercisePattern;
   studyDisplay: ExerciseStudyDisplay;
@@ -221,8 +253,8 @@ export function ExercisePatternControls({
     (pattern.mode === "extension" && !supportsTertianExercises);
   const noteDirectionUnavailable =
     pattern.notePlayback === "together" || fineTuneUnavailable;
-  const rhythmLabel = getExerciseSubdivisionLabel(subdivision);
-  const rhythmAriaLabel = getExerciseSubdivisionAriaLabel(subdivision);
+  const rhythmLabel = getBeatSubdivisionNoteLabel(subdivision, beatEighths);
+  const rhythmAriaLabel = `${rhythmLabel}, ${getBeatSubdivisionDensityLabel(subdivision)}`;
 
   useEffect(() => {
     if (modeFeedbackVersion === 0) {
@@ -330,23 +362,45 @@ export function ExercisePatternControls({
           readout={rhythmLabel}
           readoutAriaLabel={`Subdivision: ${rhythmAriaLabel}`}
         >
-          {exerciseSubdivisionChoices.map((choice) => (
+          {beatSubdivisionOptions.map((choice) => (
             <PartModuleControlButton
-              key={choice.subdivision}
-              aria-label={`${choice.label}: ${choice.noteLabel}`}
+              key={choice.key}
+              aria-label={`${choice.controlLabel}: ${getBeatSubdivisionNoteLabel(choice.key, beatEighths)}`}
               icon={
                 <span
                   aria-hidden="true"
                   className={controlStyles.controlSymbolLabel}
                 >
-                  {choice.text}
+                  {choice.countPerBeat}
                 </span>
               }
-              onPress={() => onSubdivisionChange?.(choice.subdivision)}
-              selected={subdivision === choice.subdivision}
+              onPress={() => onSubdivisionChange?.(choice.key)}
+              selected={subdivision === choice.key}
               unavailable={!onSubdivisionChange}
             />
           ))}
+        </TactileControlGroup>
+      </div>
+
+      <div
+        aria-label="Exercise length"
+        className={controlStyles.groupRow}
+        role="group"
+      >
+        <TactileControlGroup
+          aria-label="Length"
+          className={`${controlStyles.controlGroup} ${styles.lengthControl}`}
+          controlsClassName={controlStyles.buttonGroup}
+          readout={lengthLabel}
+          readoutAriaLabel={`Exercise length: ${lengthLabel}`}
+        >
+          <PartModuleControlButton
+            aria-label="Play the whole exercise in this Part"
+            icon={<Timer />}
+            onPress={() => onSetsPartLengthChange?.(!leadsPart)}
+            selected={leadsPart}
+            unavailable={!onSetsPartLengthChange}
+          />
         </TactileControlGroup>
       </div>
 
@@ -470,7 +524,11 @@ export function ExercisePatternControls({
           </TactileControlGroup>
         </div>
 
-        <ExerciseStudyReadout display={studyDisplay} />
+        <ExerciseStudyReadout
+          display={studyDisplay}
+          leadsPart={leadsPart}
+          lengthStatus={lengthStatus}
+        />
       </div>
     </div>
   );

@@ -1,9 +1,5 @@
 import { getDefaultAudioPresetId, isAudioPresetId } from "@/audio/presets";
 import {
-  beatSubdivisionKeys,
-  getBeatSubdivisionStep,
-} from "@musodojo/music-theory-data";
-import {
   DEFAULT_WOOD_SURFACE_ID,
   normalizeWoodSurfaceId,
 } from "@/data/woodSurfaces";
@@ -55,13 +51,6 @@ export const EXERCISE_INTERVAL_DEGREES = Array.from(
   (_, index) => index + EXERCISE_INTERVAL_MIN,
 );
 export const EXERCISE_EXTENSION_DEGREES = [5, 7, 9, 11, 13] as const;
-
-export const exerciseSubdivisionBeats = Object.fromEntries(
-  beatSubdivisionKeys.map((key) => {
-    const step = getBeatSubdivisionStep(key);
-    return [key, step.numerator / step.denominator];
-  }),
-) as Record<ExerciseSubdivision, number>;
 
 function isExerciseScaleDirection(
   value: unknown,

@@ -101,6 +101,7 @@ export function createDefaultPartModuleConfig<T extends PartModuleType>(
         ...(request.settings?.octaveOffset !== undefined
           ? { octaveOffset: request.settings.octaveOffset }
           : {}),
+        ...(request.settings?.setsPartLength ? { setsPartLength: true } : {}),
         ...(request.settings?.wood ? { wood: request.settings.wood } : {}),
       } satisfies ExerciseLooperPartModuleConfig;
     }

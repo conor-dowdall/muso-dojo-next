@@ -1,15 +1,8 @@
 import {
   DEFAULT_EXERCISE_METRONOME_ENABLED,
-  DEFAULT_EXERCISE_OCTAVE_OFFSET,
-  DEFAULT_EXERCISE_PATTERN,
-  DEFAULT_EXERCISE_START,
   DEFAULT_EXERCISE_SUBDIVISION,
-  exercisePatternsAreEqual,
 } from "@/utils/exercise-looper/exerciseConfig";
-import {
-  createExerciseSequence,
-  type ExercisePattern,
-} from "@/utils/exercise-looper/exerciseSequence";
+import { createPlayableExercise } from "@/utils/exercise-looper/exerciseSequence";
 import {
   resolvePartBackingBand,
   type ResolvedPartBackingBand,
@@ -20,10 +13,7 @@ import {
   fittedRhythmsAreEqual,
   type FittedRhythm,
 } from "@/data/rhythmPresets";
-import {
-  getAutomaticNoteSpacing,
-  getBarMeterCountIn,
-} from "@/utils/rhythm/barMeter";
+import { getBarMeterCountIn } from "@/utils/rhythm/barMeter";
 import {
   type ExerciseLooperPartModuleConfig,
   type MusicPartConfig,
@@ -141,76 +131,37 @@ export interface PartSequenceStartOptions {
   countIn: BeatTransportCountIn;
 }
 
-function getEffectiveExercisePattern({
-  end,
-  noteCollectionKey,
-  octaveOffset = DEFAULT_EXERCISE_OCTAVE_OFFSET,
-  pattern = DEFAULT_EXERCISE_PATTERN,
-  rootNote,
-  start = DEFAULT_EXERCISE_START,
-}: {
-  end: ExerciseLooperPartModuleConfig["end"];
-  noteCollectionKey: MusicPartConfig["noteCollectionKey"];
-  octaveOffset: ExerciseLooperPartModuleConfig["octaveOffset"];
-  pattern: ExercisePattern;
-  rootNote: MusicPartConfig["rootNote"];
-  start: ExerciseLooperPartModuleConfig["start"];
-}) {
-  const requestedSequence = createExerciseSequence({
-    end,
-    noteCollectionKey,
-    octaveOffset,
-    pattern,
-    rootNote,
-    start,
-  });
-  const effectivePattern =
-    requestedSequence.supportsScaleDegreeExercises || pattern.mode === "single"
-      ? pattern
-      : { ...pattern, mode: "single" as const };
-
-  return exercisePatternsAreEqual(effectivePattern, pattern)
-    ? requestedSequence
-    : createExerciseSequence({
-        end,
-        noteCollectionKey,
-        octaveOffset,
-        pattern: effectivePattern,
-        rootNote,
-        start,
-      });
-}
-
 function createExerciseRequest({
   automaticLooper,
-  metronomeEnabled,
   module,
-  noteSpacing,
   part,
+  resolvedBand,
   tempoBpm,
 }: {
   automaticLooper?: SessionBackingBandConfig["looper"];
-  metronomeEnabled: boolean;
   module: ExerciseLooperPartModuleConfig | undefined;
-  noteSpacing?: number;
   part: MusicPartConfig;
+  resolvedBand: ResolvedPartBackingBand;
   tempoBpm: number;
 }) {
-  const sequence = getEffectiveExercisePattern({
+  const { beatLength, durationBeats, lengthLeader } = resolvedBand;
+  const { sequence } = createPlayableExercise({
     end: module?.end,
     noteCollectionKey: part.noteCollectionKey,
     octaveOffset: module?.octaveOffset ?? automaticLooper?.octaveOffset,
-    pattern: module?.pattern ?? DEFAULT_EXERCISE_PATTERN,
+    pattern: module?.pattern,
     rootNote: part.rootNote,
     start: module?.start,
   });
   const request = createExercisePlaybackRequest({
     audioPresetId: module?.audioPresetId ?? automaticLooper?.audioPresetId,
+    beatLength,
     countInBeats: 0,
     id: module?.id ?? `${PART_SEQUENCE_DEFAULT_EXERCISE_ID_PREFIX}:${part.id}`,
-    metronomeEnabled,
+    ...(lengthLeader === "looper" ? { lengthBeats: durationBeats } : {}),
+    metronomeEnabled:
+      module?.metronomeEnabled ?? DEFAULT_EXERCISE_METRONOME_ENABLED,
     steps: sequence.steps,
-    noteSpacing,
     subdivision: module?.subdivision ?? DEFAULT_EXERCISE_SUBDIVISION,
     tempoBpm,
   });
@@ -229,27 +180,12 @@ function createExerciseRequestsForPart(
     return [];
   }
 
-  const selectedModule = resolvedBand.backingNotes.module;
-  if (!selectedModule) {
-    const request = createExerciseRequest({
-      automaticLooper: resolvedBand.session.looper,
-      metronomeEnabled: DEFAULT_EXERCISE_METRONOME_ENABLED,
-      module: undefined,
-      noteSpacing: getAutomaticNoteSpacing(
-        resolvedBand.barMeter,
-        resolvedBand.session.meter,
-      ),
-      part,
-      tempoBpm,
-    });
-    return request ? [request] : [];
-  }
-
+  const { module } = resolvedBand.backingNotes;
   const request = createExerciseRequest({
-    metronomeEnabled:
-      selectedModule.metronomeEnabled ?? DEFAULT_EXERCISE_METRONOME_ENABLED,
-    module: selectedModule,
+    ...(module ? {} : { automaticLooper: resolvedBand.session.looper }),
+    module,
     part,
+    resolvedBand,
     tempoBpm,
   });
 

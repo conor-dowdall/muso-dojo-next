@@ -16,6 +16,7 @@ import {
   getRhythmGroupingChoiceLabel,
   getRhythmGroupingOptions,
   getRhythmTheoryReadout,
+  formatRhythmTheoryTitle,
   getBuiltRhythmReadout,
   getRhythmTimekeeperRhythmReadoutLabel,
   RHYTHM_MAX_BEATS,
@@ -136,8 +137,9 @@ export function RhythmModule({
     beats === undefined
       ? getRhythmTheoryReadout(meter, played)
       : getBuiltRhythmReadout(played);
+  const rhythmTheoryTitle = formatRhythmTheoryTitle(rhythmTheoryReadout);
   const rhythmTheoryAriaLabel = [
-    `Rhythm theory: ${rhythmTheoryReadout.title}`,
+    `Rhythm theory: ${rhythmTheoryTitle}`,
     rhythmTheoryReadout.detail,
     lengthStatus,
   ]
@@ -490,7 +492,7 @@ export function RhythmModule({
               <span
                 className={`${controlStyles.moduleReadoutPanelPrimary} ${styles.theoryReadoutTitle}`}
               >
-                {rhythmTheoryReadout.title}
+                {rhythmTheoryTitle}
               </span>
               {rhythmTheoryReadout.detail ? (
                 <span
@@ -501,7 +503,7 @@ export function RhythmModule({
               ) : null}
               {lengthStatus ? (
                 <span
-                  className={`${controlStyles.moduleReadoutPanelSecondary} ${styles.lengthStatus}`}
+                  className={controlStyles.moduleLengthStatus}
                   data-leads={leadsPart || undefined}
                 >
                   {lengthStatus}

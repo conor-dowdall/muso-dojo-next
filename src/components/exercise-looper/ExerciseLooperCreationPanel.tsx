@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { WoodSurfaceDisclosureItem } from "@/components/appearance/WoodSurfaceChoiceList";
 import {
   DisclosureList,
+  DisclosureListChoice,
+  DisclosureListItem,
   useDisclosureList,
 } from "@/components/ui/disclosure-list/DisclosureList";
 import {
@@ -19,10 +21,12 @@ import {
 } from "./ExerciseVoiceDisclosureItems";
 import styles from "@/components/part-module-creation/PartModuleCreationDialog.module.css";
 
-type ExerciseLooperCreationChoice = "octave" | "sound" | "wood";
+type ExerciseLooperCreationChoice = "length" | "octave" | "sound" | "wood";
 
 interface ExerciseLooperCreationPanelProps {
   ariaLabel?: string;
+  /** For a Part whose length a module can set. */
+  canSetPartLength?: boolean;
   closeSignal?: number;
   onChange: (value: ExerciseLooperModuleCreationDefault) => void;
   value: ExerciseLooperModuleCreationDefault;
@@ -30,6 +34,7 @@ interface ExerciseLooperCreationPanelProps {
 
 export function ExerciseLooperCreationPanel({
   ariaLabel = "Looper settings",
+  canSetPartLength = false,
   closeSignal,
   onChange,
   value,
@@ -40,6 +45,8 @@ export function ExerciseLooperCreationPanel({
   const audioPresetId =
     value.audioPresetId ?? getDefaultAudioPresetId("exercise");
   const wood = value.wood ?? DEFAULT_WOOD_SURFACE_ID;
+
+  const lengthLabel = value.setsPartLength ? "Whole Exercise" : "Same as Part";
 
   useEffect(() => {
     closeAll();
@@ -75,6 +82,34 @@ export function ExerciseLooperCreationPanel({
           onChange={handleOctaveOffsetChange}
           onToggle={() => toggleChoice("octave")}
         />
+
+        {canSetPartLength ? (
+          <DisclosureListItem
+            ariaLabel={`Length. Current: ${lengthLabel}`}
+            isOpen={openChoice === "length"}
+            label="Length"
+            panelVariant="menu"
+            preview={lengthLabel}
+            onToggle={() => toggleChoice("length")}
+          >
+            <DisclosureList density="compact">
+              <DisclosureListChoice
+                label="Same as Part"
+                selected={!value.setsPartLength}
+                subtitle="Cuts the Exercise to Fit"
+                onClick={() =>
+                  onChange({ ...value, setsPartLength: undefined })
+                }
+              />
+              <DisclosureListChoice
+                label="Whole Exercise"
+                selected={value.setsPartLength === true}
+                subtitle="Sets Part Length"
+                onClick={() => onChange({ ...value, setsPartLength: true })}
+              />
+            </DisclosureList>
+          </DisclosureListItem>
+        ) : null}
 
         <WoodSurfaceDisclosureItem
           isOpen={openChoice === "wood"}

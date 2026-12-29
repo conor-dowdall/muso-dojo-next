@@ -169,6 +169,7 @@ export function normalizePartModuleConfig(
         countInBeats !== DEFAULT_EXERCISE_COUNT_IN_BEATS
           ? { countInBeats }
           : {}),
+        ...(value.setsPartLength === true ? { setsPartLength: true } : {}),
         ...(end && !boundariesAreEqual(end, DEFAULT_EXERCISE_END)
           ? { end }
           : {}),

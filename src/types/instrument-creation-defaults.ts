@@ -41,6 +41,8 @@ export interface DroneModuleCreationDefault {
 export interface ExerciseLooperModuleCreationDefault {
   audioPresetId?: AudioPresetId;
   octaveOffset?: number;
+  /** Plays the whole exercise, for the module being added. Never remembered. */
+  setsPartLength?: true;
   wood?: WoodSurfaceId;
 }
 
