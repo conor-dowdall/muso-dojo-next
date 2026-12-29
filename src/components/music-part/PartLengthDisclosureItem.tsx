@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Timer } from "lucide-react";
 import { BarMeterPicker } from "@/components/rhythm/BarMeterPicker";
-import { getRhythmBeatsLabel } from "@/components/rhythm/rhythmRecipeControls";
+import { getRhythmLengthLabel } from "@/components/rhythm/rhythmRecipeControls";
 import {
   DisclosureList,
   DisclosureListChoice,
@@ -85,7 +85,10 @@ export function PartLengthDisclosureItem({
             selectedPreviewKind="current"
             subtitle={
               lengthLeader === "rhythm"
-                ? getRhythmBeatsLabel(band.barRhythm.beats)
+                ? getRhythmLengthLabel({
+                    beatEighths: band.rhythm.module?.beatEighths,
+                    beats: band.barRhythm.beats,
+                  })
                 : "Its Own Number of Beats"
             }
             onClick={() => setLeader(sessionId, partId, "rhythm")}

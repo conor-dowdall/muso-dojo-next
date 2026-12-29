@@ -1,0 +1,5 @@
+.lines {
+  display: grid;
+  justify-items: center;
+  row-gap: var(--space-0_5);
+}

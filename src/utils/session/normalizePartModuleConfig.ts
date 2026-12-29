@@ -46,7 +46,7 @@ import {
   normalizeExerciseWood,
 } from "@/utils/exercise-looper/exerciseConfig";
 import {
-  normalizeRhythmBeats,
+  normalizeRhythmLength,
   normalizeRhythmSelection,
 } from "@/utils/rhythm/rhythmConfig";
 
@@ -206,12 +206,11 @@ export function normalizePartModuleConfig(
       } satisfies InstrumentPartModuleConfig;
     }
     case "rhythm": {
-      const beats = normalizeRhythmBeats(value.beats);
       const wood = normalizeRhythmWood(value.wood);
 
       return {
         id: normalizeId(value.id, `module-${index + 1}`),
-        ...(beats !== undefined ? { beats } : {}),
+        ...normalizeRhythmLength(value),
         rhythm: normalizeRhythmSelection(value.rhythm),
         type: value.type,
         ...(wood ? { wood } : {}),

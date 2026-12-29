@@ -16,6 +16,7 @@ import {
 } from "./rhythmRecipeControls";
 
 interface RhythmPresetDisclosureItemProps {
+  disabled?: boolean;
   icon?: ReactNode;
   isOpen: boolean;
   /** A drum module's own number of beats. */
@@ -33,6 +34,7 @@ interface RhythmPresetDisclosureItemProps {
 export function RhythmPresetDisclosureItem({
   beats,
   canSetBeats = false,
+  disabled,
   icon,
   isOpen,
   onChange,
@@ -57,6 +59,7 @@ export function RhythmPresetDisclosureItem({
   return (
     <DisclosureListItem
       ariaLabel={`Rhythm preset. Current: ${presetLabel}`}
+      disabled={disabled}
       icon={icon}
       isOpen={isOpen}
       label="Preset"

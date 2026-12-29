@@ -20,19 +20,26 @@ import {
   getRhythmGroupingOptions,
   getRhythmGrooveOptionLabel,
   getRhythmTimekeeperRhythmReadoutLabel,
-  RHYTHM_MAX_BEATS,
+  getRhythmMaxBeats,
+  RHYTHM_MAX_EIGHTH_BEATS,
   type RhythmMeter,
 } from "@/data/rhythmPresets";
 import { type RhythmModuleCreationDefault } from "@/types/instrument-creation-defaults";
 import {
   adaptRhythmToBeat,
-  countsQuarterNotes,
+  convertRhythmBeats,
+  createRhythmLength,
+  getLongBeatEighths,
+  getModuleBeatEighths,
   getRhythmModuleRhythm,
 } from "@/utils/rhythm/barMeter";
+import { getNoteValueLabel } from "@/utils/rhythm/meterTheory";
 import {
   DEFAULT_RHYTHM_SELECTION,
   getRhythmSelectionRecipe,
   getRhythmTimekeeperOptionLabel,
+  withRhythmLength,
+  type RhythmLength,
   type RhythmRecipe,
   type RhythmTimekeeperSound,
 } from "@/utils/rhythm/rhythmConfig";
@@ -42,6 +49,7 @@ import {
   getRecipeWithTimekeeper,
   getRhythmBeatsLabel,
   getRhythmGroupingControlLabel,
+  getRhythmLengthLabel,
   isRhythmGrooveChoiceAvailable,
   isRhythmTimekeeperSubdivisionChoiceAvailable,
   rhythmGrooveChoices,
@@ -49,11 +57,13 @@ import {
   rhythmTimekeeperSoundChoices,
   rhythmTimekeeperStraightSubdivisionChoices,
 } from "./rhythmRecipeControls";
+import { beatChoices } from "./beatChoices";
+import { RhythmGroupingText } from "./RhythmGroupingText";
 import { RhythmPresetDisclosureItem } from "./RhythmPresetDisclosureItem";
 import styles from "./RhythmCreationPanel.module.css";
 
-const beatChoices = Array.from(
-  { length: RHYTHM_MAX_BEATS },
+const beatCounts = Array.from(
+  { length: RHYTHM_MAX_EIGHTH_BEATS },
   (_, index) => index + 1,
 );
 
@@ -93,11 +103,20 @@ export function RhythmCreationPanel({
     | "wood"
   >(null);
   const rhythm = value.rhythm ?? DEFAULT_RHYTHM_SELECTION;
-  const recipe = adaptRhythmToBeat(getRhythmSelectionRecipe(rhythm), meter);
-  const beats = canSetBeats ? value.beats : undefined;
-  const played = getRhythmModuleRhythm(meter, meter, recipe, beats);
+  const { beatEighths, beats } = canSetBeats ? value : {};
+  const countedEighths = getModuleBeatEighths(meter, { beatEighths });
+  const recipe = adaptRhythmToBeat(
+    getRhythmSelectionRecipe(rhythm),
+    countedEighths,
+  );
+  const played = getRhythmModuleRhythm(meter, meter, recipe, {
+    beatEighths,
+    beats,
+  });
   const beatsLabel =
-    beats === undefined ? "Same as Part" : getRhythmBeatsLabel(beats);
+    beats === undefined
+      ? "Same as Part"
+      : getRhythmLengthLabel({ beatEighths, beats });
   const groupingChoices = getRhythmGroupingOptions(played.beats);
   const groupingLabel = getRhythmGroupingChoiceLabel(
     played.beats,
@@ -110,12 +129,19 @@ export function RhythmCreationPanel({
     ? "Off"
     : getRhythmTimekeeperOptionLabel("sound", recipe.timekeeper);
   const subdivisionLabel = getRhythmTimekeeperRhythmReadoutLabel(recipe);
-  const updateRecipe = (nextRecipe: RhythmRecipe, nextBeats = value.beats) => {
+  const updateRecipe = (nextRecipe: RhythmRecipe, nextBeats?: number) => {
     onChange({
-      ...value,
-      beats: nextBeats,
+      ...(nextBeats === undefined
+        ? value
+        : withRhythmLength(
+            value,
+            createRhythmLength(nextBeats, countedEighths, meter),
+          )),
       rhythm: { recipe: nextRecipe, source: "recipe" },
     });
+  };
+  const setLength = (length: RhythmLength | undefined) => {
+    onChange(withRhythmLength(value, length));
   };
 
   useEffect(() => {
@@ -155,10 +181,12 @@ export function RhythmCreationPanel({
   return (
     <section className={creationStyles.section} aria-label={ariaLabel}>
       <DisclosureList>
-        {countsQuarterNotes(meter) ? (
+        {canSetBeats || countedEighths === 2 ? (
           <RhythmPresetDisclosureItem
             beats={beats}
             canSetBeats={canSetBeats}
+            // Presets are for quarter notes. The row stays, so none move.
+            disabled={countedEighths !== 2}
             isOpen={isChoiceOpen("preset")}
             recipe={recipe}
             onChange={updateRecipe}
@@ -186,9 +214,32 @@ export function RhythmCreationPanel({
                 label="Same as Part"
                 presentation="tile"
                 selected={beats === undefined}
-                onClick={() => onChange({ ...value, beats: undefined })}
+                onClick={() => setLength(undefined)}
               />
-              {beatChoices.map((choice) => (
+              {([getLongBeatEighths(meter), 1] as const).map((eighths) => (
+                <OptionButton
+                  key={beatChoices[eighths].name}
+                  aria-label={`Count ${getNoteValueLabel(1, eighths).toLowerCase()}`}
+                  className={`${choiceGridStyles.tokenChoice} ${styles.beatChoice}`}
+                  label={beatChoices[eighths].name}
+                  presentation="tile"
+                  selected={beats !== undefined && countedEighths === eighths}
+                  onClick={() =>
+                    setLength(
+                      createRhythmLength(
+                        convertRhythmBeats(
+                          played.beats,
+                          countedEighths,
+                          eighths,
+                        ),
+                        eighths,
+                        meter,
+                      ),
+                    )
+                  }
+                />
+              ))}
+              {beatCounts.map((choice) => (
                 <OptionButton
                   key={choice}
                   aria-label={`Use ${getRhythmBeatsLabel(choice).toLowerCase()}`}
@@ -196,7 +247,10 @@ export function RhythmCreationPanel({
                   label={choice}
                   presentation="tile"
                   selected={beats === choice}
-                  onClick={() => onChange({ ...value, beats: choice })}
+                  disabled={choice > getRhythmMaxBeats(countedEighths)}
+                  onClick={() =>
+                    setLength(createRhythmLength(choice, countedEighths, meter))
+                  }
                 />
               ))}
             </div>
@@ -224,8 +278,15 @@ export function RhythmCreationPanel({
                     played.beats,
                     grouping,
                   )}
-                  className={choiceGridStyles.tokenChoice}
-                  label={getRhythmGroupingChoiceLabel(played.beats, grouping)}
+                  className={`${choiceGridStyles.tokenChoice} ${styles.variationChoice}`}
+                  label={
+                    <RhythmGroupingText
+                      label={getRhythmGroupingChoiceLabel(
+                        played.beats,
+                        grouping,
+                      )}
+                    />
+                  }
                   presentation="tile"
                   selected={played.grouping === grouping}
                   onClick={() =>

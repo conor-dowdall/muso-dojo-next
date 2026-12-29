@@ -4,7 +4,6 @@ import { useShallow } from "zustand/react/shallow";
 import { ExerciseLooperModule } from "@/components/exercise-looper/ExerciseLooperModule";
 import { useAppStore } from "@/stores/appStore";
 import { selectExerciseLooperPartModule, selectPart } from "./sessionSelectors";
-import { getMeterBeats } from "@/utils/rhythm/meterTheory";
 import { getModuleLengthStatus } from "@/utils/music-part/partLengthStatus";
 import { resolvePartBackingBand } from "@/utils/music-part/resolvePartBackingBand";
 
@@ -38,7 +37,7 @@ export function ExerciseLooperPartModuleView({
       return {
         ...looper,
         ...getModuleLengthStatus(band, "looper", moduleId),
-        beatEighths: getMeterBeats(band.barMeter).eighths,
+        beatEighths: band.beatEighths,
         beatLength: band.beatLength,
         noteCollectionKey: part.noteCollectionKey,
         partBeats: band.durationBeats / band.beatLength,

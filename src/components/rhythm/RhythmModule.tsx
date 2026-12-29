@@ -7,7 +7,6 @@ import { PartModuleControlButton } from "@/components/part-module/PartModuleCont
 import controlStyles from "@/components/part-module/PartModuleControls.module.css";
 import { PartModuleFrame } from "@/components/part-module/PartModuleFrame";
 import { PartModuleHeaderActions } from "@/components/part-module/PartModuleHeaderActions";
-import { PartModuleBandSourceIndicator } from "@/components/part-module/PartModuleBandSource";
 import { OverflowMenuButton } from "@/components/ui/object-menu";
 import { TactileControlGroup } from "@/components/ui/tactile-control-group/TactileControlGroup";
 import { useRhythmPlayback } from "@/hooks/audio/useRhythmPlayback";
@@ -19,7 +18,7 @@ import {
   formatRhythmTheoryTitle,
   getBuiltRhythmReadout,
   getRhythmTimekeeperRhythmReadoutLabel,
-  RHYTHM_MAX_BEATS,
+  getRhythmMaxBeats,
   RHYTHM_MIN_BEATS,
   type RhythmMeter,
 } from "@/data/rhythmPresets";
@@ -30,15 +29,24 @@ import {
 } from "@/data/woodSurfaces";
 import {
   adaptRhythmToBeat,
+  convertRhythmBeats,
+  createRhythmLength,
   DEFAULT_BAR_METER,
+  getLongBeatEighths,
+  getModuleBeatEighths,
   getRhythmModuleRhythm,
 } from "@/utils/rhythm/barMeter";
+import {
+  getNoteValueLabel,
+  type BeatEighths,
+} from "@/utils/rhythm/meterTheory";
 import { DISPLAY_VALUE_SEPARATOR } from "@/utils/valueSummary";
 import {
   getRhythmSelectionRecipe,
   getRhythmTimekeeperOptionLabel,
   type RhythmGroove,
   type RhythmGrouping,
+  type RhythmLength,
   type RhythmRecipe,
   type RhythmSelection,
   type RhythmTimekeeperSound,
@@ -56,20 +64,22 @@ import {
   rhythmTimekeeperSoundChoices,
   rhythmTimekeeperStraightSubdivisionChoices,
 } from "./rhythmRecipeControls";
+import { beatChoices } from "./beatChoices";
+import { RhythmGroupingText } from "./RhythmGroupingText";
 import { RhythmOptionsDialog } from "./RhythmOptionsDialog";
 import styles from "./RhythmModule.module.css";
 import { formatTempo } from "@/utils/formatTempo";
 
 export function RhythmModule({
+  beatEighths,
   beats,
   canSetBeats = true,
-  isBandSource = false,
   leadsPart = false,
   lengthStatus,
   meter = DEFAULT_BAR_METER,
   moduleId,
-  onBeatsChange,
   onClone,
+  onLengthChange,
   onOpenSessionTempo,
   onRemove,
   onRhythmRecipeChange,
@@ -80,22 +90,23 @@ export function RhythmModule({
   tempoBpm = 80,
   wood = DEFAULT_WOOD_SURFACE_ID,
 }: {
+  /** What each of its own beats is, when it is not its bar's beat. */
+  beatEighths?: RhythmLength["beatEighths"];
   /** The module's own number of beats. Without one, it follows its bar. */
   beats?: number;
   canSetBeats?: boolean;
-  isBandSource?: boolean;
   leadsPart?: boolean;
   /** Says whether the module or something else sets its Part's length. */
   lengthStatus?: string;
   /** The time signature of the bar the module plays in. */
   meter?: RhythmMeter;
   moduleId: string;
-  onBeatsChange?: (beats: number) => void;
   onClone?: () => void;
+  onLengthChange?: (length: RhythmLength) => void;
   onOpenSessionTempo?: () => void;
   onRemove?: () => void;
-  /** Beats are given only by a preset that sets them. */
-  onRhythmRecipeChange?: (value: RhythmRecipe, beats?: number) => void;
+  /** A length is given only by a preset that sets one. */
+  onRhythmRecipeChange?: (value: RhythmRecipe, length?: RhythmLength) => void;
   onWoodChange?: (value: WoodSurfaceId) => void;
   rhythm: RhythmSelection;
   sessionMeter?: RhythmMeter;
@@ -104,13 +115,18 @@ export function RhythmModule({
   wood?: WoodSurfaceId;
 }) {
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
+  const countedEighths = getModuleBeatEighths(meter, { beatEighths });
   const recipe = useMemo(
-    () => adaptRhythmToBeat(getRhythmSelectionRecipe(rhythm), meter),
-    [meter, rhythm],
+    () => adaptRhythmToBeat(getRhythmSelectionRecipe(rhythm), countedEighths),
+    [countedEighths, rhythm],
   );
   const played = useMemo(
-    () => getRhythmModuleRhythm(meter, sessionMeter, recipe, beats),
-    [beats, meter, recipe, sessionMeter],
+    () =>
+      getRhythmModuleRhythm(meter, sessionMeter, recipe, {
+        beatEighths,
+        beats,
+      }),
+    [beatEighths, beats, meter, recipe, sessionMeter],
   );
   const playback = useRhythmPlayback({
     id: moduleId,
@@ -145,7 +161,18 @@ export function RhythmModule({
   ]
     .filter(Boolean)
     .join(". ");
-  const canChangeBeats = canSetBeats && onBeatsChange !== undefined;
+  const canChangeBeats = canSetBeats && onLengthChange !== undefined;
+  const noteValueLabel = getNoteValueLabel(1, countedEighths);
+  const setBeats = (nextBeats: number, eighths = countedEighths) => {
+    onLengthChange?.(createRhythmLength(nextBeats, eighths, meter));
+  };
+  const setCountedEighths = (eighths: BeatEighths) => {
+    if (eighths === countedEighths) return;
+    setBeats(
+      convertRhythmBeats(played.beats, countedEighths, eighths),
+      eighths,
+    );
+  };
   const setGrouping = (grouping: RhythmGrouping) => {
     onRhythmRecipeChange?.(getRecipeWithGrouping(recipe, grouping));
   };
@@ -177,16 +204,7 @@ export function RhythmModule({
       <PartModuleFrame
         bodyClassName={controlStyles.body}
         className={`${styles.frame} ${controlStyles.surface}`}
-        headerPrimary={
-          <InstrumentIdentity
-            accessory={
-              isBandSource ? (
-                <PartModuleBandSourceIndicator label="Rhythm Source" />
-              ) : undefined
-            }
-            label="Rhythm"
-          />
-        }
+        headerPrimary={<InstrumentIdentity label="Rhythm" />}
         onKeyDownCapture={transportShortcuts.onKeyDownCapture}
         onPointerDownCapture={transportShortcuts.onPointerDownCapture}
         showHeader={showHeader}
@@ -257,31 +275,56 @@ export function RhythmModule({
               role="group"
             >
               <div className={controlStyles.controlStack}>
-                <TactileControlGroup
-                  aria-label="Beats"
-                  className={controlStyles.controlGroup}
-                  controlsClassName={controlStyles.buttonGroup}
-                  readout={beatsLabel}
-                  readoutAriaLabel={`Beats: ${beatsLabel}`}
-                  readoutClassName={styles.recipeReadout}
-                >
-                  <PartModuleControlButton
-                    aria-label={`Remove one beat. Current: ${beatsLabel}`}
-                    icon={<Minus />}
-                    onPress={() => onBeatsChange?.(played.beats - 1)}
-                    unavailable={
-                      !canChangeBeats || played.beats <= RHYTHM_MIN_BEATS
-                    }
-                  />
-                  <PartModuleControlButton
-                    aria-label={`Add one beat. Current: ${beatsLabel}`}
-                    icon={<Plus />}
-                    onPress={() => onBeatsChange?.(played.beats + 1)}
-                    unavailable={
-                      !canChangeBeats || played.beats >= RHYTHM_MAX_BEATS
-                    }
-                  />
-                </TactileControlGroup>
+                <div className={controlStyles.modifierButtonGroup}>
+                  <TactileControlGroup
+                    aria-label="Beats"
+                    className={controlStyles.controlGroup}
+                    controlsClassName={controlStyles.buttonGroup}
+                    readout={beatsLabel}
+                    readoutAriaLabel={`Beats: ${beatsLabel}`}
+                    readoutClassName={styles.recipeReadout}
+                  >
+                    <PartModuleControlButton
+                      aria-label={`Remove one beat. Current: ${beatsLabel}`}
+                      icon={<Minus />}
+                      onPress={() => setBeats(played.beats - 1)}
+                      unavailable={
+                        !canChangeBeats || played.beats <= RHYTHM_MIN_BEATS
+                      }
+                    />
+                    <PartModuleControlButton
+                      aria-label={`Add one beat. Current: ${beatsLabel}`}
+                      icon={<Plus />}
+                      onPress={() => setBeats(played.beats + 1)}
+                      unavailable={
+                        !canChangeBeats ||
+                        played.beats >= getRhythmMaxBeats(countedEighths)
+                      }
+                    />
+                  </TactileControlGroup>
+
+                  <TactileControlGroup
+                    aria-label="Beat note value"
+                    className={controlStyles.controlGroup}
+                    controlsClassName={controlStyles.buttonGroup}
+                    readout={beatChoices[countedEighths].name}
+                    readoutAriaLabel={`Each beat: ${noteValueLabel}`}
+                    readoutClassName={styles.recipeReadout}
+                  >
+                    {([getLongBeatEighths(meter), 1] as const).map(
+                      (eighths) => (
+                        <PartModuleControlButton
+                          key={eighths}
+                          aria-label={`Count ${getNoteValueLabel(1, eighths).toLowerCase()}`}
+                          icon={beatChoices[eighths].icon}
+                          onPress={() => setCountedEighths(eighths)}
+                          selected={countedEighths === eighths}
+                          unavailable={!canChangeBeats}
+                        />
+                      ),
+                    )}
+                  </TactileControlGroup>
+                </div>
 
                 <TactileControlGroup
                   aria-label="Beat variation"
@@ -300,7 +343,12 @@ export function RhythmModule({
                           aria-hidden="true"
                           className={controlStyles.controlDenseTextIconLabel}
                         >
-                          {getRhythmGroupingChoiceLabel(played.beats, grouping)}
+                          <RhythmGroupingText
+                            label={getRhythmGroupingChoiceLabel(
+                              played.beats,
+                              grouping,
+                            )}
+                          />
                         </span>
                       }
                       iconSizing="content"
@@ -518,14 +566,19 @@ export function RhythmModule({
         <RhythmOptionsDialog
           beats={beats}
           canSetBeats={canChangeBeats}
+          hasPresets={countedEighths === 2}
           isOpen={isOptionsOpen}
-          meter={meter}
           wood={wood}
           onClone={onClone}
           onClose={() => setIsOptionsOpen(false)}
           onRemove={onRemove}
           onRhythmRecipeChange={(value, nextBeats) =>
-            onRhythmRecipeChange?.(value, nextBeats)
+            onRhythmRecipeChange?.(
+              value,
+              nextBeats === undefined
+                ? undefined
+                : createRhythmLength(nextBeats, countedEighths, meter),
+            )
           }
           onWoodChange={onWoodChange}
           recipe={recipe}

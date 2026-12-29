@@ -4,7 +4,7 @@ import {
   getRhythmTimekeeperOptionLabel,
   rhythmRecipesAreEqual,
   getRhythmCompatibleTimekeeper,
-  RHYTHM_MAX_BEATS,
+  getRhythmMaxBeats,
   RHYTHM_MIN_BEATS,
   rhythmGroupingOptions,
   rhythmGrooveOptions,
@@ -126,14 +126,38 @@ function normalizeRhythmTimekeeperRecipe(
   });
 }
 
-/** A drum module's own number of beats. Without one, it follows its bar. */
-export function normalizeRhythmBeats(value: unknown): number | undefined {
-  return typeof value === "number" &&
-    Number.isInteger(value) &&
-    value >= RHYTHM_MIN_BEATS &&
-    value <= RHYTHM_MAX_BEATS
-    ? value
+/** Beats a drum module has of its own. Without them, it follows its bar. */
+export interface RhythmLength {
+  /** What each beat is, when it is not simply the beat of the module's bar. */
+  beatEighths?: 1 | 2;
+  beats: number;
+}
+
+export function normalizeRhythmLength(value: {
+  beatEighths?: unknown;
+  beats?: unknown;
+}): RhythmLength | undefined {
+  const { beats } = value;
+  const beatEighths =
+    value.beatEighths === 1 || value.beatEighths === 2
+      ? value.beatEighths
+      : undefined;
+
+  return typeof beats === "number" &&
+    Number.isInteger(beats) &&
+    beats >= RHYTHM_MIN_BEATS &&
+    beats <= getRhythmMaxBeats(beatEighths ?? 2)
+    ? { ...(beatEighths ? { beatEighths } : {}), beats }
     : undefined;
+}
+
+/** Replaces both halves of a drum module's length, or removes them. */
+export function withRhythmLength<T extends Partial<RhythmLength>>(
+  value: T,
+  length: RhythmLength | undefined,
+) {
+  const { beatEighths: _beat, beats: _beats, ...rest } = value;
+  return { ...rest, ...length };
 }
 
 export function normalizeRhythmSelection(value: unknown): RhythmSelection {

@@ -74,11 +74,10 @@ describe("rhythmRecipeControls", () => {
     expect(getGrooves(4)).toEqual(["Pulse", "Kit", "Drive"]);
     expect(getGrooves(1)).toEqual(["Pulse", "Drive"]);
     // A 6/8 bar offers every pattern too, once its drums suit its beat.
-    [straight, adaptRhythmToBeat(straight, { beats: 6, beatUnit: 8 })].forEach(
-      (recipe) =>
-        expect(getPatterns(2, recipe)).toHaveLength(
-          rhythmTimekeeperSubdivisionChoices.length,
-        ),
+    [straight, adaptRhythmToBeat(straight, 3)].forEach((recipe) =>
+      expect(getPatterns(2, recipe)).toHaveLength(
+        rhythmTimekeeperSubdivisionChoices.length,
+      ),
     );
     expect(getPatterns(4, getRhythmStarterRecipe("country"))).toEqual(
       expect.not.arrayContaining(["Sw", "Shf"]),

@@ -22,7 +22,6 @@ import { NoteRangeHeaderActions } from "@/components/part-module/NoteRangeHeader
 import { PartModuleControlButton } from "@/components/part-module/PartModuleControlButton";
 import { PartModuleHeaderActions } from "@/components/part-module/PartModuleHeaderActions";
 import { PartModuleFrame } from "@/components/part-module/PartModuleFrame";
-import { PartModuleBandSourceIndicator } from "@/components/part-module/PartModuleBandSource";
 import controlStyles from "@/components/part-module/PartModuleControls.module.css";
 import { OverflowMenuButton } from "@/components/ui/object-menu";
 import { TactileControlGroup } from "@/components/ui/tactile-control-group/TactileControlGroup";
@@ -370,16 +369,7 @@ export function ExerciseLooperModule({
       <PartModuleFrame
         bodyClassName={controlStyles.body}
         className={`${styles.frame} ${controlStyles.surface}`}
-        headerPrimary={
-          <InstrumentIdentity
-            accessory={
-              isBandSource ? (
-                <PartModuleBandSourceIndicator label="Backing Notes Source" />
-              ) : undefined
-            }
-            label="Looper"
-          />
-        }
+        headerPrimary={<InstrumentIdentity label="Looper" />}
         onKeyDownCapture={transportShortcuts.onKeyDownCapture}
         onPointerDownCapture={transportShortcuts.onPointerDownCapture}
         showHeader={showHeader}

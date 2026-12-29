@@ -8,7 +8,12 @@ import {
   getBeatSubdivisionDescription,
   getBeatSubdivisionTheoryLabel,
 } from "@/data/beatSubdivisions";
-import { getMeterBeats, type RhythmMeter } from "@/utils/rhythm/meterTheory";
+import {
+  getGroupedBeatEighths,
+  getMeterBeats,
+  type BeatEighths,
+  type RhythmMeter,
+} from "@/utils/rhythm/meterTheory";
 
 export const RHYTHM_PPQ = 480;
 
@@ -59,18 +64,26 @@ const rhythmBeatGroupsByGrouping = {
   "2": [2],
   "2+1": [2, 1],
   "2+2+1": [2, 2, 1],
+  "2+2+2+3": [2, 2, 2, 3],
   "2+2+3": [2, 2, 3],
+  "2+2+3+2+2": [2, 2, 3, 2, 2],
+  "2+2+3+3+2": [2, 2, 3, 3, 2],
   "2+3": [2, 3],
   "2+3+3": [2, 3, 3],
   "2+4": [2, 4],
   "3+1": [3, 1],
   "3+2": [3, 2],
+  "3+2+2+2": [3, 2, 2, 2],
+  "3+2+2+3": [3, 2, 2, 3],
   "3+2+3": [3, 2, 3],
+  "3+2+3+2": [3, 2, 3, 2],
   "3+3+2": [3, 3, 2],
+  "3+3+2+2+2": [3, 3, 2, 2, 2],
   "3+4": [3, 4],
   "4": [4],
   "4+2": [4, 2],
   "4+3": [4, 3],
+  "4+4+3": [4, 4, 3],
   "5+1": [5, 1],
 } as const satisfies Record<string, readonly number[]>;
 
@@ -130,6 +143,12 @@ const SWING_KIT_KICK_VELOCITY = 0.2;
 
 export const RHYTHM_MIN_BEATS = 1;
 export const RHYTHM_MAX_BEATS = 8;
+/** Eighth notes go further, for bars such as 9/8 and 12/8. */
+export const RHYTHM_MAX_EIGHTH_BEATS = 12;
+
+export function getRhythmMaxBeats(beatEighths: BeatEighths) {
+  return beatEighths === 1 ? RHYTHM_MAX_EIGHTH_BEATS : RHYTHM_MAX_BEATS;
+}
 
 export const rhythmTimekeeperSoundOptions = [
   {
@@ -305,6 +324,49 @@ export const rhythmGroupingOptions = [
     label: "4+2",
     description: "Group six beats as four plus two.",
   },
+  {
+    id: "2+2+2+3",
+    label: "2+2+2+3",
+    description: "Group nine beats as two plus two plus two plus three.",
+  },
+  {
+    id: "3+2+2+2",
+    label: "3+2+2+2",
+    description: "Group nine beats as three plus two plus two plus two.",
+  },
+  {
+    id: "3+2+2+3",
+    label: "3+2+2+3",
+    description: "Group ten beats as three plus two plus two plus three.",
+  },
+  {
+    id: "3+2+3+2",
+    label: "3+2+3+2",
+    description: "Group ten beats as three plus two plus three plus two.",
+  },
+  {
+    id: "2+2+3+2+2",
+    label: "2+2+3+2+2",
+    description:
+      "Group eleven beats as two plus two plus three plus two plus two.",
+  },
+  {
+    id: "4+4+3",
+    label: "4+4+3",
+    description: "Group eleven beats as four plus four plus three.",
+  },
+  {
+    id: "3+3+2+2+2",
+    label: "3+3+2+2+2",
+    description:
+      "Group twelve beats as three plus three plus two plus two plus two.",
+  },
+  {
+    id: "2+2+3+3+2",
+    label: "2+2+3+3+2",
+    description:
+      "Group twelve beats as two plus two plus three plus three plus two.",
+  },
 ] as const satisfies readonly RhythmRecipeOption<RhythmGrouping>[];
 
 export const DEFAULT_RHYTHM_RECIPE = {
@@ -421,6 +483,10 @@ const defaultRhythmBeatGroups = {
   6: [3, 3],
   7: [4, 3],
   8: [4, 4],
+  9: [3, 3, 3],
+  10: [3, 3, 2, 2],
+  11: [3, 3, 3, 2],
+  12: [3, 3, 3, 3],
 } as const satisfies Record<number, readonly number[]>;
 
 const rhythmGroupingOptionsByBeatCount: Record<
@@ -436,6 +502,10 @@ const rhythmGroupingOptionsByBeatCount: Record<
   6: ["auto", "4+2", "2+4"],
   7: ["auto", "3+4", "2+2+3"],
   8: ["auto", "3+3+2", "3+2+3"],
+  9: ["auto", "2+2+2+3", "3+2+2+2"],
+  10: ["auto", "3+2+2+3", "3+2+3+2"],
+  11: ["auto", "2+2+3+2+2", "4+4+3"],
+  12: ["auto", "3+3+2+2+2", "2+2+3+3+2"],
 };
 
 export function getRhythmGroupingOptions(
@@ -573,6 +643,17 @@ function getRhythmBeatGroups(
       beats,
     ]
   );
+}
+
+/** The beat drums are felt in, which can be bigger than the beat they count. */
+export function getFeltBeatEighths({
+  beatEighths,
+  beats,
+  grouping,
+}: FittedRhythm): BeatEighths {
+  return beatEighths === 1
+    ? getGroupedBeatEighths(getRhythmBeatGroups(beats, grouping))
+    : (beatEighths ?? 2);
 }
 
 function createRhythmMeterSpec(rhythm: FittedRhythm): RhythmMeterSpec {
@@ -988,7 +1069,64 @@ function sortHits(hits: RhythmHit[]) {
   });
 }
 
+/** The same timekeeper notes, counted from a bigger beat. */
+function getFeltSubdivision(
+  { feel, subdivision }: RhythmTimekeeperRecipe,
+  feltEighths: BeatEighths,
+) {
+  return feel === "straight"
+    ? beatSubdivisionKeys.find(
+        (key) =>
+          getBeatSubdivisionCount(key) ===
+          getBeatSubdivisionCount(subdivision) * feltEighths,
+      )
+    : undefined;
+}
+
+/**
+ * Evenly grouped eighths play as the bigger beats they make, so 3+3 sounds like
+ * 6/8 and 4+4 like 4/4.
+ */
+function createFeltHits(rhythm: FittedRhythm, feltEighths: BeatEighths) {
+  const subdivision = getFeltSubdivision(rhythm.timekeeper, feltEighths);
+  const feltRhythm: FittedRhythm = {
+    ...rhythm,
+    beats: rhythm.beats / feltEighths,
+    grouping: "auto",
+    timekeeper: {
+      ...rhythm.timekeeper,
+      ...(subdivision ? { subdivision } : {}),
+    },
+  };
+  const feltSpec = createRhythmMeterSpec(feltRhythm);
+  const feltHits: RhythmHit[] = [];
+
+  addGrooveHits(feltHits, feltRhythm, feltSpec);
+  if (subdivision) addTimekeeperHits(feltHits, feltRhythm, feltSpec);
+
+  const hits = feltHits.map((hit) => ({
+    ...hit,
+    atTicks: hit.atTicks * feltEighths,
+  }));
+  // A few timekeepers are too fine to count from the bigger beat.
+  if (!subdivision) {
+    addTimekeeperHits(hits, rhythm, createRhythmMeterSpec(rhythm));
+  }
+
+  return hits;
+}
+
 function createQuarterNotePattern(rhythm: FittedRhythm): RhythmPattern {
+  const feltEighths = getFeltBeatEighths(rhythm);
+
+  if (rhythm.beatEighths === 1 && feltEighths !== 1) {
+    return {
+      cycleTicks: rhythm.beats * Q,
+      hits: sortHits(createFeltHits(rhythm, feltEighths)),
+      ppq: RHYTHM_PPQ,
+    };
+  }
+
   const repeatedBarBeatCount = getRepeatedSimpleBarBeatCount(rhythm);
 
   if (repeatedBarBeatCount !== undefined) {
@@ -1090,7 +1228,11 @@ export function getBuiltRhythmReadout(
   const { beatEighths, beats, timekeeper } = rhythm;
   if (beatEighths === 3) return getCompoundReadout(beats);
   if (beatEighths === 1) {
-    return getRhythmTheoryReadout({ beats, beatUnit: 8 }, rhythm);
+    const groups = getRhythmBeatGroups(beats, rhythm.grouping);
+
+    return getGroupedBeatEighths(groups) === 3
+      ? getCompoundReadout(groups.length)
+      : { title: `${beats}/8`, detail: getMeterClassLabel(beats, groups) };
   }
 
   const repeatedBarBeats = getRepeatedSimpleBarBeatCount(rhythm);

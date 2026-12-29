@@ -11,6 +11,7 @@ import {
 import { getAutomaticRhythmSelection } from "@/utils/rhythm/automaticRhythm";
 import {
   getBuiltRhythmReadout,
+  getFeltBeatEighths,
   getRhythmTheoryReadout,
   type FittedRhythm,
   type RhythmMeter,
@@ -20,9 +21,10 @@ import { getRhythmSelectionRecipe } from "@/utils/rhythm/rhythmConfig";
 import {
   getBarMeterRhythm,
   getBarMeterTempoBeats,
-  getFeltBeatLength,
+  getBeatLength,
   getRhythmModuleRhythm,
 } from "@/utils/rhythm/barMeter";
+import { type BeatEighths, getMeterBeats } from "@/utils/rhythm/meterTheory";
 import { getSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
 import { DEFAULT_EXERCISE_SUBDIVISION } from "@/utils/exercise-looper/exerciseConfig";
 import { getExerciseBeats } from "@/utils/exercise-looper/exerciseLength";
@@ -60,7 +62,8 @@ export interface ResolvedPartBackingBand {
   barMeter: RhythmMeter;
   /** The Part's drums across its whole bar. */
   barRhythm: FittedRhythm;
-  /** One beat the bar is felt in, measured in beats of the tempo. */
+  /** The beat the bar is felt in, in eighths and in beats of the tempo. */
+  beatEighths: BeatEighths;
   beatLength: number;
   durationBeats: number;
   /** Chords sharing a bar follow it, so none of them can set its length. */
@@ -152,12 +155,15 @@ export function resolvePartBackingBand(
           barMeter,
           session.meter,
           drums,
-          selectedRhythmModule.beats,
+          selectedRhythmModule,
         )
       : undefined;
   const barRhythm =
     builtRhythm ?? getBarMeterRhythm(barMeter, session.meter, drums);
-  const beatLength = getFeltBeatLength(barMeter, session.meter);
+  const beatEighths = builtRhythm
+    ? getFeltBeatEighths(builtRhythm)
+    : getMeterBeats(barMeter).eighths;
+  const beatLength = getBeatLength(beatEighths, session.meter);
   const exerciseBeats = fillsBar
     ? getLeadingExerciseBeats(selectedBackingNotesModule, input)
     : undefined;
@@ -183,11 +189,12 @@ export function resolvePartBackingBand(
     band,
     barMeter,
     barRhythm,
+    beatEighths,
     beatLength,
     durationBeats: exerciseBeats
       ? exerciseBeats * beatLength
       : builtRhythm
-        ? builtRhythm.beats * beatLength
+        ? builtRhythm.beats * builtRhythm.beatLength
         : getBarMeterTempoBeats(barMeter, session.meter, input.durationInBars),
     fillsBar,
     ...(lengthLabel ? { lengthLabel } : {}),

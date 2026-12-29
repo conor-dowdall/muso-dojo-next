@@ -14,8 +14,6 @@ import {
   DEFAULT_WOOD_SURFACE_ID,
   type WoodSurfaceId,
 } from "@/data/woodSurfaces";
-import { type RhythmMeter } from "@/data/rhythmPresets";
-import { countsQuarterNotes } from "@/utils/rhythm/barMeter";
 import { type RhythmRecipe } from "@/utils/rhythm/rhythmConfig";
 import { RhythmPresetDisclosureItem } from "./RhythmPresetDisclosureItem";
 type MenuChoice = "preset" | "wood";
@@ -23,8 +21,8 @@ type MenuChoice = "preset" | "wood";
 export function RhythmOptionsDialog({
   beats,
   canSetBeats,
+  hasPresets,
   isOpen,
-  meter,
   onClone,
   onClose,
   onRemove,
@@ -35,8 +33,9 @@ export function RhythmOptionsDialog({
 }: {
   beats?: number;
   canSetBeats: boolean;
+  /** Presets are written for quarter-note beats. */
+  hasPresets: boolean;
   isOpen: boolean;
-  meter: RhythmMeter;
   onClone?: () => void;
   onClose: () => void;
   onRemove?: () => void;
@@ -59,7 +58,7 @@ export function RhythmOptionsDialog({
       onClose={onClose}
     >
       <DisclosureListGroup>
-        {countsQuarterNotes(meter) ? (
+        {hasPresets ? (
           <RhythmPresetDisclosureItem
             beats={beats}
             canSetBeats={canSetBeats}

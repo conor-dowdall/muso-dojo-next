@@ -50,7 +50,7 @@ export function RhythmPartModuleView({
     useShallow((state) => ({
       clonePartModule: state.clonePartModule,
       removePartModule: state.removePartModule,
-      setRhythmBeats: state.setRhythmBeats,
+      setRhythmLength: state.setRhythmLength,
       setRhythmRecipe: state.setRhythmRecipe,
       setRhythmWood: state.setRhythmWood,
     })),
@@ -76,11 +76,11 @@ export function RhythmPartModuleView({
           ? undefined
           : () => actions.removePartModule(sessionId, partId, moduleId)
       }
-      onBeatsChange={(beats) =>
-        actions.setRhythmBeats(sessionId, partId, moduleId, beats)
+      onLengthChange={(length) =>
+        actions.setRhythmLength(sessionId, partId, moduleId, length)
       }
-      onRhythmRecipeChange={(value, beats) =>
-        actions.setRhythmRecipe(sessionId, partId, moduleId, value, beats)
+      onRhythmRecipeChange={(value, length) =>
+        actions.setRhythmRecipe(sessionId, partId, moduleId, value, length)
       }
       onWoodChange={(value) =>
         actions.setRhythmWood(sessionId, partId, moduleId, value)

@@ -112,6 +112,20 @@ describe("a Looper that sets its Part's length", () => {
     expect(scale.rhythmRequests[0]!.pattern.cycleTicks).toBe(3 * 480);
   });
 
+  it("follows the eighths a Rhythm Module counts", () => {
+    const getSecondNote = (beats: number) =>
+      getScale(
+        createSession({
+          modules: [{ beatEighths: 1, beats, id: "drums", type: "rhythm" }],
+        }),
+      ).events[1]!.offsetBeats;
+
+    expect(getSecondNote(7)).toBe(0.5);
+    // Even groups are felt in bigger beats, as 4/4 and 6/8 are.
+    expect(getSecondNote(8)).toBe(1);
+    expect(getSecondNote(6)).toBe(1.5);
+  });
+
   it("is cut to fit until it is asked to lead", () => {
     const { events, scale } = getScale(
       createSession({ looper: { setsPartLength: undefined } }),

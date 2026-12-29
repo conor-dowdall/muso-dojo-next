@@ -34,7 +34,10 @@ import {
   type ExercisePattern,
 } from "@/utils/exercise-looper/exerciseSequence";
 import { type RhythmMeter } from "@/data/rhythmPresets";
-import { type RhythmSelection } from "@/utils/rhythm/rhythmConfig";
+import {
+  type RhythmLength,
+  type RhythmSelection,
+} from "@/utils/rhythm/rhythmConfig";
 import { type SessionWorkspaceViewMode } from "@/types/session-view";
 import {
   type ActiveWorkspaceRef,
@@ -188,6 +191,8 @@ export interface ExerciseLooperPartModuleConfig extends PartModuleBaseConfig<"ex
 }
 
 export interface RhythmPartModuleConfig extends PartModuleBaseConfig<"rhythm"> {
+  /** What each of those beats is, when it is not simply the bar's own beat. */
+  beatEighths?: RhythmLength["beatEighths"];
   /**
    * The module's own number of beats. While it is its Part's Rhythm Source, they
    * set how long the Part lasts. Without them, it follows the Part's bar.
@@ -228,6 +233,7 @@ export interface PartModuleCreationConfigByType {
   };
   instrument: InstrumentPartModuleCreationConfig;
   rhythm: {
+    beatEighths?: RhythmLength["beatEighths"];
     beats?: number;
     rhythm?: RhythmSelection;
     wood?: WoodSurfaceId;

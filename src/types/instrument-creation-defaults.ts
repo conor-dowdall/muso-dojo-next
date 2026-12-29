@@ -7,7 +7,10 @@ import { type FretboardThemeName } from "@/data/fretboard/themes";
 import { type KeyboardRangeName } from "@/data/keyboard/ranges";
 import { type KeyboardThemeName } from "@/data/keyboard/themes";
 import { type WoodSurfaceId } from "@/data/woodSurfaces";
-import { type RhythmSelection } from "@/utils/rhythm/rhythmConfig";
+import {
+  type RhythmLength,
+  type RhythmSelection,
+} from "@/utils/rhythm/rhythmConfig";
 import { type AudioPresetId } from "@/audio/types";
 
 export type FretboardCreationAppearanceSource = "auto" | "custom";
@@ -47,7 +50,8 @@ export interface ExerciseLooperModuleCreationDefault {
 }
 
 export interface RhythmModuleCreationDefault {
-  /** Its own number of beats, for the module being added. Never remembered. */
+  /** Beats of its own, for the module being added. Never remembered. */
+  beatEighths?: RhythmLength["beatEighths"];
   beats?: number;
   rhythm?: RhythmSelection;
   wood?: WoodSurfaceId;

@@ -25,6 +25,16 @@ export function getMeterBeats({ beats, beatUnit }: RhythmMeter): {
     : { count: beats, eighths: 1 };
 }
 
+/**
+ * The beat that grouped eighths are felt in. Even threes make dotted quarters
+ * and even fours make quarters, while uneven groups are counted in eighths.
+ */
+export function getGroupedBeatEighths(groups: readonly number[]): BeatEighths {
+  if (groups.length < 2) return 1;
+  if (groups.every((group) => group === 3)) return 3;
+  return groups.every((group) => group === 4) ? 2 : 1;
+}
+
 const noteValueNames: Partial<Record<number, string>> = {
   4: "Quarter",
   8: "Eighth",

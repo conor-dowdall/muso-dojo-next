@@ -15,7 +15,10 @@ import {
   type RhythmPartModuleConfig,
   type SessionConfig,
 } from "@/types/session";
-import { DEFAULT_RHYTHM_SELECTION } from "@/utils/rhythm/rhythmConfig";
+import {
+  DEFAULT_RHYTHM_SELECTION,
+  normalizeRhythmLength,
+} from "@/utils/rhythm/rhythmConfig";
 import { normalizeInstrumentInstanceConfig } from "@/utils/session/normalizeInstrumentConfig";
 import { normalizeMusicPartConfig } from "@/utils/session/normalizeMusicPartConfig";
 import { normalizeSessionConfig } from "@/utils/session/normalizeSessionConfig";
@@ -121,9 +124,7 @@ export function createDefaultPartModuleConfig<T extends PartModuleType>(
     case "rhythm": {
       return {
         id: createEntityId("module"),
-        ...(request.settings?.beats !== undefined
-          ? { beats: request.settings.beats }
-          : {}),
+        ...normalizeRhythmLength(request.settings ?? {}),
         rhythm: request.settings?.rhythm ?? DEFAULT_RHYTHM_SELECTION,
         type: request.type,
         ...(request.settings?.wood ? { wood: request.settings.wood } : {}),

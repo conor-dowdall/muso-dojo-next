@@ -1,16 +1,11 @@
-import { type ReactNode } from "react";
 import { Typography } from "@/components/ui/typography/Typography";
 import styles from "./InstrumentIdentity.module.css";
 
 interface InstrumentIdentityProps {
-  accessory?: ReactNode;
   label: string;
 }
 
-export function InstrumentIdentity({
-  accessory,
-  label,
-}: InstrumentIdentityProps) {
+export function InstrumentIdentity({ label }: InstrumentIdentityProps) {
   return (
     <span className={styles.identity}>
       <Typography
@@ -22,7 +17,6 @@ export function InstrumentIdentity({
       >
         {label}
       </Typography>
-      {accessory}
     </span>
   );
 }

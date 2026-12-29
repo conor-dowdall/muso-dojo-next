@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getMeterBeats, getNoteValueLabel } from "@/utils/rhythm/meterTheory";
+import {
+  getGroupedBeatEighths,
+  getMeterBeats,
+  getNoteValueLabel,
+} from "@/utils/rhythm/meterTheory";
 
 describe("meter theory", () => {
   it("counts the beats a bar is felt in", () => {
@@ -14,6 +18,14 @@ describe("meter theory", () => {
     expect(getBeats(7, 8)).toEqual([7, 1]);
     expect(getBeats(6, 8)).toEqual([2, 3]);
     expect(getBeats(12, 8)).toEqual([4, 3]);
+  });
+
+  it("feels evenly grouped eighths in bigger beats", () => {
+    expect(getGroupedBeatEighths([3, 3])).toBe(3);
+    expect(getGroupedBeatEighths([3, 3, 3, 3])).toBe(3);
+    expect(getGroupedBeatEighths([4, 4])).toBe(2);
+    expect(getGroupedBeatEighths([2, 2, 2, 3])).toBe(1);
+    expect(getGroupedBeatEighths([3])).toBe(1);
   });
 
   it("names the notes that divide each kind of beat", () => {

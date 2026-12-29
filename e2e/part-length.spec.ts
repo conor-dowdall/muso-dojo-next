@@ -57,6 +57,47 @@ test("builds a beat that sets its Part's length, then hands it back", async ({
   await expect(theory).toHaveAccessibleName(/4\/4.*Follows Session/);
 });
 
+test("builds a 9/8 beat from eighth notes", async ({ page }) => {
+  await page.goto("/dojo");
+  await page
+    .getByRole("button", { name: "Add to session", exact: true })
+    .click();
+  await page.getByRole("button", { name: /^(Add|Remove|Use) Rhythm/ }).click();
+  await page.getByRole("button", { name: "Add Part", exact: true }).click();
+
+  const drums = page.getByRole("group", { name: "Rhythm controls" });
+  const theory = page.getByLabel(/^Rhythm theory/);
+  await drums.getByRole("button", { name: "Count eighth notes" }).click();
+  await expect(theory).toHaveAccessibleName(/8\/8.*Sets Part Length/);
+  await drums.getByRole("button", { name: /^Add one beat/ }).click();
+  await expect(theory).toHaveAccessibleName(/9\/8. Compound Triple/);
+  await drums.getByRole("button", { name: "Group beats as 2+2+2+3" }).click();
+  await expect(theory).toHaveAccessibleName(/9\/8. Additive/);
+  await expectWorkspacePersisted(page, (snapshot) =>
+    Object.values(snapshot.sessions).some(({ parts }) =>
+      parts.some(({ modules }) =>
+        modules.some(
+          (module) =>
+            module.type === "rhythm" &&
+            module.beatEighths === 1 &&
+            module.beats === 9,
+        ),
+      ),
+    ),
+  );
+
+  await page.reload();
+  await expect(theory).toHaveAccessibleName(/9\/8. Additive/);
+  for (let beats = 9; beats < 12; beats += 1) {
+    await drums.getByRole("button", { name: /^Add one beat/ }).click();
+  }
+  await expect(
+    drums.getByRole("button", { name: /^Add one beat/ }),
+  ).toBeDisabled();
+  await drums.getByRole("button", { name: "Count quarter notes" }).click();
+  await expect(theory).toHaveAccessibleName(/3\/4 × 2/);
+});
+
 test("plays a whole scale instead of cutting it off", async ({ page }) => {
   await page.goto("/dojo");
   await page

@@ -25,7 +25,8 @@ import { type AppStoreGet, type AppStoreSet, type PartActions } from "./types";
 import { setPartBandSource as applyPartBandSource } from "@/utils/music-part/partBand";
 import { createPartBarTimeline } from "@/utils/music-part/partBarTimeline";
 import { resolvePartBackingBand } from "@/utils/music-part/resolvePartBackingBand";
-import { barMetersAreEqual } from "@/utils/rhythm/barMeter";
+import { barMetersAreEqual, createRhythmLength } from "@/utils/rhythm/barMeter";
+import { withRhythmLength } from "@/utils/rhythm/rhythmConfig";
 
 function resolveTargetSessionId(
   get: AppStoreGet,
@@ -286,6 +287,7 @@ export function createPartActions(
 
       const {
         backingNotes,
+        barMeter: currentBarMeter,
         barRhythm,
         fillsBar,
         lengthLeader,
@@ -340,10 +342,16 @@ export function createPartActions(
                   return partModule;
                 }
 
-                const { beats: _replaced, ...following } = partModule;
-                return leader === "rhythm"
-                  ? { ...following, beats: barRhythm.beats }
-                  : following;
+                return withRhythmLength(
+                  partModule,
+                  leader === "rhythm"
+                    ? createRhythmLength(
+                        barRhythm.beats,
+                        barRhythm.beatEighths ?? 2,
+                        currentBarMeter,
+                      )
+                    : undefined,
+                );
               }),
             }),
           ),

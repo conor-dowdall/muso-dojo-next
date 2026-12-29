@@ -1,13 +1,15 @@
 import {
   getRhythmSelectionRecipe,
-  normalizeRhythmBeats,
+  normalizeRhythmLength,
   normalizeRhythmRecipe,
   normalizeRhythmSelection,
+  withRhythmLength,
 } from "@/utils/rhythm/rhythmConfig";
 import {
   DEFAULT_WOOD_SURFACE_ID,
   normalizeWoodSurfaceId,
 } from "@/data/woodSurfaces";
+import { type RhythmPartModuleConfig } from "@/types/session";
 import { isRhythmPartModule } from "@/utils/session/partModuleTypes";
 import { resolveSettingValue } from "./settingValue";
 import {
@@ -39,44 +41,59 @@ export function createRhythmActions(
     return isRhythmPartModule(partModule) ? partModule : undefined;
   };
 
-  return {
-    updateRhythmSettings: (sessionId, partId, moduleId, patch) => {
-      set((state) =>
-        updateSessionById(state, sessionId, (session) =>
-          updatePartById(session, partId, (part) =>
-            updatePartModuleById(part, moduleId, (partModule) =>
-              isRhythmPartModule(partModule)
-                ? { ...partModule, ...patch }
-                : undefined,
-            ),
+  const updateRhythmModule = (
+    sessionId: string,
+    partId: string,
+    moduleId: string,
+    update: (partModule: RhythmPartModuleConfig) => RhythmPartModuleConfig,
+  ) => {
+    set((state) =>
+      updateSessionById(state, sessionId, (session) =>
+        updatePartById(session, partId, (part) =>
+          updatePartModuleById(part, moduleId, (partModule) =>
+            isRhythmPartModule(partModule) ? update(partModule) : undefined,
           ),
         ),
-      );
+      ),
+    );
+  };
+
+  return {
+    updateRhythmSettings: (sessionId, partId, moduleId, patch) => {
+      updateRhythmModule(sessionId, partId, moduleId, (partModule) => ({
+        ...partModule,
+        ...patch,
+      }));
     },
-    setRhythmBeats: (sessionId, partId, moduleId, value) => {
-      const beats = normalizeRhythmBeats(value);
+    setRhythmLength: (sessionId, partId, moduleId, value) => {
+      const length = normalizeRhythmLength(value);
       const partModule = getRhythmModule(sessionId, partId, moduleId);
-      if (!partModule || beats === undefined || beats === partModule.beats) {
+      if (
+        !partModule ||
+        !length ||
+        (length.beats === partModule.beats &&
+          length.beatEighths === partModule.beatEighths)
+      ) {
         return;
       }
 
-      get().updateRhythmSettings(sessionId, partId, moduleId, { beats });
+      updateRhythmModule(sessionId, partId, moduleId, (current) =>
+        withRhythmLength(current, length),
+      );
     },
-    setRhythmRecipe: (sessionId, partId, moduleId, value, presetBeats) => {
+    setRhythmRecipe: (sessionId, partId, moduleId, value, presetLength) => {
       const partModule = getRhythmModule(sessionId, partId, moduleId);
       if (!partModule) return;
 
-      const current = getRhythmSelectionRecipe(partModule.rhythm);
-      const next = normalizeRhythmRecipe(resolveSettingValue(value, current));
-      const beats = normalizeRhythmBeats(presetBeats);
+      const recipe = normalizeRhythmRecipe(
+        resolveSettingValue(value, getRhythmSelectionRecipe(partModule.rhythm)),
+      );
+      const length = presetLength && normalizeRhythmLength(presetLength);
 
-      get().updateRhythmSettings(sessionId, partId, moduleId, {
-        ...(beats === undefined ? {} : { beats }),
-        rhythm: normalizeRhythmSelection({
-          recipe: next,
-          source: "recipe",
-        }),
-      });
+      updateRhythmModule(sessionId, partId, moduleId, (current) => ({
+        ...(length ? withRhythmLength(current, length) : current),
+        rhythm: normalizeRhythmSelection({ recipe, source: "recipe" }),
+      }));
     },
     setRhythmWood: (sessionId, partId, moduleId, value) => {
       const partModule = getRhythmModule(sessionId, partId, moduleId);

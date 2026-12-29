@@ -1,9 +1,6 @@
 .identity {
-  --metadata-icon-gap: var(--space-1);
-
   display: inline-flex;
   align-items: center;
-  gap: 0;
   inline-size: fit-content;
   max-inline-size: 100%;
   min-block-size: var(--control-size-xs);

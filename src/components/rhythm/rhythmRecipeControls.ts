@@ -16,6 +16,7 @@ import {
   rhythmRecipesAreEqual,
   type RhythmGroove,
   type RhythmGrouping,
+  type RhythmLength,
   type RhythmRecipe,
   type RhythmTimekeeperFeel,
   type RhythmTimekeeperSound,
@@ -273,6 +274,13 @@ export function getRhythmBeatsLabel(beats: number) {
   return `${beats} ${beats === 1 ? "Beat" : "Beats"}`;
 }
 
+/** Names a drum module's own beats: eighths, or the beat of its bar. */
+export function getRhythmLengthLabel({ beatEighths, beats }: RhythmLength) {
+  return beatEighths === 1
+    ? `${beats} ${beats === 1 ? "Eighth" : "Eighths"}`
+    : getRhythmBeatsLabel(beats);
+}
+
 export function getRhythmGroupingControlLabel(
   beats: number,
   grouping: RhythmGrouping,
@@ -306,13 +314,21 @@ export function getRhythmRecipeSummary(recipe: RhythmRecipe) {
 
 /** Describes a drum module as it plays in a bar of the given time signature. */
 export function getRhythmModuleSummary(
-  { beats, rhythm }: Pick<RhythmPartModuleConfig, "beats" | "rhythm">,
+  {
+    beatEighths,
+    beats,
+    rhythm,
+  }: Pick<RhythmPartModuleConfig, "beatEighths" | "beats" | "rhythm">,
   meter: RhythmMeter,
 ) {
   const recipe = getRhythmSelectionRecipe(rhythm);
 
   return formatValueSummary([
-    beats === undefined ? undefined : getRhythmBeatsLabel(beats),
-    getRhythmRecipeSummary(getRhythmModuleRhythm(meter, meter, recipe, beats)),
+    beats === undefined
+      ? undefined
+      : getRhythmLengthLabel({ beatEighths, beats }),
+    getRhythmRecipeSummary(
+      getRhythmModuleRhythm(meter, meter, recipe, { beatEighths, beats }),
+    ),
   ]);
 }

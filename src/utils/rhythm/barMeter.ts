@@ -1,10 +1,12 @@
 import {
   fitRhythmToBeats,
+  getRhythmMaxBeats,
   type FittedRhythm,
   type RhythmMeter,
   type RhythmRecipe,
 } from "@/data/rhythmPresets";
-import { getMeterBeats } from "@/utils/rhythm/meterTheory";
+import { getMeterBeats, type BeatEighths } from "@/utils/rhythm/meterTheory";
+import { type RhythmLength } from "@/utils/rhythm/rhythmConfig";
 import { isRecord } from "@/utils/session/normalizationPrimitives";
 
 export const DEFAULT_BAR_METER = {
@@ -86,12 +88,9 @@ export function getBarMeterTempoBeats(
   );
 }
 
-/** One felt beat of a bar, in beats of the tempo. */
-export function getFeltBeatLength(
-  meter: RhythmMeter,
-  sessionMeter: RhythmMeter,
-) {
-  return getMeterBeats(meter).eighths / getTempoBeatEighths(sessionMeter);
+/** A beat of so many eighths, in beats of the tempo. */
+export function getBeatLength(eighths: BeatEighths, sessionMeter: RhythmMeter) {
+  return eighths / getTempoBeatEighths(sessionMeter);
 }
 
 const PATTERN_FOR_BEAT = {
@@ -106,9 +105,8 @@ const PATTERN_FOR_BEAT = {
  */
 export function adaptRhythmToBeat(
   drums: RhythmRecipe,
-  meter: RhythmMeter,
+  eighths: BeatEighths,
 ): RhythmRecipe {
-  const { eighths } = getMeterBeats(meter);
   if ((drums.beatEighths ?? 2) === eighths) return drums;
 
   return {
@@ -135,41 +133,78 @@ export function getBarMeterRhythm(
   drums: RhythmRecipe,
   durationInBars = 1,
 ): FittedRhythm {
-  const { count } = getMeterBeats(meter);
+  const { count, eighths } = getMeterBeats(meter);
   const requestedBeats = snapToWholeBeats(count * durationInBars);
   const beats = Number.isInteger(requestedBeats) ? requestedBeats : count;
 
   return fitRhythmToBeats(
-    adaptRhythmToBeat(drums, meter),
+    adaptRhythmToBeat(drums, eighths),
     beats,
-    getFeltBeatLength(meter, sessionMeter),
+    getBeatLength(eighths, sessionMeter),
   );
 }
 
-/** What a drum module plays: its own number of beats, or its bar's. */
+/** The beat a drum module counts: its own, or its bar's. */
+export function getModuleBeatEighths(
+  meter: RhythmMeter,
+  { beatEighths }: Partial<RhythmLength>,
+): BeatEighths {
+  return beatEighths ?? getMeterBeats(meter).eighths;
+}
+
+/** The other beat a drum module can count, instead of eighths. */
+export function getLongBeatEighths(meter: RhythmMeter) {
+  return getMeterBeats(meter).eighths === 3 ? 3 : 2;
+}
+
+/** A length to save. A beat that is simply the bar's own is left out. */
+export function createRhythmLength(
+  beats: number,
+  eighths: BeatEighths,
+  meter: RhythmMeter,
+): RhythmLength {
+  const followsBar = eighths !== 1 && eighths === getMeterBeats(meter).eighths;
+
+  return {
+    ...(followsBar || eighths === 3 ? {} : { beatEighths: eighths }),
+    beats,
+  };
+}
+
+/** Counts the same length in another beat, as closely as whole beats allow. */
+export function convertRhythmBeats(
+  beats: number,
+  from: BeatEighths,
+  to: BeatEighths,
+) {
+  return Math.min(
+    getRhythmMaxBeats(to),
+    Math.max(1, Math.round((beats * from) / to)),
+  );
+}
+
+/** What a drum module plays: beats of its own, or its bar's. */
 export function getRhythmModuleRhythm(
   meter: RhythmMeter,
   sessionMeter: RhythmMeter,
   drums: RhythmRecipe,
-  beats: number | undefined,
+  length: Partial<RhythmLength>,
 ): FittedRhythm {
-  return beats === undefined
-    ? getBarMeterRhythm(meter, sessionMeter, drums)
-    : fitRhythmToBeats(
-        adaptRhythmToBeat(drums, meter),
-        beats,
-        getFeltBeatLength(meter, sessionMeter),
-      );
+  if (length.beats === undefined) {
+    return getBarMeterRhythm(meter, sessionMeter, drums);
+  }
+
+  const eighths = getModuleBeatEighths(meter, length);
+  return fitRhythmToBeats(
+    adaptRhythmToBeat(drums, eighths),
+    length.beats,
+    getBeatLength(eighths, sessionMeter),
+  );
 }
 
 /** Drums as they play in a bar, for showing and choosing their settings. */
 export function getRhythmInMeter(drums: RhythmRecipe, meter: RhythmMeter) {
   return getBarMeterRhythm(meter, meter, drums);
-}
-
-/** Whether a bar is counted in quarter notes, as most presets are. */
-export function countsQuarterNotes({ beatUnit }: RhythmMeter) {
-  return beatUnit === 4;
 }
 
 /** Counts whole bars in, one click for each beat they are felt in. */

@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RHYTHM_RECIPE,
   DEFAULT_RHYTHM_SELECTION,
+  normalizeRhythmLength,
   normalizeRhythmRecipe,
   normalizeRhythmSelection,
 } from "@/utils/rhythm/rhythmConfig";
+import { adaptRhythmToBeat, getBeatLength } from "@/utils/rhythm/barMeter";
 import {
   createRhythmPattern,
   fitRhythmToBeats,
@@ -13,6 +15,7 @@ import {
   formatRhythmTheoryTitle,
   getBuiltRhythmReadout,
   getRhythmTheoryReadout,
+  RHYTHM_MAX_EIGHTH_BEATS,
   RHYTHM_PPQ,
 } from "@/data/rhythmPresets";
 
@@ -608,6 +611,60 @@ describe("rhythmConfig", () => {
     });
   });
 
+  it("offers groups that add up to every number of beats", () => {
+    for (let beats = 1; beats <= RHYTHM_MAX_EIGHTH_BEATS; beats += 1) {
+      const labels = getRhythmGroupingOptions(beats).map((grouping) =>
+        getRhythmGroupingChoiceLabel(beats, grouping),
+      );
+
+      expect(new Set(labels).size).toBe(labels.length);
+      expect(labels.length).toBeLessThanOrEqual(3);
+      for (const label of labels) {
+        const groups = label.split("+").map(Number);
+        expect(groups.reduce((total, group) => total + group)).toBe(beats);
+      }
+    }
+  });
+
+  it("reads a drum module's own beats, up to 12 eighths", () => {
+    expect(normalizeRhythmLength({ beats: 8 })).toEqual({ beats: 8 });
+    expect(normalizeRhythmLength({ beats: 9 })).toBeUndefined();
+    expect(normalizeRhythmLength({ beatEighths: 1, beats: 12 })).toEqual({
+      beatEighths: 1,
+      beats: 12,
+    });
+    expect(normalizeRhythmLength({ beatEighths: 1, beats: 13 })).toBe(
+      undefined,
+    );
+    expect(normalizeRhythmLength({ beatEighths: 1 })).toBeUndefined();
+  });
+
+  it.each([
+    [2, 4],
+    [3, 2],
+    [3, 3],
+    [3, 4],
+  ] as const)(
+    "sounds the same when beats of %i eighths split",
+    (felt, count) => {
+      const eighths = felt * count;
+
+      for (const groove of ["pulse", "kit"] as const) {
+        const drums = { ...DEFAULT_RHYTHM_RECIPE, groove };
+        const [whole, split] = ([felt, 1] as const).map((beat) =>
+          createRhythmPattern(
+            fitRhythmToBeats(
+              adaptRhythmToBeat(drums, beat),
+              eighths / beat,
+              getBeatLength(beat, { beats: 4, beatUnit: 4 }),
+            ),
+          ),
+        );
+        expect(split).toEqual(whole);
+      }
+    },
+  );
+
   it.each([
     [2, 4, {}, "Simple Duple • Straight Eighths"],
     [3, 4, {}, "Simple Triple • Straight Eighths"],
@@ -642,6 +699,16 @@ describe("rhythmConfig", () => {
     ],
     [8, {}, "4/4 × 2", "Simple Quadruple • Straight Eighths"],
     [5, { beatEighths: 1 }, "5/8", "Additive"],
+    [6, { beatEighths: 1 }, "6/8", "Compound Duple • 2 Groups of 3 Eighths"],
+    [6, { beatEighths: 1, grouping: "4+2" }, "6/8", "Additive"],
+    [8, { beatEighths: 1 }, "8/8", "Simple"],
+    [9, { beatEighths: 1, grouping: "2+2+2+3" }, "9/8", "Additive"],
+    [
+      12,
+      { beatEighths: 1 },
+      "12/8",
+      "Compound Quadruple • 4 Groups of 3 Eighths",
+    ],
     [3, { beatEighths: 3 }, "9/8", "Compound Triple • 3 Groups of 3 Eighths"],
   ] as const)(
     "names %i built beats with %o as %s",

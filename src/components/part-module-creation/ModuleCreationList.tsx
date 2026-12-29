@@ -135,6 +135,7 @@ function getModuleCreationSummary({
     case "rhythm":
       return getRhythmModuleSummary(
         {
+          beatEighths: rhythmSelection.beatEighths,
           beats: rhythmSelection.beats,
           rhythm: rhythmSelection.rhythm ?? DEFAULT_RHYTHM_SELECTION,
         },
@@ -267,7 +268,7 @@ export function ModuleCreationList({
             },
           }
         : {}),
-      beats: canSetPartLength ? rhythmSelection.beats : undefined,
+      ...(canSetPartLength ? {} : { beatEighths: undefined, beats: undefined }),
     }),
     [
       canSetPartLength,

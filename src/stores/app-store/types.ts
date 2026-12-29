@@ -49,7 +49,10 @@ import {
   type SessionConfig,
   type SessionBackingBandConfig,
 } from "@/types/session";
-import { type RhythmRecipe } from "@/utils/rhythm/rhythmConfig";
+import {
+  type RhythmLength,
+  type RhythmRecipe,
+} from "@/utils/rhythm/rhythmConfig";
 import {
   type CollectionRangeBoundary,
   type ExercisePattern,
@@ -454,18 +457,18 @@ export interface RhythmActions {
     patch: RhythmSettingsPatch,
   ) => void;
   /** Gives a drum module beats of its own, so it no longer follows its bar. */
-  setRhythmBeats: (
+  setRhythmLength: (
     sessionId: string,
     partId: string,
     moduleId: string,
-    beats: number,
+    length: RhythmLength,
   ) => void;
   setRhythmRecipe: (
     sessionId: string,
     partId: string,
     moduleId: string,
     recipe: SettingValue<RhythmRecipe>,
-    beats?: number,
+    length?: RhythmLength,
   ) => void;
   setRhythmWood: (
     sessionId: string,
