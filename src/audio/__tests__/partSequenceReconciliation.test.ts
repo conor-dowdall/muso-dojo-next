@@ -134,6 +134,15 @@ describe("Part sequence plan reconciliation", () => {
     ).toBe("retime");
   });
 
+  it("does not wait for a boundary when short Parts always have more queued", () => {
+    expect(
+      getPartSequencePlanReconciliation(
+        createSnapshot({ pendingCount: 3, pendingIndex: 0 }),
+        createPlan(),
+      ),
+    ).toBe("update");
+  });
+
   it("defers content reconciliation across a scheduled handoff", () => {
     expect(
       getPartSequencePlanReconciliation(

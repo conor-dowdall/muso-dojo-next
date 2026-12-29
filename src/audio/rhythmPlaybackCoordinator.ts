@@ -64,6 +64,9 @@ interface ActiveRhythmPlayback {
   request: RhythmPlaybackRequest;
   scheduler: LookaheadScheduler;
   snapshot: RhythmPlaybackInstanceSnapshot;
+  /** The playback this one replaces, until that one falls silent. */
+  previous?: ActiveRhythmPlayback;
+  stopAtTime?: number;
   stopTimer?: ReturnType<typeof globalThis.setTimeout>;
 }
 
@@ -256,9 +259,14 @@ export class RhythmPlaybackCoordinator {
 
   private reset() {
     this.pending.clear();
-    this.active.forEach((playback) => {
-      playback.scheduler.stop();
-      if (playback.stopTimer) {
+    this.active.forEach((latest) => {
+      for (
+        let playback: ActiveRhythmPlayback | undefined = latest;
+        playback;
+        playback = playback.previous
+      ) {
+        playback.scheduler.stop();
+
         globalThis.clearTimeout(playback.stopTimer);
       }
     });
@@ -301,7 +309,12 @@ export class RhythmPlaybackCoordinator {
   private finishPlayback(id: string, playback: ActiveRhythmPlayback) {
     playback.scheduler.stop();
 
-    if (this.active.get(id) !== playback) {
+    const latest = this.active.get(id);
+    if (latest !== playback) {
+      // Whatever came before it is silent as well.
+      for (let next = latest; next; next = next.previous) {
+        if (next.previous === playback) delete next.previous;
+      }
       return;
     }
 
@@ -321,10 +334,20 @@ export class RhythmPlaybackCoordinator {
       retainActiveThroughRelease?: boolean;
     },
   ) {
-    if (playback.stopTimer) {
-      globalThis.clearTimeout(playback.stopTimer);
-      playback.stopTimer = undefined;
+    if (playback.previous) {
+      this.stopPlayback(id, playback.previous, options);
     }
+    if (
+      options?.atTime !== undefined &&
+      playback.stopAtTime !== undefined &&
+      playback.stopAtTime <= options.atTime
+    ) {
+      // It already stops sooner, to make way for what was queued after it.
+      return;
+    }
+    globalThis.clearTimeout(playback.stopTimer);
+    playback.stopTimer = undefined;
+    playback.stopAtTime = options?.atTime;
 
     if (options?.atTime !== undefined) {
       this.audioEngine.cancelPlaybackGroup(playback.group, {
@@ -471,6 +494,9 @@ export class RhythmPlaybackCoordinator {
 
     scheduler.start(originTime);
     this.pending.delete(request.id);
+    // Still sounding until this one begins, so a stop must reach it too.
+    const previous = this.active.get(request.id);
+    if (previous) playback.previous = previous;
     this.active.set(request.id, playback);
     this.emit();
     return true;

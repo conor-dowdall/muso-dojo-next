@@ -41,6 +41,8 @@ export interface PartSequenceSnapshot {
   pendingKind?: PartSequencePendingKind;
   pendingPartId?: string;
   pendingArrangementContext?: ArrangementStepContext;
+  /** How many Parts are already queued to sound after the active one. */
+  pendingCount?: number;
   pendingStepId?: string;
   pendingTempoBpm?: number;
   playing: boolean;
@@ -56,6 +58,13 @@ export interface PartSequenceSnapshot {
 
 export interface PartSequenceStopOptions {
   stopPlayback?: boolean;
+}
+
+/** A Part whose sound is queued and which the screen has yet to reach. */
+interface QueuedPart {
+  kind?: PartSequencePendingKind;
+  occurrence: number;
+  originTime: number;
 }
 
 const idleSnapshot: PartSequenceSnapshot = {
@@ -130,6 +139,26 @@ function getOccurrenceOffsetSeconds(
   return cycle * cycleDuration + partOffset;
 }
 
+function getPendingSnapshot(
+  plan: PartSequencePlaybackPlan,
+  occurrence: number,
+  kind: PartSequencePendingKind | undefined,
+): Partial<PartSequenceSnapshot> {
+  const index = getPartSequencePartIndex(plan, occurrence);
+  const part = plan.parts[index];
+
+  return part
+    ? {
+        pendingIndex: index,
+        ...(kind === undefined ? {} : { pendingKind: kind }),
+        pendingPartId: part.partId,
+        pendingArrangementContext: part.arrangement,
+        pendingStepId: part.stepId ?? part.partId,
+        pendingTempoBpm: part.tempoBpm,
+      }
+    : {};
+}
+
 function rhythmContinuesThroughOccurrences({
   fromOccurrence,
   plan,
@@ -168,14 +197,23 @@ function rhythmContinuesThroughOccurrences({
   return true;
 }
 
+/**
+ * Plays a plan along one absolute timeline.
+ *
+ * Sound and screen move separately. Every Part is handed to the audio clock as
+ * soon as it falls within the scheduler's horizon, however short the Parts
+ * before it are, so a busy page can delay what is shown but not what is heard.
+ */
 export class PartSequenceCoordinator {
   private activeOccurrence: number | undefined;
+  private commitTimer: ReturnType<typeof globalThis.setTimeout> | undefined;
   private listeners = new Set<() => void>();
   private plan: PartSequencePlaybackPlan | undefined;
+  private queuedParts: QueuedPart[] = [];
+  private queueTimer: ReturnType<typeof globalThis.setTimeout> | undefined;
   private revision = 0;
   private sequenceOriginTime: number | undefined;
   private snapshot: PartSequenceSnapshot = idleSnapshot;
-  private timer: ReturnType<typeof globalThis.setTimeout> | undefined;
   private startCountIn: PartSequenceStartOptions["countIn"] | undefined;
 
   constructor(
@@ -194,13 +232,17 @@ export class PartSequenceCoordinator {
     this.listeners.forEach((listener) => listener());
   }
 
-  private clearTimer() {
-    if (this.timer === undefined) {
-      return;
-    }
+  private clearQueueTimer() {
+    globalThis.clearTimeout(this.queueTimer);
+    this.queueTimer = undefined;
+  }
 
-    globalThis.clearTimeout(this.timer);
-    this.timer = undefined;
+  /** Forgets everything still to come, on both the audio and the screen. */
+  private clearQueue() {
+    this.clearQueueTimer();
+    globalThis.clearTimeout(this.commitTimer);
+    this.commitTimer = undefined;
+    this.queuedParts = [];
   }
 
   private getTimerDelayMilliseconds(targetTime: number, leadSeconds = 0) {
@@ -233,13 +275,30 @@ export class PartSequenceCoordinator {
       originTime - getOccurrenceOffsetSeconds(plan, occurrence);
   }
 
+  /** The Part to play from a moment that falls after others were queued. */
+  private getIndexSoundingAt(plan: PartSequencePlaybackPlan, time?: number) {
+    const queued =
+      time === undefined
+        ? undefined
+        : this.queuedParts.findLast(
+            ({ originTime }) => originTime <= time + BEAT_GRID_EPSILON,
+          );
+    const index =
+      queued && this.plan
+        ? getPartSequencePartIndex(this.plan, queued.occurrence)
+        : (this.snapshot.activeIndex ?? 0);
+
+    return Math.min(index, getPartSequencePlaybackPartCount(plan) - 1);
+  }
+
   private getNextSchedulableOccurrence({
-    minimumOccurrence,
+    fromOccurrence,
     plan,
   }: {
-    minimumOccurrence: number;
+    fromOccurrence: number;
     plan: PartSequencePlaybackPlan;
   }) {
+    const minimumOccurrence = fromOccurrence + 1;
     const currentTime = this.transport.getCurrentTime();
     if (currentTime === undefined || this.sequenceOriginTime === undefined) {
       return minimumOccurrence;
@@ -273,11 +332,9 @@ export class PartSequenceCoordinator {
       originTime = this.getOccurrenceOriginTime(plan, occurrence);
     }
 
-    const activeOccurrence = this.activeOccurrence;
     if (
-      activeOccurrence === undefined ||
       rhythmContinuesThroughOccurrences({
-        fromOccurrence: activeOccurrence,
+        fromOccurrence,
         plan,
         toOccurrence: occurrence,
       })
@@ -298,25 +355,39 @@ export class PartSequenceCoordinator {
     }
   }
 
+  /** Moves the screen to each queued Part as it begins to sound. */
+  private armCommitTimer() {
+    globalThis.clearTimeout(this.commitTimer);
+    const nextPart = this.queuedParts[0];
+    this.commitTimer = nextPart
+      ? globalThis.setTimeout(() => {
+          const currentTime = this.transport.getCurrentTime() ?? Infinity;
+          // After a delay, only the Part that is sounding now is shown.
+          const lastStarted = Math.max(
+            0,
+            this.queuedParts.findLastIndex(
+              ({ originTime }) =>
+                originTime <= currentTime + PART_SEQUENCE_COMMIT_LEAD_SECONDS,
+            ),
+          );
+          const [part] = this.queuedParts.splice(0, lastStarted + 1).slice(-1);
+          if (this.plan && part) {
+            this.commitPart({ ...part, plan: this.plan });
+          }
+          this.armCommitTimer();
+        }, this.getTimerDelayMilliseconds(nextPart.originTime))
+      : undefined;
+  }
+
   private commitPart({
-    boundaryRegistered = false,
     occurrence,
     originTime,
     plan,
-    resetTimeline = false,
-    revision,
   }: {
-    boundaryRegistered?: boolean;
     occurrence: number;
     originTime?: number;
     plan: PartSequencePlaybackPlan;
-    resetTimeline?: boolean;
-    revision: number;
   }) {
-    if (revision !== this.revision || this.plan !== plan) {
-      return;
-    }
-
     const index = getPartSequencePartIndex(plan, occurrence);
     const part = plan.parts[index];
 
@@ -330,16 +401,14 @@ export class PartSequenceCoordinator {
       originTime === undefined
         ? undefined
         : originTime + durationSeconds + getStepReleaseSeconds(part);
+    const nextPart = this.queuedParts[0];
 
-    if (
-      originTime !== undefined &&
-      (resetTimeline || this.sequenceOriginTime === undefined)
-    ) {
-      this.setSequenceOriginForOccurrence({ occurrence, originTime, plan });
-    }
     this.activeOccurrence = occurrence;
-
     this.snapshot = {
+      ...(nextPart
+        ? getPendingSnapshot(plan, nextPart.occurrence, nextPart.kind)
+        : {}),
+      pendingCount: this.queuedParts.length,
       activeArrangementContext: part.arrangement,
       activeIndex: index,
       activeOccurrence: occurrence,
@@ -363,12 +432,6 @@ export class PartSequenceCoordinator {
       updateSignature: plan.updateSignature,
     };
     this.emit();
-    this.scheduleNextPart({
-      boundaryRegistered,
-      occurrence,
-      plan,
-      revision,
-    });
   }
 
   private scheduleNextPart({
@@ -410,8 +473,8 @@ export class PartSequenceCoordinator {
       }
       const completionTime =
         endTime === undefined ? undefined : endTime + releaseSeconds;
-      this.clearTimer();
-      this.timer = globalThis.setTimeout(
+      this.clearQueueTimer();
+      this.queueTimer = globalThis.setTimeout(
         () => this.stop({ stopPlayback: endTime === undefined }),
         completionTime === undefined
           ? (durationSeconds + releaseSeconds) * 1000
@@ -430,10 +493,10 @@ export class PartSequenceCoordinator {
             PART_SEQUENCE_HANDOFF_LEAD_SECONDS,
           );
 
-    this.clearTimer();
-    this.timer = globalThis.setTimeout(() => {
+    this.clearQueueTimer();
+    this.queueTimer = globalThis.setTimeout(() => {
       const scheduledOccurrence = this.getNextSchedulableOccurrence({
-        minimumOccurrence: nextOccurrence,
+        fromOccurrence: occurrence,
         plan,
       });
       if (
@@ -492,7 +555,7 @@ export class PartSequenceCoordinator {
       return false;
     }
 
-    this.clearTimer();
+    this.clearQueueTimer();
     const resolvedPendingKind =
       pendingKind ?? (handoff ? "handoff" : undefined);
     this.snapshot = {
@@ -501,14 +564,11 @@ export class PartSequenceCoordinator {
       contentSignature: plan.contentSignature,
       partCount: getPartSequencePlaybackPartCount(plan),
       partResetSignatures: plan.partResetSignatures,
-      pendingIndex: index,
-      ...(resolvedPendingKind === undefined
+      // Only the next Part is pending on screen; others may be queued behind it.
+      ...(this.queuedParts.length > 0
         ? {}
-        : { pendingKind: resolvedPendingKind }),
-      pendingPartId: part.partId,
-      pendingArrangementContext: part.arrangement,
-      pendingStepId: part.stepId ?? part.partId,
-      pendingTempoBpm: part.tempoBpm,
+        : getPendingSnapshot(plan, occurrence, resolvedPendingKind)),
+      pendingCount: this.queuedParts.length + 1,
       playing: true,
       mode: plan.mode,
       owner: plan.owner ?? { kind: "session", id: plan.sessionId },
@@ -547,6 +607,16 @@ export class PartSequenceCoordinator {
     }
 
     const startedOriginTime = result.originTime ?? originTime;
+    if (
+      startedOriginTime !== undefined &&
+      (resetTimeline || this.sequenceOriginTime === undefined)
+    ) {
+      this.setSequenceOriginForOccurrence({
+        occurrence,
+        originTime: startedOriginTime,
+        plan,
+      });
+    }
     const isFinalFinitePart =
       plan.completionPolicy === "stop-at-end" &&
       occurrence + 1 >= getPartSequencePlaybackPartCount(plan);
@@ -573,30 +643,23 @@ export class PartSequenceCoordinator {
       currentTime !== undefined &&
       startedOriginTime > currentTime + PART_SEQUENCE_COMMIT_LEAD_SECONDS;
 
-    if (!shouldCommitLater) {
-      this.commitPart({
-        boundaryRegistered,
+    if (shouldCommitLater) {
+      this.queuedParts.push({
+        kind: resolvedPendingKind,
         occurrence,
         originTime: startedOriginTime,
-        plan,
-        resetTimeline,
-        revision,
       });
-      return true;
+      this.armCommitTimer();
+    } else {
+      this.queuedParts = [];
+      this.commitPart({ occurrence, originTime: startedOriginTime, plan });
     }
-
-    this.timer = globalThis.setTimeout(
-      () =>
-        this.commitPart({
-          boundaryRegistered,
-          occurrence,
-          originTime: startedOriginTime,
-          plan,
-          resetTimeline,
-          revision,
-        }),
-      this.getTimerDelayMilliseconds(startedOriginTime),
-    );
+    this.scheduleNextPart({
+      boundaryRegistered,
+      occurrence,
+      plan,
+      revision,
+    });
 
     return true;
   }
@@ -651,9 +714,6 @@ export class PartSequenceCoordinator {
       return this.start(plan);
     }
 
-    this.clearTimer();
-    const revision = ++this.revision;
-    this.plan = plan;
     const currentTime = this.transport.getCurrentTime();
     const activeOriginTime = this.snapshot.originTime;
     const committedTempoBpm = this.snapshot.tempoBpm;
@@ -675,11 +735,16 @@ export class PartSequenceCoordinator {
       nextBeatBoundary < activeOriginTime
         ? activeOriginTime
         : nextBeatBoundary;
+    const occurrence = this.getIndexSoundingAt(plan, replacementTime);
+
+    this.clearQueue();
+    const revision = ++this.revision;
+    this.plan = plan;
 
     return this.startPartAtOccurrence({
       forceRhythmRestart: true,
       handoff: true,
-      occurrence: Math.min(currentIndex, playbackPartCount - 1),
+      occurrence,
       originTime: replacementTime,
       pendingKind: "restart",
       plan,
@@ -724,22 +789,21 @@ export class PartSequenceCoordinator {
       replacementTime < activeOriginTime &&
       countIn.durationBeats > 0 &&
       countIn.pulses > 0;
+    const occurrence = this.getIndexSoundingAt(plan, replacementTime);
     const originTime = shouldRestartCountIn
       ? replacementTime +
         countIn.durationBeats *
-          getSecondsPerBeat(
-            plan.parts[Math.min(currentIndex, playbackPartCount - 1)]!.tempoBpm,
-          )
+          getSecondsPerBeat(plan.parts[occurrence]!.tempoBpm)
       : replacementTime;
 
-    this.clearTimer();
+    this.clearQueue();
     const revision = ++this.revision;
     this.plan = plan;
 
     return this.startPartAtOccurrence({
       forceRhythmRestart: true,
       handoff: !shouldRestartCountIn,
-      occurrence: Math.min(currentIndex, playbackPartCount - 1),
+      occurrence,
       originTime,
       pendingKind: "restart",
       plan,
@@ -747,6 +811,37 @@ export class PartSequenceCoordinator {
       resetTimeline: true,
       revision,
     });
+  }
+
+  /**
+   * Queued Parts that are too close to replace, or that restart the music. The
+   * ones after them are queued again from the new plan.
+   */
+  private getPartsKeptThroughUpdate(plan: PartSequencePlaybackPlan) {
+    const previousPlan = this.plan;
+    const activeIndex = this.snapshot.activeIndex;
+    const replaceableFrom =
+      (this.transport.getCurrentTime() ?? 0) +
+      PART_SEQUENCE_RECOVERY_LEAD_SECONDS;
+    if (!previousPlan || activeIndex === undefined) return [];
+
+    const nearParts = this.queuedParts.filter(
+      ({ kind, originTime }) =>
+        kind === "restart" || originTime < replaceableFrom,
+    );
+    if (plan.completionPolicy !== "stop-at-end") return nearParts;
+
+    // Once the music no longer loops, a Part queued from the next pass must
+    // not begin.
+    return nearParts
+      .map((part) => ({
+        ...part,
+        occurrence: getPartSequencePartIndex(previousPlan, part.occurrence),
+      }))
+      .filter(
+        ({ kind, occurrence }) =>
+          kind === "restart" || occurrence > activeIndex,
+      );
   }
 
   updatePlan(plan: PartSequencePlaybackPlan) {
@@ -771,7 +866,8 @@ export class PartSequenceCoordinator {
       return false;
     }
 
-    this.clearTimer();
+    const keptParts = this.getPartsKeptThroughUpdate(plan);
+    this.clearQueue();
     const revision = ++this.revision;
     this.plan = plan;
     const durationSeconds = getStepDurationSeconds(part);
@@ -786,6 +882,7 @@ export class PartSequenceCoordinator {
       this.snapshot = {
         ...this.snapshot,
         activeOccurrence: undefined,
+        pendingCount: 0,
         completionPolicy: plan.completionPolicy ?? "loop",
         contentSignature: plan.contentSignature,
         cycleEndTime,
@@ -797,7 +894,7 @@ export class PartSequenceCoordinator {
         updateSignature: plan.updateSignature,
       };
       this.emit();
-      this.timer = globalThis.setTimeout(
+      this.queueTimer = globalThis.setTimeout(
         () => {
           void this.startPartAtOccurrence({
             forceRhythmRestart: true,
@@ -821,8 +918,10 @@ export class PartSequenceCoordinator {
       plan.completionPolicy === "stop-at-end"
         ? currentIndex
         : (this.activeOccurrence ?? currentIndex);
+    const lastPart = keptParts.at(-1) ?? { occurrence, originTime };
     this.activeOccurrence = occurrence;
-    this.setSequenceOriginForOccurrence({ occurrence, originTime, plan });
+    this.queuedParts = keptParts;
+    this.setSequenceOriginForOccurrence({ ...lastPart, plan });
     const previousPart = previousPlan?.parts[currentIndex];
     if (
       !previousPart ||
@@ -835,8 +934,20 @@ export class PartSequenceCoordinator {
       });
     }
 
+    const nextPart = keptParts[0];
     this.snapshot = {
       ...this.snapshot,
+      // Only what is still waiting, so later edits are not held back by it.
+      pendingArrangementContext: undefined,
+      pendingIndex: undefined,
+      pendingKind: undefined,
+      pendingPartId: undefined,
+      pendingStepId: undefined,
+      pendingTempoBpm: undefined,
+      ...(nextPart
+        ? getPendingSnapshot(plan, nextPart.occurrence, nextPart.kind)
+        : {}),
+      pendingCount: keptParts.length,
       activeArrangementContext: part.arrangement,
       activeIndex: currentIndex,
       activeOccurrence: occurrence,
@@ -860,8 +971,9 @@ export class PartSequenceCoordinator {
       updateSignature: plan.updateSignature,
     };
     this.emit();
+    this.armCommitTimer();
     this.scheduleNextPart({
-      occurrence,
+      occurrence: lastPart.occurrence,
       plan,
       revision,
     });
@@ -869,7 +981,7 @@ export class PartSequenceCoordinator {
   }
 
   stop({ stopPlayback = true }: PartSequenceStopOptions = {}) {
-    this.clearTimer();
+    this.clearQueue();
     this.activeOccurrence = undefined;
     this.plan = undefined;
     this.revision += 1;

@@ -371,6 +371,37 @@ describe("ExercisePlaybackCoordinator", () => {
     expect(metronomeSchedulers[1]?.start).toHaveBeenCalledWith(10.08);
   });
 
+  it("silences what is still sounding when stopped before its replacement begins", async () => {
+    vi.useFakeTimers();
+    const { cancelPlaybackGroup, coordinator } = createHarness();
+    await coordinator.start(createRequest("a"));
+    await coordinator.start(createRequest("a"), {
+      handoff: true,
+      originTime: 11,
+    });
+    cancelPlaybackGroup.mockClear();
+
+    coordinator.stop("a");
+
+    expect(cancelPlaybackGroup.mock.calls.map(([group]) => group)).toEqual([
+      "group-0",
+      "group-1",
+    ]);
+  });
+
+  it("never lets a later stop postpone an earlier one", async () => {
+    vi.useFakeTimers();
+    const { cancelPlaybackGroup, coordinator } = createHarness();
+    await coordinator.start(createRequest("a"));
+    coordinator.stop("a", { atTime: 11 });
+    coordinator.stop("a", { atTime: 12 });
+
+    expect(cancelPlaybackGroup).toHaveBeenCalledOnce();
+    expect(cancelPlaybackGroup).toHaveBeenCalledWith("group-0", {
+      atTime: 11,
+    });
+  });
+
   it("resets every active Looper when the engine stops all audio", async () => {
     const { coordinator, stopAll } = createHarness();
     await coordinator.start(createRequest("a"));

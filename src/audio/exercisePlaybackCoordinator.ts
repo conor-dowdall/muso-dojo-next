@@ -86,8 +86,10 @@ interface ActiveExercisePlayback {
   noteScheduler: LookaheadScheduler;
   request: ExercisePlaybackRequest;
   snapshot: ExercisePlaybackInstanceSnapshot;
+  /** The playback this one replaces, until that one falls silent. */
+  previous?: ActiveExercisePlayback;
+  stopAtTime?: number;
   stopTimer?: ReturnType<typeof globalThis.setTimeout>;
-  visualPredecessor?: ExercisePlaybackInstanceSnapshot;
 }
 
 interface PendingExerciseStart {
@@ -251,10 +253,14 @@ export class ExercisePlaybackCoordinator {
 
   private reset() {
     this.pending.clear();
-    this.active.forEach((playback) => {
-      playback.noteScheduler.stop();
-      playback.metronomeScheduler?.stop();
-      if (playback.stopTimer) {
+    this.active.forEach((latest) => {
+      for (
+        let playback: ActiveExercisePlayback | undefined = latest;
+        playback;
+        playback = playback.previous
+      ) {
+        playback.noteScheduler.stop();
+        playback.metronomeScheduler?.stop();
         globalThis.clearTimeout(playback.stopTimer);
       }
     });
@@ -307,7 +313,12 @@ export class ExercisePlaybackCoordinator {
     playback.noteScheduler.stop();
     playback.metronomeScheduler?.stop();
 
-    if (this.active.get(id) !== playback) {
+    const latest = this.active.get(id);
+    if (latest !== playback) {
+      // Whatever came before it is silent as well.
+      for (let next = latest; next; next = next.previous) {
+        if (next.previous === playback) delete next.previous;
+      }
       return;
     }
 
@@ -328,10 +339,20 @@ export class ExercisePlaybackCoordinator {
       retainActiveThroughRelease?: boolean;
     },
   ) {
-    if (playback.stopTimer) {
-      globalThis.clearTimeout(playback.stopTimer);
-      playback.stopTimer = undefined;
+    if (playback.previous) {
+      this.stopPlayback(id, playback.previous, options);
     }
+    if (
+      options?.atTime !== undefined &&
+      playback.stopAtTime !== undefined &&
+      playback.stopAtTime <= options.atTime
+    ) {
+      // It already stops sooner, to make way for what was queued after it.
+      return;
+    }
+    globalThis.clearTimeout(playback.stopTimer);
+    playback.stopTimer = undefined;
+    playback.stopAtTime = options?.atTime;
 
     const audioStopOptions = options
       ? {
@@ -514,11 +535,14 @@ export class ExercisePlaybackCoordinator {
       return undefined;
     }
 
-    const playback =
-      outputContextTime < activePlayback.snapshot.originTime &&
-      activePlayback.visualPredecessor
-        ? activePlayback.visualPredecessor
-        : activePlayback.snapshot;
+    let sounding = activePlayback;
+    while (
+      sounding.previous &&
+      outputContextTime < sounding.snapshot.originTime
+    ) {
+      sounding = sounding.previous;
+    }
+    const playback = sounding.snapshot;
 
     if (outputContextTime < playback.originTime) {
       return undefined;
@@ -591,10 +615,6 @@ export class ExercisePlaybackCoordinator {
     const replacementTime =
       options.replacementTime ??
       (request.countInBeats > 0 ? countInStartTime : originTime);
-    const visualPredecessor =
-      options.handoff === true && originTime > currentTime
-        ? this.active.get(request.id)?.snapshot
-        : undefined;
     this.active.forEach((playback, id) => {
       this.stopPlayback(id, playback, {
         ...(replacementTime > currentTime ? { atTime: replacementTime } : {}),
@@ -629,7 +649,6 @@ export class ExercisePlaybackCoordinator {
       noteScheduler,
       request,
       snapshot,
-      ...(visualPredecessor ? { visualPredecessor } : {}),
     };
 
     if (countInGroup) {
@@ -643,6 +662,9 @@ export class ExercisePlaybackCoordinator {
     }
     noteScheduler.start(originTime);
     this.pending.delete(request.id);
+    // Still sounding until this one begins, so a stop must reach it too.
+    const previous = this.active.get(request.id);
+    if (previous) playback.previous = previous;
     this.active.set(request.id, playback);
     this.reconcileMetronome(owner);
     this.emit();

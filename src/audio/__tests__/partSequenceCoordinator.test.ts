@@ -222,6 +222,23 @@ function createTempoPlan(
   };
 }
 
+/** Four chords of 0.3 s, far shorter than sound is queued ahead. */
+function createShortPartPlan(): PartSequencePlaybackPlan {
+  const plan = createPlan();
+  const parts = ["a", "b", "c", "d"].map((name, index) => ({
+    ...plan.parts[1]!,
+    durationBeats: 0.3,
+    index,
+    partId: `part-${name}`,
+    resetSignature: `part-${name}-reset`,
+  }));
+  return {
+    ...plan,
+    partResetSignatures: parts.map(({ resetSignature }) => resetSignature),
+    parts,
+  };
+}
+
 function createHarness({
   includeCountInInOrigin = false,
 }: { includeCountInInOrigin?: boolean } = {}) {
@@ -730,6 +747,105 @@ describe("PartSequenceCoordinator", () => {
         originTime: 20.08,
       }),
     );
+  });
+
+  it("queues short Parts well ahead, and moves the screen as each one sounds", async () => {
+    const { coordinator, startPart } = createHarness();
+
+    await coordinator.start(createShortPartPlan());
+    await vi.advanceTimersByTimeAsync(10);
+
+    // Everything beginning in the next 1.25 seconds is already in the audio.
+    expect(startPart.mock.calls.map(([request]) => request.originTime)).toEqual(
+      [undefined, 10.38, 10.68, 10.98].map(
+        (time) => time && expect.closeTo(time),
+      ),
+    );
+    expect(coordinator.getSnapshot()).toMatchObject({
+      activePartId: "part-a",
+      pendingCount: 3,
+      pendingPartId: "part-b",
+    });
+
+    await vi.advanceTimersByTimeAsync(380);
+    expect(coordinator.getSnapshot()).toMatchObject({
+      activePartId: "part-b",
+      pendingPartId: "part-c",
+    });
+  });
+
+  it("plays every short Part through a busy page, then shows the one sounding", async () => {
+    const { advanceAudioClock, coordinator, startPart } = createHarness();
+
+    await coordinator.start(createShortPartPlan());
+    await vi.advanceTimersByTimeAsync(10);
+    advanceAudioClock(0.7);
+    await vi.advanceTimersByTimeAsync(400);
+
+    const origins = startPart.mock.calls
+      .slice(1)
+      .map(([request]) => request.originTime!);
+    origins.forEach((origin, index) =>
+      expect(origin).toBeCloseTo(10.38 + index * 0.3),
+    );
+    expect(coordinator.getSnapshot().activePartId).toBe("part-d");
+  });
+
+  it("forgets every queued Part when stopped", async () => {
+    const { coordinator, startPart } = createHarness();
+
+    await coordinator.start(createShortPartPlan());
+    await vi.advanceTimersByTimeAsync(10);
+    const callCount = startPart.mock.calls.length;
+    coordinator.stop();
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(startPart).toHaveBeenCalledTimes(callCount);
+    expect(coordinator.getSnapshot().playing).toBe(false);
+  });
+
+  it("replaces what was queued when edited, and waits for nothing", async () => {
+    const { coordinator, startPart } = createHarness();
+    const plan = createShortPartPlan();
+
+    await coordinator.start(plan);
+    await vi.advanceTimersByTimeAsync(10);
+    const longPlan = {
+      ...plan,
+      parts: plan.parts.map((part) => ({ ...part, durationBeats: 4 })),
+      updateSignature: "60:longer",
+    };
+    coordinator.updatePlan(longPlan);
+
+    expect(coordinator.getSnapshot()).toMatchObject({
+      activePartId: "part-a",
+      pendingCount: 0,
+      pendingIndex: undefined,
+      pendingPartId: undefined,
+    });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(startPart).toHaveBeenLastCalledWith(
+      expect.objectContaining({ originTime: expect.closeTo(14.08) }),
+    );
+  });
+
+  it("changes tempo from the short Part sounding at the change", async () => {
+    const { coordinator, startPart } = createHarness();
+    const plan = createShortPartPlan();
+
+    await coordinator.start(plan);
+    await vi.advanceTimersByTimeAsync(10);
+    await coordinator.retimeCurrentPart(createTempoPlan(plan, 120));
+
+    // The next beat falls at 11.08, inside the last of the four Parts.
+    expect(startPart).toHaveBeenLastCalledWith(
+      expect.objectContaining({ replacementTime: expect.closeTo(11.08) }),
+    );
+    await vi.advanceTimersByTimeAsync(1080);
+    expect(coordinator.getSnapshot()).toMatchObject({
+      activePartId: "part-d",
+      tempoBpm: 120,
+    });
   });
 
   it("recovers a delayed one-Part loop on its next absolute loop boundary", async () => {

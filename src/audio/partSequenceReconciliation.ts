@@ -32,9 +32,12 @@ export function getPartSequencePlanReconciliation(
   }
 
   // Web Audio for the handoff may already be queued. Let that boundary commit
-  // before deciding whether the newly active Part needs a restart.
+  // before deciding whether the newly active Part needs a restart. When short
+  // Parts keep several queued there is always another boundary, so waiting
+  // would never end; the sequence replaces what it queued instead.
   if (
     snapshot.pendingIndex !== undefined &&
+    (snapshot.pendingCount ?? 1) <= 1 &&
     snapshot.pendingKind !== "restart"
   ) {
     return "defer";
