@@ -21,7 +21,8 @@ type ProgressionCategoryGroupChoice = string;
 
 interface ChordProgressionPickerProps {
   customSelected?: boolean;
-  onManageCustom: () => void;
+  /** Opens the musician's own. Leave out where they are listed separately. */
+  onManageCustom?: () => void;
   rootNote: RootNote;
   value?: ChordProgressionKey;
   onChange: (progressionKey: ChordProgressionKey) => void;
@@ -43,15 +44,17 @@ export function ChordProgressionPicker({
 
   return (
     <DisclosureList grouped>
-      <DisclosureListGroup aria-label="Custom progression library">
-        <DisclosureListAction
-          icon={<List />}
-          label="My Progressions"
-          selected={customSelected}
-          subtitle="Choose, create, or edit"
-          onClick={onManageCustom}
-        />
-      </DisclosureListGroup>
+      {onManageCustom ? (
+        <DisclosureListGroup aria-label="Custom progression library">
+          <DisclosureListAction
+            icon={<List />}
+            label="My Progressions"
+            selected={customSelected}
+            subtitle="Choose, create, or edit"
+            onClick={onManageCustom}
+          />
+        </DisclosureListGroup>
+      ) : null}
       <DisclosureListGroup aria-label="Built-in progressions">
         {chordProgressionCategoryGroups.map((group) => {
           const groupChoice = getProgressionCategoryGroupChoice(group.category);

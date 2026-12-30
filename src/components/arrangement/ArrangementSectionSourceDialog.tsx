@@ -1,7 +1,9 @@
 "use client";
 
-import { type ReactNode } from "react";
-import { ListMusic, Plus } from "lucide-react";
+import { useState } from "react";
+import { type RootNote } from "@musodojo/music-theory-data";
+import { Music3, Plus, Replace } from "lucide-react";
+import { AddToSessionRootNoteItem } from "@/components/session/AddToSessionRootNoteItem";
 import {
   DisclosureListAction,
   DisclosureListChoice,
@@ -15,9 +17,12 @@ import {
 } from "@/components/session/sessionManagementFormatting";
 import { Heading } from "@/components/ui/typography/Heading";
 import { useAppStore } from "@/stores/appStore";
+import { type ChordProgressionSelection } from "@/types/custom-chord-progression";
 import { type SessionConfig } from "@/types/session";
+import { getArrangementEntryPlayback } from "@/utils/arrangement/arrangementPlayback";
 import { getArrangementSectionSourceStatus } from "@/utils/arrangement/arrangementSectionSource";
 import { formatValueSummary } from "@/utils/valueSummary";
+import { ArrangementProgressionPicker } from "./ArrangementProgressionPicker";
 
 function getSubtitle(session: SessionConfig) {
   return getSessionSubtitle(
@@ -27,56 +32,100 @@ function getSubtitle(session: SessionConfig) {
 }
 
 /**
- * Chooses the Session for a Section. Without a target it adds a new Section;
- * with one it replaces, or updates, that Section's captured Session.
+ * Chooses what a Section is made from: a Chord Progression or a Session, either
+ * of which can take the other's place. Without a target it adds a new Section,
+ * and the first one also chooses the song's key. With one it changes, or
+ * updates, that Section.
  */
-export function ArrangementSessionDialog({
+export function ArrangementSectionSourceDialog({
   arrangementId,
   isOpen,
-  progressionChoice,
   target,
   onAfterClose,
-  onChoose,
+  onChooseProgression,
+  onChooseSession,
   onClose,
   restoreFocusOnClose,
 }: {
   arrangementId: string;
   isOpen: boolean;
-  /** The other way to add a Section, without a Session. */
-  progressionChoice?: ReactNode;
-  target?: { sectionId: string; sectionLabel: string };
+  target?: { entryId: string; sectionLabel: string };
   onAfterClose?: () => void;
-  onChoose: (sessionId: string) => void;
+  onChooseProgression: (
+    selection: ChordProgressionSelection,
+    key: RootNote,
+  ) => void;
+  onChooseSession: (sessionId: string) => void;
   onClose: () => void;
   restoreFocusOnClose?: boolean;
 }) {
   const arrangement = useAppStore((state) => state.arrangements[arrangementId]);
   const sessions = useAppStore((state) => state.sessions);
   const addSession = useAppStore((state) => state.addSession);
-  const section = arrangement?.sections.find(
-    ({ id }) => id === target?.sectionId,
+  const lastUsedKey = useAppStore(
+    (state) => state.dojoSettings.sessionMaterialCreationDefaults?.rootNote,
   );
-  const sectionUseCount =
-    arrangement?.entries.filter(({ sectionId }) => sectionId === section?.id)
-      .length ?? 0;
+  const [chosenKey, setChosenKey] = useState<RootNote>();
+  const [isKeyOpen, setIsKeyOpen] = useState(false);
+  if (!arrangement) return null;
+
+  const entry = arrangement.entries.find(({ id }) => id === target?.entryId);
+  const section = arrangement.sections.find(
+    ({ id }) => id === entry?.sectionId,
+  );
+  const sectionUseCount = arrangement.entries.filter(
+    ({ sectionId }) => sectionId === section?.id,
+  ).length;
   const sessionList = Object.values(sessions);
+  const isFirst = arrangement.entries.length === 0;
+  const songKey = isFirst
+    ? (chosenKey ?? lastUsedKey ?? arrangement.key)
+    : arrangement.key;
+  const key = entry
+    ? getArrangementEntryPlayback(arrangement, entry).key
+    : songKey;
 
   return (
     <ObjectMenuDialog
-      icon={target ? <ListMusic /> : <Plus />}
+      icon={target ? <Replace /> : <Plus />}
       isOpen={isOpen}
       restoreFocusOnClose={restoreFocusOnClose}
-      title={target ? "Change Session" : "Add Section"}
+      title={target ? "Change Section" : "Add Section"}
       onAfterClose={onAfterClose}
       onClose={onClose}
     >
-      {progressionChoice}
       <DisclosureListGroup>
-        {progressionChoice ? (
-          <Heading as="h3" size="xs" variant="muted">
-            From a Session
-          </Heading>
+        <Heading as="h3" size="xs" variant="muted">
+          From a Chord Progression
+        </Heading>
+        {isFirst ? (
+          <AddToSessionRootNoteItem
+            icon={<Music3 />}
+            isOpen={isKeyOpen}
+            label="Key"
+            selectedRootNote={key}
+            value={key}
+            onChange={(nextKey) => {
+              setChosenKey(nextKey);
+              setIsKeyOpen(false);
+            }}
+            onToggle={() => setIsKeyOpen((open) => !open)}
+          />
         ) : null}
+        <ArrangementProgressionPicker
+          current={
+            section && !section.source
+              ? section.parts[0]?.authoredProgression?.source
+              : undefined
+          }
+          rootNote={key}
+          onChoose={(selection) => onChooseProgression(selection, key)}
+        />
+      </DisclosureListGroup>
+      <DisclosureListGroup>
+        <Heading as="h3" size="xs" variant="muted">
+          From a Session
+        </Heading>
         {sessionList.length === 0 ? (
           <>
             <Text as="p" size="sm" variant="muted">
@@ -101,7 +150,7 @@ export function ArrangementSessionDialog({
                 label={session.name}
                 preventConcurrentClicks
                 subtitle={getSubtitle(session)}
-                onClick={() => onChoose(session.id)}
+                onClick={() => onChooseSession(session.id)}
               />
             );
           }
@@ -138,7 +187,7 @@ export function ArrangementSessionDialog({
                   ? "No Parts to Update"
                   : getSubtitle(session),
               ])}
-              onClick={() => onChoose(session.id)}
+              onClick={() => onChooseSession(session.id)}
             />
           );
         })}

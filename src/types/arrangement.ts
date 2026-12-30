@@ -23,7 +23,10 @@ export interface ArrangementSectionSource {
 
 export interface ArrangementSectionConfig {
   id: string;
-  /** What a Section made from a Chord Progression is called. */
+  /**
+   * What the Section is called. One copied from a Session only has a name once
+   * it is renamed, and is called what its Session is until then.
+   */
   name?: string;
   /** The Session it was copied from. Without one, it was made in the song. */
   source?: ArrangementSectionSource;

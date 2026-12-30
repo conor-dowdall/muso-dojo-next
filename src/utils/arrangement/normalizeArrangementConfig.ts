@@ -65,19 +65,21 @@ type SectionWithoutKey = Omit<ArrangementSectionConfig, "key"> &
 function normalizeSection(value: unknown, index: number): SectionWithoutKey {
   const input = convertDrumLengths(isRecord(value) ? value : {});
   const source = isRecord(input.source) ? input.source : {};
-  // Sections have always named a Session, so only one made in a song has a name.
-  const name = isRecord(input.source) ? undefined : normalizeString(input.name);
   const parts = Array.isArray(input.parts)
     ? input.parts
         .map((part, partIndex) => normalizeMusicPartConfig(part, partIndex))
         .filter((part): part is MusicPartConfig => Boolean(part))
     : [];
   const key = normalizeOptionalRootNote(input.key);
+  // Sections with no key are from when a name was only a copy of the Session's.
+  const name =
+    key || !isRecord(input.source) ? normalizeString(input.name) : undefined;
 
   return {
     id: normalizeId(input.id, `section-${index + 1}`),
-    ...(name
-      ? { name }
+    ...(name ? { name } : {}),
+    ...(name && !isRecord(input.source)
+      ? {}
       : {
           source: {
             sessionId:

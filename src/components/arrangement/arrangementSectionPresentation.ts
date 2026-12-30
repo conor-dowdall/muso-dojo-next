@@ -17,15 +17,15 @@ import { formatValueSummary } from "@/utils/valueSummary";
 
 type SessionRecord = Readonly<Record<string, SessionConfig>>;
 
-/** Its Session's name, kept when the Session is gone, or a name of its own. */
+/** A name of its own, or its Session's, kept when the Session is gone. */
 export function getArrangementSectionTitle(
   section: ArrangementSectionConfig,
   sessions: SessionRecord,
 ) {
   return (
+    section.name ??
     getArrangementSectionSession(section, sessions)?.name ??
     section.source?.sessionName ??
-    section.name ??
     "Section"
   );
 }

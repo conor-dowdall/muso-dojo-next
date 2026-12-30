@@ -172,7 +172,10 @@ export interface ArrangementActions {
     arrangementId: string,
     sectionId: string,
   ) => string | undefined;
-  /** Adds a Section that needs no Session, in the key given or the song's. */
+  /**
+   * Adds a Section that needs no Session, named after its progression. Only the
+   * first Section can choose the song's key.
+   */
   addArrangementSectionFromProgression: (
     arrangementId: string,
     selection: ChordProgressionSelection,
@@ -183,10 +186,13 @@ export interface ArrangementActions {
     sectionId: string,
     selection: ChordProgressionSelection,
   ) => boolean;
-  /** Only for a Section made in the song. Others are named by their Session. */
-  renameArrangementSection: (
+  /**
+   * Names one position in the song. If older songs play its Section elsewhere
+   * too, those keep their name. A Session's own name goes back to following it.
+   */
+  renameArrangementEntry: (
     arrangementId: string,
-    sectionId: string,
+    entryId: string,
     name: string,
   ) => void;
   replaceArrangementSectionFromSession: (

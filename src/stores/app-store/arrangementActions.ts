@@ -85,12 +85,32 @@ function captureSection(
 }
 
 /** What a Section made from a progression is called until it is renamed. */
-function getProgressionSectionName(
-  source: ArrangementSectionConfig["parts"][number]["authoredProgression"],
-) {
-  return source?.source.kind === "built-in"
-    ? chordProgressionDefinitions[source.source.progressionKey].name
-    : source?.source.name;
+function getProgressionSectionName(parts: ArrangementSectionConfig["parts"]) {
+  const source = parts[0]?.authoredProgression?.source;
+  return source?.kind === "built-in"
+    ? chordProgressionDefinitions[source.progressionKey].name
+    : source?.name;
+}
+
+/** A name the musician gave the Section stays, whatever it is made from. */
+function keepOwnName(
+  section: ArrangementSectionConfig,
+  replacement: ArrangementSectionConfig,
+): ArrangementSectionConfig {
+  const { name, parts, source } = section;
+  return name && (source || name !== getProgressionSectionName(parts))
+    ? { ...replacement, name }
+    : replacement;
+}
+
+function copySection(
+  section: ArrangementSectionConfig,
+): ArrangementSectionConfig {
+  return {
+    ...copySerializable(section),
+    id: createEntityId("section"),
+    parts: cloneMusicPartGraph(section.parts),
+  };
 }
 
 /**
@@ -144,7 +164,7 @@ function captureProgression({
 
   return {
     id,
-    name: getProgressionSectionName(parts[0]?.authoredProgression) ?? "Section",
+    name: getProgressionSectionName(parts) ?? "Section",
     backingBand: {
       ...band,
       looper: { ...band.looper, pattern: song.backingNotesPattern },
@@ -212,9 +232,10 @@ function replaceSections(
   );
   // A song of one Section still takes what it can from it.
   const isOnlySection = arrangement.sections.length === 1;
-  const sections = arrangement.sections.map(
-    (section) => recapture(section, isOnlySection) ?? section,
-  );
+  const sections = arrangement.sections.map((section) => {
+    const replacement = recapture(section, isOnlySection);
+    return replacement ? keepOwnName(section, replacement) : section;
+  });
   const sectionById = new Map(sections.map((section) => [section.id, section]));
 
   let { backingNotesPattern, key, meter } = arrangement;
@@ -625,7 +646,7 @@ export function createArrangementActions(
       const state = get();
       const arrangement = state.arrangements[arrangementId];
       const section = arrangement?.sections.find(({ id }) => id === sectionId);
-      if (!arrangement || !section || section.source) return false;
+      if (!arrangement || !section) return false;
 
       const replacement = captureProgression({
         band: section.backingBand,
@@ -638,40 +659,60 @@ export function createArrangementActions(
       });
       if (!replacement) return false;
 
-      const isRenamed =
-        section.name !==
-        getProgressionSectionName(section.parts[0]?.authoredProgression);
-      const next = isRenamed
-        ? { ...replacement, name: section.name }
-        : replacement;
       set((current) => ({
         arrangements: {
           ...current.arrangements,
           [arrangementId]: touchArrangement(
             arrangement,
             replaceSections(arrangement, ({ id }) =>
-              id === sectionId ? next : undefined,
+              id === sectionId ? replacement : undefined,
             ),
           ),
         },
       }));
       return true;
     },
-    renameArrangementSection: (arrangementId, sectionId, value) => {
-      const arrangement = get().arrangements[arrangementId];
-      const section = arrangement?.sections.find(({ id }) => id === sectionId);
+    renameArrangementEntry: (arrangementId, entryId, value) => {
+      const state = get();
+      const arrangement = state.arrangements[arrangementId];
+      const entry = arrangement?.entries.find(({ id }) => id === entryId);
+      const saved = arrangement?.sections.find(
+        ({ id }) => id === entry?.sectionId,
+      );
       const name = value.trim();
-      if (!arrangement || !section || section.source || !name) return;
-      if (section.name === name) return;
+      if (!arrangement || !entry || !saved || !name) return;
 
-      set((state) => ({
+      const followsSession =
+        name === getArrangementSectionSession(saved, state.sessions)?.name;
+      if (followsSession ? !saved.name : saved.name === name) return;
+
+      const isShared = arrangement.entries.some(
+        ({ id, sectionId }) => id !== entryId && sectionId === saved.id,
+      );
+      const { name: _replaced, ...section } = isShared
+        ? copySection(saved)
+        : saved;
+      const renamed = followsSession ? section : { ...section, name };
+      set((current) => ({
         arrangements: {
-          ...state.arrangements,
-          [arrangementId]: touchArrangement(arrangement, {
-            sections: arrangement.sections.map((candidate) =>
-              candidate.id === sectionId ? { ...candidate, name } : candidate,
-            ),
-          }),
+          ...current.arrangements,
+          [arrangementId]: touchArrangement(
+            arrangement,
+            isShared
+              ? {
+                  entries: arrangement.entries.map((candidate) =>
+                    candidate.id === entryId
+                      ? { ...candidate, sectionId: renamed.id }
+                      : candidate,
+                  ),
+                  sections: [...arrangement.sections, renamed],
+                }
+              : {
+                  sections: arrangement.sections.map((candidate) =>
+                    candidate.id === saved.id ? renamed : candidate,
+                  ),
+                },
+          ),
         },
       }));
     },
@@ -800,11 +841,7 @@ export function createArrangementActions(
       if (!sourceSection) return undefined;
 
       const id = createEntityId("entry");
-      const section: ArrangementSectionConfig = {
-        ...copySerializable(sourceSection),
-        id: createEntityId("section"),
-        parts: cloneMusicPartGraph(sourceSection.parts),
-      };
+      const section = copySection(sourceSection);
       const entries = [...arrangement.entries];
       entries.splice(index + 1, 0, {
         ...sourceEntry,

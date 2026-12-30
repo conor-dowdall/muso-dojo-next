@@ -1,16 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { type RootNote } from "@musodojo/music-theory-data";
+import {
+  chordProgressionDefinitions,
+  type RootNote,
+} from "@musodojo/music-theory-data";
+import { LibraryBig } from "lucide-react";
 import { ChordProgressionPicker } from "@/components/music-theory/ChordProgressionPicker";
-import { CustomChordProgressionsDialog } from "@/components/music-theory/CustomChordProgressionsDialog";
+import { CustomChordProgressionList } from "@/components/music-theory/CustomChordProgressionList";
+import { DisclosureListItem } from "@/components/ui/disclosure-list/DisclosureList";
 import { useAppStore } from "@/stores/appStore";
 import { type ChordProgressionSelection } from "@/types/custom-chord-progression";
 import { type AuthoredChordProgressionConfig } from "@/types/session";
 
 /**
- * Picks a built-in progression, one of the musician's own, or a new one written
- * on the spot. Whichever it is goes straight into the song.
+ * A new progression to write, the musician's own, then the built-in ones. They
+ * are rows in the group that holds them.
  */
 export function ArrangementProgressionPicker({
   current,
@@ -23,37 +28,47 @@ export function ArrangementProgressionPicker({
   rootNote: RootNote;
   onChoose: (selection: ChordProgressionSelection) => void;
 }) {
-  const [isCustomOpen, setIsCustomOpen] = useState(false);
-  const selectedCustomId = useAppStore((state) =>
+  const [isBuiltInOpen, setIsBuiltInOpen] = useState(false);
+  const currentKey =
+    current?.kind === "built-in" ? current.progressionKey : undefined;
+  const currentCustom = useAppStore((state) =>
     current?.kind === "custom"
       ? state.dojoSettings.customChordProgressions?.find(
           ({ name }) => name === current.name,
-        )?.id
+        )
       : undefined,
   );
 
   return (
     <>
-      <ChordProgressionPicker
-        customSelected={current?.kind === "custom"}
+      <CustomChordProgressionList
+        grouped={false}
         rootNote={rootNote}
-        value={
-          current?.kind === "built-in" ? current.progressionKey : undefined
-        }
-        onChange={(progressionKey) =>
-          onChoose({ kind: "built-in", progressionKey })
-        }
-        onManageCustom={() => setIsCustomOpen(true)}
-      />
-      <CustomChordProgressionsDialog
-        isOpen={isCustomOpen}
-        mode="choose"
-        selectedId={selectedCustomId}
-        onClose={() => setIsCustomOpen(false)}
-        // The Section keeps the chords it was given.
-        onDeleteSelected={() => undefined}
+        selectedId={currentCustom?.id}
+        // Choosing it again brings in any changes made since.
+        selectedSelectBehavior="enabled"
         onSelect={({ id }) => onChoose({ kind: "custom", progressionId: id })}
       />
+      <DisclosureListItem
+        ariaLabel="Built-In Progressions"
+        icon={<LibraryBig />}
+        isOpen={isBuiltInOpen}
+        label="Built-In Progressions"
+        panelVariant="menu"
+        subtitle={
+          currentKey ? chordProgressionDefinitions[currentKey].name : undefined
+        }
+        selected={isBuiltInOpen || currentKey !== undefined}
+        onToggle={() => setIsBuiltInOpen((isOpen) => !isOpen)}
+      >
+        <ChordProgressionPicker
+          rootNote={rootNote}
+          value={currentKey}
+          onChange={(progressionKey) =>
+            onChoose({ kind: "built-in", progressionKey })
+          }
+        />
+      </DisclosureListItem>
     </>
   );
 }

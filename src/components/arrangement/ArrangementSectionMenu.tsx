@@ -3,7 +3,6 @@ import {
   Copy,
   Ellipsis,
   ListEnd,
-  ListMusic,
   ListStart,
   Replace,
   Trash2,
@@ -19,31 +18,27 @@ import { ObjectMenuDialog } from "@/components/ui/object-menu";
 export function ArrangementSectionMenu({
   entryIndex,
   isOpen,
-  progression,
   sectionCount,
   statusLabel,
   title,
-  onChangeSession,
+  onChange,
   onClose,
   onDuplicate,
   onMove,
   onRemove,
+  onRename,
 }: {
   entryIndex: number;
   isOpen: boolean;
-  /** For a Section made in the song, which has no Session to change. */
-  progression?: {
-    onChange: () => void;
-    onRename: (name: string) => void;
-  };
   sectionCount: number;
   statusLabel?: string;
   title: string;
-  onChangeSession: () => void;
+  onChange: () => void;
   onClose: () => void;
   onDuplicate: () => void;
   onMove: (direction: "earlier" | "later") => void;
   onRemove: () => void;
+  onRename: (name: string) => void;
 }) {
   const sectionLabel = `Section ${entryIndex + 1}`;
   const [isRenameOpen, setIsRenameOpen] = useState(false);
@@ -61,38 +56,27 @@ export function ArrangementSectionMenu({
       onClose={close}
     >
       <DisclosureListGroup>
-        {progression ? (
-          <>
-            <InlineRenameActionItem
-              ariaLabel={`Rename ${sectionLabel}. Current name: ${title}`}
-              fieldLabel="Section Name"
-              isNameAvailable={() => true}
-              isOpen={isRenameOpen}
-              shouldFocusInput
-              value={title}
-              onClose={() => setIsRenameOpen(false)}
-              onRename={progression.onRename}
-              onToggle={() => setIsRenameOpen((open) => !open)}
-            />
-            <DisclosureListAction
-              aria-label={`Change Chord Progression for ${sectionLabel}`}
-              icon={<ListMusic />}
-              label="Change Chord Progression"
-              onClick={() => {
-                setIsRenameOpen(false);
-                progression.onChange();
-              }}
-            />
-          </>
-        ) : (
-          <DisclosureListAction
-            aria-label={`Change Session for ${sectionLabel}. Current: ${title}.${statusLabel ? ` Session ${statusLabel.toLowerCase()}.` : ""}`}
-            icon={<Replace />}
-            label="Change Session"
-            preview={statusLabel}
-            onClick={onChangeSession}
-          />
-        )}
+        <InlineRenameActionItem
+          ariaLabel={`Rename ${sectionLabel}. Current name: ${title}`}
+          fieldLabel="Section Name"
+          isNameAvailable={() => true}
+          isOpen={isRenameOpen}
+          shouldFocusInput
+          value={title}
+          onClose={() => setIsRenameOpen(false)}
+          onRename={onRename}
+          onToggle={() => setIsRenameOpen((open) => !open)}
+        />
+        <DisclosureListAction
+          aria-label={`Change ${sectionLabel}. Current: ${title}.${statusLabel ? ` Session ${statusLabel.toLowerCase()}.` : ""}`}
+          icon={<Replace />}
+          label="Change Section"
+          preview={statusLabel}
+          onClick={() => {
+            setIsRenameOpen(false);
+            onChange();
+          }}
+        />
       </DisclosureListGroup>
       <DisclosureListGroup>
         <DisclosureListAction

@@ -8,7 +8,8 @@ import styles from "./TransportRow.module.css";
 
 /**
  * A named thing that can be played, and the four controls every such thing
- * can have. The title says what the controls act on, so the controls never have
+ * can have. On a phone the menu sits below with the settings, so the name has
+ * room beside Play. The title says what the controls act on, so the controls never have
  * to: the same icon means the same job at every level.
  *
  * - Play is the only control that starts sound.
@@ -26,7 +27,7 @@ export function TransportRow({
   title,
 }: {
   actionsLabel: string;
-  /** Controls only this level has. They drop to their own row when narrow. */
+  /** Controls only this level has. They drop below the name when narrow. */
   children?: ReactNode;
   loop?: {
     disabled?: boolean;
@@ -94,7 +95,9 @@ export function TransportRow({
             onClick={loop.onToggle}
           />
         ) : null}
-        {menu ? (
+      </div>
+      {menu ? (
+        <div className={styles.menu}>
           <OverflowMenuButton
             ref={menuButtonRef}
             aria-label={menu.label}
@@ -102,8 +105,8 @@ export function TransportRow({
             size="lg"
             onClick={menu.onOpen}
           />
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }

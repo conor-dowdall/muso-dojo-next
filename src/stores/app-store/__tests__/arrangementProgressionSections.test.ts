@@ -4,7 +4,10 @@ import {
 } from "@musodojo/music-theory-data";
 import { describe, expect, it } from "vitest";
 import { createArrangementPlaybackRequest } from "@/audio";
-import { summarizeArrangementSources } from "@/components/arrangement/arrangementSectionPresentation";
+import {
+  getArrangementSectionTitle,
+  summarizeArrangementSources,
+} from "@/components/arrangement/arrangementSectionPresentation";
 import { type RhythmMeter } from "@/data/rhythmPresets";
 import { normalizeArrangementConfig } from "@/utils/arrangement/normalizeArrangementConfig";
 import { createTestStore, sessionId } from "./appStoreTestUtils";
@@ -167,29 +170,17 @@ describe("Sections made from a Chord Progression", () => {
     expect(getEntry(entryId)).toMatchObject({ keyOverride: "F", playCount: 3 });
 
     // A name of the musician's own outlives the progression.
-    actions.renameArrangementSection(id, sectionId, " Last Verse ");
+    actions.renameArrangementEntry(id, entryId, " Last Verse ");
     actions.replaceArrangementSectionProgression(id, sectionId, cadence);
     expect(getSection(sectionId).name).toBe("Last Verse");
     expect(getSong().sections[0]!.name).toBe(cadenceName);
   });
 
-  it("are never out of date, and leave Session Sections alone", () => {
-    const { actions, add, getSection, getSong, id, store } = createSong();
-    const fromSession = actions.addArrangementSectionFromSession(
-      id,
-      sessionId,
-    )!;
+  it("are never out of date", () => {
+    const { actions, add, getSong, id, store } = createSong();
+    actions.addArrangementSectionFromSession(id, sessionId);
     add(cadence);
 
-    actions.renameArrangementSection(id, fromSession.sectionId, "Other");
-    expect(getSection(fromSession.sectionId)).not.toHaveProperty("name");
-    expect(
-      actions.replaceArrangementSectionProgression(
-        id,
-        fromSession.sectionId,
-        cadence,
-      ),
-    ).toBe(false);
     expect(
       summarizeArrangementSources(getSong(), store.getState().sessions),
     ).toMatchObject({
@@ -198,16 +189,95 @@ describe("Sections made from a Chord Progression", () => {
     });
   });
 
+  it("swap places with Sections made from a Session", () => {
+    const { actions, add, getEntry, getSection, getSong, id, store } =
+      createSong();
+    add(cadence);
+    const { entryId, sectionId } = add(cadence);
+    actions.setArrangementEntryPlayCount(id, entryId, 3);
+    const getTitle = () =>
+      getArrangementSectionTitle(
+        getSection(sectionId),
+        store.getState().sessions,
+      );
+    const sessionName = store.getState().sessions[sessionId]!.name;
+
+    // Without a name of its own, it is called what it is made from.
+    actions.replaceArrangementSectionFromSession(id, sectionId, sessionId);
+    expect(getSection(sectionId).source?.sessionId).toBe(sessionId);
+    expect(getTitle()).toBe(sessionName);
+    actions.replaceArrangementSectionProgression(id, sectionId, cadence);
+    expect(getSection(sectionId)).not.toHaveProperty("source");
+    expect(getTitle()).toBe(cadenceName);
+
+    // With one, it keeps it through both, along with its repeats.
+    actions.renameArrangementEntry(id, entryId, "Bridge");
+    actions.replaceArrangementSectionFromSession(id, sectionId, sessionId);
+    expect(getTitle()).toBe("Bridge");
+    actions.replaceArrangementSectionProgression(id, sectionId, cadence);
+    expect(getTitle()).toBe("Bridge");
+    expect(getEntry(entryId).playCount).toBe(3);
+    expect(createArrangementPlaybackRequest(getSong())).toBeDefined();
+  });
+});
+
+describe("Renaming a Section made from a Session", () => {
+  it("leaves the Session alone, and can follow it again", () => {
+    const { actions, getSection, id, store } = createSong();
+    const { entryId, sectionId } = actions.addArrangementSectionFromSession(
+      id,
+      sessionId,
+    )!;
+    const getSession = () => store.getState().sessions[sessionId]!;
+    const getTitle = () =>
+      getArrangementSectionTitle(
+        getSection(sectionId),
+        store.getState().sessions,
+      );
+    const session = getSession();
+
+    actions.renameArrangementEntry(id, entryId, "Verse");
+    expect(getTitle()).toBe("Verse");
+    expect(getSession()).toBe(session);
+    actions.renameSession(sessionId, "Riff");
+    expect(getTitle()).toBe("Verse");
+
+    actions.renameArrangementEntry(id, entryId, "Riff");
+    expect(getSection(sectionId)).not.toHaveProperty("name");
+    actions.renameSession(sessionId, "Groove");
+    expect(getTitle()).toBe("Groove");
+  });
+
+  it("names one position where the Section plays in several", () => {
+    const { actions, getEntry, getSection, getSong, id } = createSong();
+    const first = actions.addArrangementSectionFromSession(id, sessionId)!;
+    const againId = actions.appendArrangementSectionEntry(id, first.sectionId)!;
+
+    actions.renameArrangementEntry(id, againId, "Last Verse");
+
+    expect(getSection(first.sectionId)).not.toHaveProperty("name");
+    expect(getSection(getEntry(againId).sectionId).name).toBe("Last Verse");
+    const partIds = getSong().sections.flatMap(({ parts }) =>
+      parts.map((part) => part.id),
+    );
+    expect(new Set(partIds).size).toBe(partIds.length);
+  });
+
   it("survive being saved, loaded and copied", () => {
     const { actions, add, getSong, id, store } = createSong();
-    const { sectionId } = add(cadence);
-    actions.renameArrangementSection(id, sectionId, "Verse");
+    const { entryId } = add(cadence);
+    actions.renameArrangementEntry(id, entryId, "Verse");
+    const fromSession = actions.addArrangementSectionFromSession(
+      id,
+      sessionId,
+    )!;
+    actions.renameArrangementEntry(id, fromSession.entryId, "Chorus");
 
     const saved = JSON.parse(JSON.stringify(getSong()));
     expect(normalizeArrangementConfig(saved)).toEqual(getSong());
     const copyId = actions.cloneArrangement(id)!;
-    expect(store.getState().arrangements[copyId]!.sections[0]).toMatchObject({
-      name: "Verse",
-    });
+    expect(
+      store.getState().arrangements[copyId]!.sections.map(({ name }) => name),
+    ).toEqual(["Verse", "Chorus"]);
   });
 });

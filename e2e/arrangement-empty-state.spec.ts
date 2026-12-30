@@ -75,9 +75,7 @@ test("a song can be built from Chord Progressions alone", async ({ page }) => {
   await page.getByRole("button", { name: "Add First Section" }).click();
   await dialog.getByRole("button", { name: /^Choose key/ }).click();
   await dialog.getByRole("button", { name: "G", exact: true }).click();
-  await dialog
-    .getByRole("button", { name: "Add a chord progression in G" })
-    .click();
+  await dialog.getByRole("button", { name: "Built-In Progressions" }).click();
   await dialog.getByRole("button", { name: "Blues Forms" }).click();
   await dialog.getByRole("button", { name: /^12-Bar Blues G7/ }).click();
   await expect(tile(1)).toHaveText("112-Bar Blues");
@@ -91,10 +89,6 @@ test("a song can be built from Chord Progressions alone", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: /^Choose key/ })).toHaveCount(
     0,
   );
-  await dialog
-    .getByRole("button", { name: "Add a chord progression in G" })
-    .click();
-  await dialog.getByRole("button", { name: /^My Progressions/ }).click();
   await page
     .getByRole("button", { name: "Create a custom progression" })
     .click();
@@ -114,9 +108,16 @@ test("a song can be built from Chord Progressions alone", async ({ page }) => {
   await dialog.getByRole("textbox", { name: "Section Name" }).fill("Bridge");
   await page.keyboard.press("Enter");
   await expect(tile(2)).toHaveText("2Bridge");
-  await dialog
-    .getByRole("button", { name: "Change Chord Progression for Section 2" })
-    .click();
+  await dialog.getByRole("button", { name: /^Change Section 2/ }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Current progression: My Progression" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", {
+      name: "Open actions for My Progression",
+    }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Built-In Progressions" }).click();
   await dialog.getByRole("button", { name: "Blues Forms" }).click();
   await dialog.getByRole("button", { name: /^Minor Blues/ }).click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
@@ -289,9 +290,7 @@ test("one screen edits, orders, and repeats Sections", async ({ page }) => {
   await expect(secondTile).toBeFocused();
 
   await page.getByRole("button", { name: "Section 2 menu" }).click();
-  await page
-    .getByRole("button", { name: /^Change Session for Section 2/ })
-    .click();
+  await page.getByRole("button", { name: /^Change Section 2/ }).click();
   await page.getByRole("button", { name: "Use Chorus for Section 2" }).click();
   await expectOrder(["Verse", "Chorus"]);
   await expect(
@@ -340,6 +339,51 @@ test("one screen edits, orders, and repeats Sections", async ({ page }) => {
       entries?.length === 2 &&
       entries[0]?.playCount === 1 &&
       entries[1]?.playCount === 2
+    );
+  });
+});
+
+test("a Section takes any name, and either source can replace the other", async ({
+  page,
+}) => {
+  await seedDojoWorkspace(page, createTwoSessionArrangement());
+  await page.goto("/dojo");
+  const dialog = page.getByRole("dialog");
+  const tile = page.getByRole("button", { name: /^Section 1, / });
+  const openMenu = () =>
+    page.getByRole("button", { name: "Section 1 menu" }).click();
+  const change = async () => {
+    await openMenu();
+    await dialog.getByRole("button", { name: /^Change Section 1/ }).click();
+  };
+
+  // A Session gives way to a progression, and the name follows.
+  await change();
+  await expect(
+    dialog.getByRole("button", { name: "Current Session: Verse" }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Built-In Progressions" }).click();
+  await dialog.getByRole("button", { name: "Blues Forms" }).click();
+  await dialog.getByRole("button", { name: /^Minor Blues/ }).click();
+  await expect(tile).toHaveText("1Minor Blues");
+
+  // And back to a Session, which can then have a name of its own.
+  await change();
+  await dialog
+    .getByRole("button", { name: "Use Chorus for Section 1" })
+    .click();
+  await expect(tile).toHaveText("1Chorus");
+  await openMenu();
+  await dialog.getByRole("button", { name: /^Rename Section 1/ }).click();
+  await dialog.getByRole("textbox", { name: "Section Name" }).fill("Outro");
+  await page.keyboard.press("Enter");
+  await expect(tile).toHaveText("1Outro");
+  await expectWorkspacePersisted(page, (saved) => {
+    const section = saved.arrangements["e2e-arrangement"]!.sections[0]!;
+    return (
+      section.name === "Outro" &&
+      section.source?.sessionId === "e2e-chorus" &&
+      saved.sessions["e2e-chorus"]!.name === "Chorus"
     );
   });
 });
