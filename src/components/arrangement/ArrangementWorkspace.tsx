@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { LibraryBig, Plus, RefreshCw } from "lucide-react";
+import { ListMusic, Plus, RefreshCw } from "lucide-react";
 import { getArrangementEndingStepId, partSequenceCoordinator } from "@/audio";
 import { NoteColorProvider } from "@/components/note-colors/NoteColorProvider";
 import { SessionChart } from "@/components/session/SessionView";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/buttons/Button";
 import { OptionButton } from "@/components/ui/buttons/OptionButton";
 import { chartBoxStyles } from "@/components/ui/chart-box/ChartBox";
 import { ControlHeader } from "@/components/ui/control-header/ControlHeader";
+import { ObjectMenuDialog } from "@/components/ui/object-menu";
 import { Text } from "@/components/ui/typography/Text";
 import { WorkspaceEmptyState } from "@/components/workspace/WorkspaceEmptyState";
 import { useArrangementChartCue } from "@/hooks/audio/useArrangementChartCue";
@@ -20,6 +21,8 @@ import { ArrangementControlBar } from "./ArrangementControlBar";
 import { ArrangementEndingBar } from "./ArrangementEndingBar";
 import { ArrangementEndingPanel } from "./ArrangementEndingPanel";
 import { ArrangementEndingTile } from "./ArrangementEndingTile";
+import { ArrangementProgressionChoice } from "./ArrangementProgressionChoice";
+import { ArrangementProgressionPicker } from "./ArrangementProgressionPicker";
 import { ArrangementSectionBar } from "./ArrangementSectionBar";
 import { ArrangementSectionMenu } from "./ArrangementSectionMenu";
 import { ArrangementSectionPlaybackDialog } from "./ArrangementSectionPlaybackDialog";
@@ -29,7 +32,11 @@ import { ArrangementSessionDialog } from "./ArrangementSessionDialog";
 import { ArrangementSettingsDialog } from "./ArrangementSettingsDialog";
 import { ArrangementTempoDialog } from "./ArrangementTempoDialog";
 import { ArrangementTopBar } from "./ArrangementTopBar";
-import { resolveArrangementEntrySection } from "@/utils/arrangement/arrangementPlayback";
+import {
+  getArrangementEntryPlayback,
+  resolveArrangementEntrySection,
+} from "@/utils/arrangement/arrangementPlayback";
+import { getArrangementSectionSession } from "@/utils/arrangement/arrangementSectionSource";
 import {
   formatSourceNotice,
   getArrangementEndingSummary,
@@ -61,11 +68,14 @@ export function ArrangementWorkspace({
   );
   const actions = useAppStore(
     useShallow((state) => ({
+      addProgression: state.addArrangementSectionFromProgression,
       addSection: state.addArrangementSectionFromSession,
       cloneEntry: state.cloneArrangementEntry,
       moveEntry: state.moveArrangementEntry,
       moveEntryToIndex: state.moveArrangementEntryToIndex,
       removeEntry: state.removeArrangementEntry,
+      renameSection: state.renameArrangementSection,
+      replaceProgression: state.replaceArrangementSectionProgression,
       replaceSection: state.replaceArrangementSectionFromSession,
       setPlayCount: state.setArrangementEntryPlayCount,
       updateChangedSections: state.updateChangedArrangementSections,
@@ -79,11 +89,13 @@ export function ArrangementWorkspace({
     string | undefined
   >();
   const [sessionDialogOpen, setSessionDialogOpen] = useState(false);
+  // Each visit to the dialog starts with its lists closed.
+  const [sessionDialogVisit, setSessionDialogVisit] = useState(0);
   const [addedEntryId, setAddedEntryId] = useState<string | undefined>();
   // The Section dialogs share one target, kept while a dialog animates away.
   const [dialogEntryId, setDialogEntryId] = useState<string | undefined>();
   const [openDialog, setOpenDialog] = useState<
-    "menu" | "playback" | "settings" | "tempo" | undefined
+    "menu" | "playback" | "progression" | "settings" | "tempo" | undefined
   >();
   const [isEndingSelected, setIsEndingSelected] = useState(false);
   const [isSectionLoopOn, setIsSectionLoopOn] = useState(false);
@@ -179,9 +191,8 @@ export function ArrangementWorkspace({
   );
   const barEntry = entries[barIndex];
   const barSection = findSection(barEntry?.sectionId);
-  const barSession = barSection
-    ? sessions[barSection.source.sessionId]
-    : undefined;
+  const barSession =
+    barSection && getArrangementSectionSession(barSection, sessions);
   const presentationEntry = entries.find(
     ({ id }) => id === presentation?.entryId,
   );
@@ -199,14 +210,12 @@ export function ArrangementWorkspace({
   const dialogEntryIndex = entries.findIndex(({ id }) => id === dialogEntryId);
   const dialogEntry = entries[dialogEntryIndex];
   const dialogTitle = getTitle(dialogEntry?.sectionId);
+  const dialogSection = findSection(dialogEntry?.sectionId);
 
   const sessionDialogIndex = entries.findIndex(
     ({ id }) => id === sessionDialogEntryId,
   );
   const sessionDialogEntry = entries[sessionDialogIndex];
-  const canAddSection = Object.values(sessions).some(
-    ({ parts }) => parts.length > 0,
-  );
   const isUpcoming = presentation?.kind === "upcoming";
   const activePass = isEnding
     ? undefined
@@ -230,7 +239,13 @@ export function ArrangementWorkspace({
   const openSessionDialog = (entryId?: string) => {
     setAddedEntryId(undefined);
     setSessionDialogEntryId(entryId);
+    setSessionDialogVisit((visit) => visit + 1);
     setSessionDialogOpen(true);
+  };
+  const showAddedSection = (result: { entryId: string } | undefined) => {
+    if (!result) return;
+    selectEntry(result.entryId);
+    setAddedEntryId(result.entryId);
   };
   const chooseSession = (sessionId: string) => {
     stopForMutation();
@@ -241,11 +256,7 @@ export function ArrangementWorkspace({
         sessionId,
       );
     } else {
-      const result = actions.addSection(arrangementId, sessionId);
-      if (result) {
-        selectEntry(result.entryId);
-        setAddedEntryId(result.entryId);
-      }
+      showAddedSection(actions.addSection(arrangementId, sessionId));
     }
     setSessionDialogOpen(false);
   };
@@ -298,37 +309,21 @@ export function ArrangementWorkspace({
         />
 
         {entries.length === 0 ? (
-          canAddSection ? (
-            <WorkspaceEmptyState
-              action={
-                <Button
-                  data-arrangement-empty-action
-                  icon={<Plus />}
-                  label="Add First Section"
-                  size="lg"
-                  onClick={() => openSessionDialog()}
-                />
-              }
-            >
-              Your first Session sets the song&apos;s key, time signature,
-              rhythm and tempo. You can change them for the whole song at once.
-            </WorkspaceEmptyState>
-          ) : (
-            <WorkspaceEmptyState
-              action={
-                <Button
-                  data-arrangement-empty-action
-                  icon={<LibraryBig />}
-                  label="Open Library"
-                  size="lg"
-                  onClick={() => onOpenLibrary()}
-                />
-              }
-            >
-              Arrangements are built from Sessions. Add at least one Part to a
-              Session first.
-            </WorkspaceEmptyState>
-          )
+          <WorkspaceEmptyState
+            action={
+              <Button
+                data-arrangement-empty-action
+                icon={<Plus />}
+                label="Add First Section"
+                size="lg"
+                onClick={() => openSessionDialog()}
+              />
+            }
+          >
+            Build a song from Chord Progressions and Sessions. You can change
+            its key, time signature, rhythm and tempo for the whole song at
+            once.
+          </WorkspaceEmptyState>
         ) : (
           <section aria-label="Arrangement" className={styles.surface}>
             {sourceNotice !== "" ? (
@@ -405,7 +400,7 @@ export function ArrangementWorkspace({
                 <OptionButton
                   aria-label="Add Section to end"
                   className={styles.addTile}
-                  disabled={!canAddSection || transport.isActive}
+                  disabled={transport.isActive}
                   icon={<Plus />}
                   presentation="tile"
                   label={undefined}
@@ -515,6 +510,21 @@ export function ArrangementWorkspace({
         <ArrangementSessionDialog
           arrangementId={arrangementId}
           isOpen={sessionDialogOpen}
+          progressionChoice={
+            sessionDialogEntry ? undefined : (
+              <ArrangementProgressionChoice
+                key={sessionDialogVisit}
+                arrangement={arrangement}
+                onChoose={(selection, key) => {
+                  stopForMutation();
+                  showAddedSection(
+                    actions.addProgression(arrangementId, selection, key),
+                  );
+                  setSessionDialogOpen(false);
+                }}
+              />
+            )
+          }
           restoreFocusOnClose={addedEntryId === undefined}
           target={
             sessionDialogEntry
@@ -552,9 +562,44 @@ export function ArrangementWorkspace({
               section={{ entryId: dialogEntry.id, title: dialogTitle }}
               onClose={closeSectionDialog}
             />
+            <ObjectMenuDialog
+              icon={<ListMusic />}
+              isOpen={openDialog === "progression"}
+              title="Change Chord Progression"
+              onClose={closeSectionDialog}
+            >
+              <ArrangementProgressionPicker
+                current={dialogSection?.parts[0]?.authoredProgression?.source}
+                rootNote={
+                  getArrangementEntryPlayback(arrangement, dialogEntry).key
+                }
+                onChoose={(selection) => {
+                  stopForMutation();
+                  actions.replaceProgression(
+                    arrangementId,
+                    dialogEntry.sectionId,
+                    selection,
+                  );
+                  closeSectionDialog();
+                }}
+              />
+            </ObjectMenuDialog>
             <ArrangementSectionMenu
               entryIndex={dialogEntryIndex}
               isOpen={openDialog === "menu"}
+              progression={
+                dialogSection && !dialogSection.source
+                  ? {
+                      onChange: () => setOpenDialog("progression"),
+                      onRename: (name) =>
+                        actions.renameSection(
+                          arrangementId,
+                          dialogSection.id,
+                          name,
+                        ),
+                    }
+                  : undefined
+              }
               sectionCount={entries.length}
               statusLabel={getSectionSourceStatusLabel(
                 sources.statusBySectionId.get(dialogEntry.sectionId),

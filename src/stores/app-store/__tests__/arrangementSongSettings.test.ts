@@ -193,4 +193,56 @@ describe("Arrangement key, time signature and rhythm", () => {
     setBand({ meter: waltz });
     expect(getStatus()).toBe("changed");
   });
+
+  it("keeps the Backing Notes pattern a Session was given", () => {
+    const { actions, add, arrangementId, getEntry, getSong, setBand, write } =
+      createSong();
+    const { looper } = getSessionBackingBandConfig(undefined);
+    const getNoteCounts = () =>
+      createArrangementPlaybackRequest(getSong())!
+        .plan.parts.slice(0, -1)
+        .map(({ exerciseRequests }) => exerciseRequests[0]!.events.length);
+    write("G");
+    const verse = add();
+    setBand({ looper: { ...looper, pattern: "once-per-chord" } });
+    const bridge = add();
+
+    expect(getSong().backingNotesPattern).toBe("every-beat");
+    expect(getEntry(verse)).not.toHaveProperty("backingNotesPatternOverride");
+    expect(getEntry(bridge).backingNotesPatternOverride).toBe("once-per-chord");
+    const counts = getNoteCounts();
+    const half = counts.length / 2;
+    expect(counts.slice(0, half).every((count) => count > 1)).toBe(true);
+    expect(counts.slice(half).every((count) => count === 1)).toBe(true);
+
+    // The song's own choice reaches only the Sections that follow it.
+    actions.setArrangementBackingNotesPattern(arrangementId, "strong-beats");
+    expect(
+      getNoteCounts()
+        .slice(0, half)
+        .every((n) => n === 2),
+    ).toBe(true);
+    actions.setArrangementEntryPlayback(arrangementId, bridge, {
+      backingNotesPatternOverride: undefined,
+    });
+    expect(getNoteCounts().every((n) => n === 2)).toBe(true);
+  });
+
+  it("takes a new Backing Notes pattern when its Session is updated", () => {
+    const { actions, add, arrangementId, getEntry, getSong, setBand, write } =
+      createSong();
+    const { looper } = getSessionBackingBandConfig(undefined);
+    write("G");
+    const verse = add();
+    add();
+    setBand({ looper: { ...looper, pattern: "strong-beats" } });
+    actions.replaceArrangementSectionFromSession(
+      arrangementId,
+      getEntry(verse).sectionId,
+      sessionId,
+    );
+
+    expect(getEntry(verse).backingNotesPatternOverride).toBe("strong-beats");
+    expect(getSong().backingNotesPattern).toBe("every-beat");
+  });
 });

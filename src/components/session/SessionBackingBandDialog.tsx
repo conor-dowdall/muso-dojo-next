@@ -27,7 +27,9 @@ import {
   getSessionBackingBandConfig,
   MAX_SESSION_BACKING_BAND_COUNT_IN_BARS,
 } from "@/utils/session/sessionBackingBand";
+import { getBackingNotesPatternLabel } from "@/utils/music-part/backingNotesPattern";
 import { formatBarMeter } from "@/utils/rhythm/barMeter";
+import { BackingNotesPatternDisclosureItem } from "./BackingNotesPatternDisclosureItem";
 import { BandRhythmDisclosureItem } from "./BandRhythmDisclosureItem";
 import {
   getBackingNotesSummary,
@@ -35,7 +37,7 @@ import {
 } from "./backingBandSummaries";
 
 type MainChoice = "backing-notes" | "count-in" | "meter" | "rhythm";
-type BackingNotesChoice = "octave" | "sound";
+type BackingNotesChoice = "octave" | "pattern" | "sound";
 
 function formatCountIn(bars: number) {
   if (bars === 0) {
@@ -63,7 +65,9 @@ export function SessionBackingBandDialog({
   const [isBackingNotesSettingsOpen, setIsBackingNotesSettingsOpen] =
     useState(false);
   const backingBand = getSessionBackingBandConfig(session?.backingBand);
-  const backingNotesPreview = backingBand.looper.enabled ? "On" : "Off";
+  const backingNotesPreview = backingBand.looper.enabled
+    ? getBackingNotesPatternLabel(backingBand.looper.pattern)
+    : "Off";
   const backingNotesSummary = getBackingNotesSummary(backingBand.looper);
   const parts = session?.parts ?? [];
   const backingNotesCoverage = getSessionBandCoverageSummary(
@@ -96,7 +100,6 @@ export function SessionBackingBandDialog({
         >
           <BarMeterPicker
             ariaLabel="Time signature for this Session"
-            offersSame={false}
             value={backingBand.meter}
             onChange={(meter) => {
               if (meter) update({ ...backingBand, meter });
@@ -141,6 +144,20 @@ export function SessionBackingBandDialog({
               }
             >
               <DisclosureList density="compact">
+                <BackingNotesPatternDisclosureItem
+                  isOpen={backingNotesDisclosure.isOpen("pattern")}
+                  label="Pattern"
+                  pattern={backingBand.looper.pattern}
+                  onChange={(pattern) =>
+                    update({
+                      ...backingBand,
+                      looper: { ...backingBand.looper, pattern },
+                    })
+                  }
+                  onToggle={() =>
+                    backingNotesDisclosure.toggleChoice("pattern")
+                  }
+                />
                 <ExercisePlaybackSoundDisclosure
                   audioPresetId={backingBand.looper.audioPresetId}
                   isOpen={backingNotesDisclosure.isOpen("sound")}

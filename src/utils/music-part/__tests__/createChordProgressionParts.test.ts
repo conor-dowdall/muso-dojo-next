@@ -1,3 +1,5 @@
+import { createDefaultSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
+import { createSessionBarPlan } from "@/utils/music-part/sessionBarPlan";
 import { describe, expect, it } from "vitest";
 import {
   normalizeRootNoteString,
@@ -416,7 +418,11 @@ describe("createChordProgressionParts", () => {
       >[0]["moduleRequests"],
     ) =>
       createChordProgressionParts({
-        barMeters: [{ beats: 3, beatUnit: 8 }, null, { beats: 7, beatUnit: 8 }],
+        barMeters: [
+          { beats: 3, beatUnit: 8 },
+          { beats: 4, beatUnit: 4 },
+          { beats: 7, beatUnit: 8 },
+        ],
         chordListMode: "full-song-order",
         moduleRequests,
         progression: {
@@ -435,6 +441,75 @@ describe("createChordProgressionParts", () => {
       expect(
         parts.map((part) => resolvePartBackingBand(part).durationBeats),
       ).toEqual([1.5, 4, 2, 1.5]);
+    }
+  });
+
+  it("leaves bars in the Session's time signature to follow it", () => {
+    const parts = createChordProgressionParts({
+      barMeters: [
+        { beats: 3, beatUnit: 4 },
+        { beats: 4, beatUnit: 4 },
+      ],
+      chordListMode: "full-song-order",
+      moduleRequests: [],
+      progression: {
+        chords: [
+          { chordCollectionKey: "major", degree: "1", durationInBars: 1 },
+          { chordCollectionKey: "major", degree: "4", durationInBars: 1 },
+        ],
+      },
+      progressionName: "Waltz",
+      rootNote: "C",
+      sessionMeter: { beats: 3, beatUnit: 4 },
+    });
+
+    expect(parts.map(({ barMeter }) => barMeter)).toEqual([
+      undefined,
+      { beats: 4, beatUnit: 4 },
+    ]);
+  });
+
+  it("gives a chord on any part of a beat its exact share of the bar", () => {
+    const backingBand = createDefaultSessionBackingBandConfig();
+
+    for (const beats of [2, 3, 4, 5, 6, 7]) {
+      for (const placesPerBeat of [1, 2, 3, 4]) {
+        const share = 1 / (beats * placesPerBeat);
+        const parts = createChordProgressionParts({
+          barMeters: [{ beats, beatUnit: 4 }],
+          chordListMode: "full-song-order",
+          moduleRequests: [],
+          progression: {
+            chords: [
+              {
+                chordCollectionKey: "major",
+                degree: "1",
+                durationInBars: 1 - share,
+              },
+              {
+                chordCollectionKey: "major",
+                degree: "5",
+                durationInBars: share,
+              },
+            ],
+          },
+          progressionName: "Push",
+          rootNote: "C",
+        });
+        const [bar, ...otherBars] = createSessionBarPlan(
+          parts,
+          backingBand,
+        ).entries;
+        const lengths = bar?.segments.map(
+          ({ resolvedBand }) => resolvedBand.durationBeats,
+        );
+
+        expect(otherBars).toEqual([]);
+        expect(lengths?.[1]).toBeCloseTo(1 / placesPerBeat, 5);
+        expect(lengths?.[0]).toBeCloseTo(beats - 1 / placesPerBeat, 5);
+        // The drums carry on underneath instead of starting again.
+        expect(bar?.barRhythm?.beats).toBe(beats);
+      }
     }
   });
 });

@@ -1,8 +1,10 @@
 import { type MusicPartConfig } from "@/types/session";
-import { getPartDurationInBars } from "@/utils/music-part/partDuration";
+import {
+  barDivisions,
+  getPartDurationInBars,
+} from "@/utils/music-part/partDuration";
 
 const BAR_EPSILON = 0.000_001;
-const FRACTION_DENOMINATOR_LIMIT = 8;
 const FRACTION_PRECISION = 1_000_000;
 
 export interface PartBarTimelineEntry {
@@ -62,11 +64,7 @@ function formatSimpleFraction(value: number) {
     return String(integerPart);
   }
 
-  for (
-    let denominator = 2;
-    denominator <= FRACTION_DENOMINATOR_LIMIT;
-    denominator += 1
-  ) {
+  for (const denominator of barDivisions) {
     const numerator = Math.round(remainder * denominator);
 
     if (

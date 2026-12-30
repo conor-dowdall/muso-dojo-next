@@ -116,7 +116,6 @@ export function PartLengthDisclosureItem({
       {lengthLeader === "part" ? (
         <BarMeterPicker
           ariaLabel={`Time signature for this ${place}`}
-          offersSame={false}
           value={part.barMeter}
           onChange={(meter) => setBarMeter(sessionId, partId, meter)}
         />

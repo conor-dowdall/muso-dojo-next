@@ -12,6 +12,8 @@ function createActiveSnapshot() {
     appTheme: "ocean",
     customChordProgressions: [
       {
+        barMeters: [{ beats: 4, beatUnit: 4 }],
+        barPlacements: ["beat"],
         id: "current-progression",
         name: "My Changes",
         progression: {
@@ -44,6 +46,8 @@ function createResourceBackupSnapshot() {
     appTheme: "purple",
     customChordProgressions: [
       {
+        barMeters: [{ beats: 4, beatUnit: 4 }],
+        barPlacements: ["beat"],
         id: "backup-collision-progression",
         name: "My Changes",
         progression: {
@@ -57,6 +61,8 @@ function createResourceBackupSnapshot() {
         },
       },
       {
+        barMeters: [{ beats: 4, beatUnit: 4 }],
+        barPlacements: ["beat"],
         id: "backup-turnaround",
         name: "Turnaround",
         progression: {

@@ -61,10 +61,21 @@ function createArrangementRelevantSignature(
   });
 }
 
+/** The Session a Section was copied from, while there still is one. */
+export function getArrangementSectionSession(
+  { source }: Pick<ArrangementSectionConfig, "source">,
+  sessions: Readonly<Record<string, SessionConfig>>,
+): SessionConfig | undefined {
+  return source && sessions[source.sessionId];
+}
+
 export function getArrangementSectionSourceStatus(
   section: ArrangementSectionConfig,
   session: SessionConfig | undefined,
 ): ArrangementSectionSourceStatus {
+  // Made in the song itself, so there is no Session for it to differ from.
+  if (!section.source) return "current";
+
   if (!session) {
     return "unavailable";
   }
@@ -84,7 +95,7 @@ export function getUpdateableArrangementSections(
   sessions: Readonly<Record<string, SessionConfig>>,
 ) {
   return sections.filter((section) => {
-    const session = sessions[section.source.sessionId];
+    const session = getArrangementSectionSession(section, sessions);
     return getArrangementSectionSourceStatus(section, session) === "changed";
   });
 }

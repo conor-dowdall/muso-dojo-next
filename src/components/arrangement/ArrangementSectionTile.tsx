@@ -40,13 +40,16 @@ export function ArrangementSectionTile({
   onSelect: () => void;
 }) {
   const { keyOverride, meterOverride, playCount, rhythmOverride } = entry;
-  const { tempoOverrideBpm } = entry;
+  const { backingNotesPatternOverride, tempoOverrideBpm } = entry;
   const accessibleLabel = [
     `Section ${entryIndex + 1}, ${title}`,
     `plays ${playCount} ${playCount === 1 ? "time" : "times"}`,
     keyOverride ? `in ${keyOverride}` : undefined,
     meterOverride ? `in ${formatBarMeter(meterOverride)}` : undefined,
     rhythmOverride ? "with its own rhythm" : undefined,
+    backingNotesPatternOverride
+      ? "with its own Backing Notes pattern"
+      : undefined,
     tempoOverrideBpm === undefined
       ? undefined
       : `at ${formatTempo(tempoOverrideBpm)}`,
@@ -74,6 +77,7 @@ export function ArrangementSectionTile({
               keyOverride,
               meterOverride && formatBarMeter(meterOverride),
               rhythmOverride && "Rhythm",
+              backingNotesPatternOverride && "Backing Notes",
               tempoOverrideBpm === undefined
                 ? undefined
                 : formatTempo(tempoOverrideBpm),

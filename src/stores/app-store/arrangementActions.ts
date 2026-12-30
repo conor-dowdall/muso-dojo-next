@@ -1,4 +1,7 @@
-import { type RootNote } from "@musodojo/music-theory-data";
+import {
+  chordProgressionDefinitions,
+  type RootNote,
+} from "@musodojo/music-theory-data";
 import {
   MAX_ARRANGEMENT_ENTRY_PLAY_COUNT,
   MIN_ARRANGEMENT_ENTRY_PLAY_COUNT,
@@ -7,7 +10,16 @@ import {
   type ArrangementEntryConfig,
   type ArrangementSectionConfig,
 } from "@/types/arrangement";
-import { type SessionConfig } from "@/types/session";
+import {
+  type ChordProgressionSelection,
+  type SavedChordProgression,
+} from "@/types/custom-chord-progression";
+import {
+  type SessionBackingBandConfig,
+  type SessionConfig,
+} from "@/types/session";
+import { createChordProgressionParts } from "@/utils/music-part/createChordProgressionParts";
+import { getMainBarMeter } from "@/utils/music-theory/customChordProgressions";
 import { cloneMusicPartGraph } from "@/utils/arrangement/cloneMusicPartGraph";
 import { createEntityId } from "@/utils/session/createSessionEntities";
 import {
@@ -22,8 +34,12 @@ import {
   getProgressionKey,
   transposeKey,
 } from "@/utils/arrangement/arrangementPlayback";
+import { normalizeBackingNotesPattern } from "@/utils/music-part/backingNotesPattern";
 import { normalizeArrangementEndingConfig } from "@/utils/arrangement/arrangementEnding";
-import { getUpdateableArrangementSections } from "@/utils/arrangement/arrangementSectionSource";
+import {
+  getArrangementSectionSession,
+  getUpdateableArrangementSections,
+} from "@/utils/arrangement/arrangementSectionSource";
 import {
   createEntityCopyName,
   createUniqueArrangementName,
@@ -68,19 +84,98 @@ function captureSection(
   };
 }
 
+/** What a Section made from a progression is called until it is renamed. */
+function getProgressionSectionName(
+  source: ArrangementSectionConfig["parts"][number]["authoredProgression"],
+) {
+  return source?.source.kind === "built-in"
+    ? chordProgressionDefinitions[source.source.progressionKey].name
+    : source?.source.name;
+}
+
+/**
+ * Writes a progression into a song, as if its Session had been made and added
+ * in one go. Built-in progressions fit any time signature. One of the
+ * musician's own keeps every bar it was written with: it follows the song when
+ * any of its bars do, and otherwise brings the one that most of them use.
+ */
+function captureProgression({
+  band,
+  customProgressions = [],
+  id = createEntityId("section"),
+  key,
+  leadsSong,
+  selection,
+  song,
+}: {
+  band: SessionBackingBandConfig;
+  customProgressions?: readonly SavedChordProgression[];
+  id?: string;
+  key: RootNote;
+  /** Nothing else in the song has a time signature to keep. */
+  leadsSong: boolean;
+  selection: ChordProgressionSelection;
+  song: Pick<ArrangementConfig, "backingNotesPattern" | "meter" | "rhythm">;
+}): ArrangementSectionConfig | undefined {
+  const custom =
+    selection.kind === "custom"
+      ? customProgressions.find(({ id }) => id === selection.progressionId)
+      : undefined;
+  if (selection.kind === "custom" && !custom) return undefined;
+
+  const followsSong =
+    !custom ||
+    (!leadsSong &&
+      custom.barMeters.some((meter) => barMetersAreEqual(meter, song.meter)));
+  const meter = followsSong ? song.meter : getMainBarMeter(custom.barMeters);
+  const parts = createChordProgressionParts({
+    chordListMode: "full-song-order",
+    moduleRequests: [],
+    rootNote: key,
+    sessionMeter: meter,
+    ...(selection.kind === "built-in"
+      ? { progressionKey: selection.progressionKey }
+      : {
+          barMeters: custom!.barMeters,
+          progression: custom!.progression,
+          progressionName: custom!.name,
+        }),
+  });
+
+  return {
+    id,
+    name: getProgressionSectionName(parts[0]?.authoredProgression) ?? "Section",
+    backingBand: {
+      ...band,
+      looper: { ...band.looper, pattern: song.backingNotesPattern },
+      meter,
+      rhythm: song.rhythm,
+    },
+    key,
+    parts,
+  };
+}
+
 /**
  * The key and time signature are part of what was written, so a Section keeps
- * its own when they differ from the song's. Its rhythm and tempo are how the
- * song is played, so it follows those. When a Section is replaced, only a key
- * or time signature that changed is looked at again.
+ * its own when they differ from the song's. So does a pattern of Backing Notes,
+ * which is chosen to suit the bars it plays in. Its rhythm and tempo are how the
+ * song is played, so it follows those. When a Section is replaced, only what
+ * changed is looked at again.
  */
 function fitEntryToSong(
-  { keyOverride, meterOverride, ...entry }: ArrangementEntryConfig,
-  song: Pick<ArrangementConfig, "key" | "meter">,
+  {
+    backingNotesPatternOverride,
+    keyOverride,
+    meterOverride,
+    ...entry
+  }: ArrangementEntryConfig,
+  song: Pick<ArrangementConfig, "backingNotesPattern" | "key" | "meter">,
   section: ArrangementSectionConfig,
   replaced?: ArrangementSectionConfig,
 ): ArrangementEntryConfig {
-  const { meter } = section.backingBand;
+  const { looper, meter } = section.backingBand;
+  let pattern = backingNotesPatternOverride;
   let key = keyOverride;
   let ownMeter = meterOverride;
   if (section.key !== replaced?.key) {
@@ -89,8 +184,13 @@ function fitEntryToSong(
   if (!barMetersAreEqual(meter, replaced?.backingBand.meter)) {
     ownMeter = barMetersAreEqual(meter, song.meter) ? undefined : meter;
   }
+  if (looper.pattern !== replaced?.backingBand.looper.pattern) {
+    pattern =
+      looper.pattern === song.backingNotesPattern ? undefined : looper.pattern;
+  }
   return {
     ...entry,
+    ...(pattern ? { backingNotesPatternOverride: pattern } : {}),
     ...(key ? { keyOverride: key } : {}),
     ...(ownMeter ? { meterOverride: ownMeter } : {}),
   };
@@ -98,47 +198,67 @@ function fitEntryToSong(
 
 function replaceSections(
   arrangement: ArrangementConfig,
-  sessionBySectionId: ReadonlyMap<string, SessionConfig>,
-): Pick<ArrangementConfig, "entries" | "key" | "meter" | "sections"> {
+  /** Writes a Section again, or leaves it as it is. */
+  recapture: (
+    section: ArrangementSectionConfig,
+    isOnlySection: boolean,
+  ) => ArrangementSectionConfig | undefined,
+): Pick<
+  ArrangementConfig,
+  "backingNotesPattern" | "entries" | "key" | "meter" | "sections"
+> {
   const replacedById = new Map(
     arrangement.sections.map((section) => [section.id, section]),
   );
-  // A song of one Section still takes its key and time signature from it.
+  // A song of one Section still takes what it can from it.
   const isOnlySection = arrangement.sections.length === 1;
-  const sections = arrangement.sections.map((section) => {
-    const session = sessionBySectionId.get(section.id);
-    if (!session) return section;
-    const looseKey = isOnlySection
-      ? getOpeningKey(session.parts)
-      : section.source.sessionId === session.id
-        ? section.key
-        : arrangement.key;
-    return captureSection(session, looseKey, section.id);
-  });
+  const sections = arrangement.sections.map(
+    (section) => recapture(section, isOnlySection) ?? section,
+  );
   const sectionById = new Map(sections.map((section) => [section.id, section]));
 
-  let { key, meter } = arrangement;
+  let { backingNotesPattern, key, meter } = arrangement;
   const only = isOnlySection ? sections[0] : undefined;
   if (only) {
     const replaced = replacedById.get(only.id)!;
     if (only.key !== replaced.key) key = only.key;
     if (!barMetersAreEqual(only.backingBand.meter, replaced.backingBand.meter))
       meter = only.backingBand.meter;
+    const { pattern } = only.backingBand.looper;
+    if (pattern !== replaced.backingBand.looper.pattern)
+      backingNotesPattern = pattern;
   }
 
   return {
     entries: arrangement.entries.map((entry) =>
       fitEntryToSong(
         entry,
-        { key, meter },
+        { backingNotesPattern, key, meter },
         sectionById.get(entry.sectionId)!,
         replacedById.get(entry.sectionId),
       ),
     ),
+    backingNotesPattern,
     key,
     meter,
     sections,
   };
+}
+
+function replaceSectionSessions(
+  arrangement: ArrangementConfig,
+  sessionBySectionId: ReadonlyMap<string, SessionConfig>,
+) {
+  return replaceSections(arrangement, (section, isOnlySection) => {
+    const session = sessionBySectionId.get(section.id);
+    if (!session) return undefined;
+    const looseKey = isOnlySection
+      ? getOpeningKey(session.parts)
+      : section.source?.sessionId === session.id
+        ? section.key
+        : arrangement.key;
+    return captureSection(session, looseKey, section.id);
+  });
 }
 
 function touchArrangement(
@@ -349,6 +469,24 @@ export function createArrangementActions(
         },
       }));
     },
+    setArrangementBackingNotesPattern: (arrangementId, value) => {
+      const arrangement = get().arrangements[arrangementId];
+      const backingNotesPattern = normalizeBackingNotesPattern(value);
+      if (
+        !arrangement ||
+        !backingNotesPattern ||
+        arrangement.backingNotesPattern === backingNotesPattern
+      )
+        return;
+      set((state) => ({
+        arrangements: {
+          ...state.arrangements,
+          [arrangementId]: touchArrangement(arrangement, {
+            backingNotesPattern,
+          }),
+        },
+      }));
+    },
     setArrangementPlaybackMode: (arrangementId, playbackMode) => {
       const arrangement = get().arrangements[arrangementId];
       if (
@@ -394,17 +532,22 @@ export function createArrangementActions(
         return undefined;
       }
       const firstCapture = arrangement.entries.length === 0;
-      const { meter, rhythm } = normalizeSessionBackingBandConfig(
+      const { looper, meter, rhythm } = normalizeSessionBackingBandConfig(
         session.backingBand,
       );
       const song = firstCapture
         ? {
+            backingNotesPattern: looper.pattern,
             key: getOpeningKey(session.parts),
             meter,
             rhythm,
             tempoBpm: session.tempoBpm ?? 80,
           }
-        : { key: arrangement.key, meter: arrangement.meter };
+        : {
+            backingNotesPattern: arrangement.backingNotesPattern,
+            key: arrangement.key,
+            meter: arrangement.meter,
+          };
       const section = captureSection(session, song.key);
       const entryId = createEntityId("entry");
       const entry = fitEntryToSong(
@@ -425,6 +568,112 @@ export function createArrangementActions(
         },
       }));
       return { sectionId: section.id, entryId };
+    },
+    addArrangementSectionFromProgression: (
+      arrangementId,
+      selection,
+      firstKey,
+    ) => {
+      const state = get();
+      const arrangement = state.arrangements[arrangementId];
+      if (!arrangement) return undefined;
+
+      const { entries, sections } = arrangement;
+      const isFirst = entries.length === 0;
+      const key = (isFirst ? firstKey : undefined) ?? arrangement.key;
+      const section = captureProgression({
+        // The band sounds the way it does when the song starts.
+        band: normalizeSessionBackingBandConfig(
+          sections.find(({ id }) => id === entries[0]?.sectionId)?.backingBand,
+        ),
+        customProgressions: state.dojoSettings.customChordProgressions,
+        key,
+        leadsSong: isFirst,
+        selection,
+        song: arrangement,
+      });
+      if (!section) return undefined;
+
+      const song = {
+        backingNotesPattern: arrangement.backingNotesPattern,
+        key,
+        meter: isFirst ? section.backingBand.meter : arrangement.meter,
+      };
+      const entryId = createEntityId("entry");
+      const entry = fitEntryToSong(
+        { id: entryId, sectionId: section.id, playCount: 1 },
+        song,
+        section,
+      );
+      set((current) => ({
+        arrangements: {
+          ...current.arrangements,
+          [arrangementId]: touchArrangement(arrangement, {
+            ...song,
+            sections: [...sections, section],
+            entries: [...entries, entry],
+          }),
+        },
+      }));
+      return { sectionId: section.id, entryId };
+    },
+    replaceArrangementSectionProgression: (
+      arrangementId,
+      sectionId,
+      selection,
+    ) => {
+      const state = get();
+      const arrangement = state.arrangements[arrangementId];
+      const section = arrangement?.sections.find(({ id }) => id === sectionId);
+      if (!arrangement || !section || section.source) return false;
+
+      const replacement = captureProgression({
+        band: section.backingBand,
+        customProgressions: state.dojoSettings.customChordProgressions,
+        id: section.id,
+        key: section.key,
+        leadsSong: arrangement.sections.length === 1,
+        selection,
+        song: arrangement,
+      });
+      if (!replacement) return false;
+
+      const isRenamed =
+        section.name !==
+        getProgressionSectionName(section.parts[0]?.authoredProgression);
+      const next = isRenamed
+        ? { ...replacement, name: section.name }
+        : replacement;
+      set((current) => ({
+        arrangements: {
+          ...current.arrangements,
+          [arrangementId]: touchArrangement(
+            arrangement,
+            replaceSections(arrangement, ({ id }) =>
+              id === sectionId ? next : undefined,
+            ),
+          ),
+        },
+      }));
+      return true;
+    },
+    renameArrangementSection: (arrangementId, sectionId, value) => {
+      const arrangement = get().arrangements[arrangementId];
+      const section = arrangement?.sections.find(({ id }) => id === sectionId);
+      const name = value.trim();
+      if (!arrangement || !section || section.source || !name) return;
+      if (section.name === name) return;
+
+      set((state) => ({
+        arrangements: {
+          ...state.arrangements,
+          [arrangementId]: touchArrangement(arrangement, {
+            sections: arrangement.sections.map((candidate) =>
+              candidate.id === sectionId ? { ...candidate, name } : candidate,
+            ),
+          }),
+        },
+      }));
     },
     appendArrangementSectionEntry: (arrangementId, sectionId) => {
       const arrangement = get().arrangements[arrangementId];
@@ -464,7 +713,10 @@ export function createArrangementActions(
           ...current.arrangements,
           [arrangementId]: touchArrangement(
             arrangement,
-            replaceSections(arrangement, new Map([[sectionId, session]])),
+            replaceSectionSessions(
+              arrangement,
+              new Map([[sectionId, session]]),
+            ),
           ),
         },
       }));
@@ -484,7 +736,7 @@ export function createArrangementActions(
       const sessionBySectionId = new Map(
         sections.map((section) => [
           section.id,
-          state.sessions[section.source.sessionId]!,
+          getArrangementSectionSession(section, state.sessions)!,
         ]),
       );
       set((current) => ({
@@ -492,7 +744,7 @@ export function createArrangementActions(
           ...current.arrangements,
           [arrangementId]: touchArrangement(
             arrangement,
-            replaceSections(arrangement, sessionBySectionId),
+            replaceSectionSessions(arrangement, sessionBySectionId),
           ),
         },
       }));
@@ -633,12 +885,18 @@ export function createArrangementActions(
           [arrangementId]: touchArrangement(arrangement, {
             entries: arrangement.entries.map((entry) => {
               if (entry.id !== entryId) return entry;
-              const { keyOverride, meterOverride, rhythmOverride, ...rest } = {
-                ...entry,
-                ...change,
-              };
+              const {
+                backingNotesPatternOverride,
+                keyOverride,
+                meterOverride,
+                rhythmOverride,
+                ...rest
+              } = { ...entry, ...change };
               return {
                 ...rest,
+                ...(backingNotesPatternOverride
+                  ? { backingNotesPatternOverride }
+                  : {}),
                 ...(keyOverride ? { keyOverride } : {}),
                 ...(meterOverride ? { meterOverride } : {}),
                 ...(rhythmOverride ? { rhythmOverride } : {}),

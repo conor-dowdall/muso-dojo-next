@@ -4,22 +4,27 @@ import {
 } from "@musodojo/music-theory-data";
 import { type RhythmMeter } from "@/data/rhythmPresets";
 
-type CustomChordProgressionDefinition = Pick<
+/** The places in a bar where chords can start. */
+export type ChordPlacement =
+  "bar" | "beat" | "half-beat" | "third-beat" | "quarter-beat";
+
+/**
+ * A progression as its musician wrote it. Unlike a built-in one, which fits any
+ * time signature, every bar has its own.
+ */
+export interface SavedChordProgressionInput extends Pick<
   ChordProgressionDefinition,
   "name" | "progression"
->;
-
-export interface SavedChordProgression extends CustomChordProgressionDefinition {
-  /** One entry per bar; null is the same as the Session. Absent when every bar is. */
-  barMeters?: readonly (RhythmMeter | null)[];
-  editingGridPositionCount?: number;
-  id: string;
+> {
+  /** One time signature per bar. */
+  barMeters: readonly RhythmMeter[];
+  /** Where chords can start in each bar. */
+  barPlacements: readonly ChordPlacement[];
 }
 
-export type SavedChordProgressionInput = CustomChordProgressionDefinition & {
-  barMeters?: SavedChordProgression["barMeters"];
-  editingGridPositionCount?: number;
-};
+export interface SavedChordProgression extends SavedChordProgressionInput {
+  id: string;
+}
 
 export type ChordProgressionSelection =
   | { kind: "built-in"; progressionKey: ChordProgressionKey }

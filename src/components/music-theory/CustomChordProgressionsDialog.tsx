@@ -1,6 +1,5 @@
 "use client";
 
-import { type ChordProgression } from "@musodojo/music-theory-data";
 import { Copy, List, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
@@ -13,18 +12,26 @@ import {
 import {
   DisclosureList,
   DisclosureListAction,
-  DisclosureListActionItem,
   DisclosureListConfirmAction,
   DisclosureListGroup,
 } from "@/components/ui/disclosure-list/DisclosureList";
 import { SelectableOverflowRow } from "@/components/ui/selectable-overflow-row";
 import { useAppStore } from "@/stores/appStore";
-import { type SavedChordProgression } from "@/types/custom-chord-progression";
+import { createUniqueEntityName } from "@/stores/app-store/entityIds";
+import {
+  type SavedChordProgression,
+  type SavedChordProgressionInput,
+} from "@/types/custom-chord-progression";
 import {
   CHORD_PROGRESSION_BAR_SEPARATOR,
   getChordProgressionRomanBarLabels,
 } from "@/utils/music-theory/chordProgressions";
-import { savedChordProgressionNameIsAvailable } from "@/utils/music-theory/customChordProgressions";
+import {
+  DEFAULT_CHORD_PROGRESSION_NAME,
+  formatBarMeters,
+  savedChordProgressionNameIsAvailable,
+} from "@/utils/music-theory/customChordProgressions";
+import { DISPLAY_VALUE_SEPARATOR } from "@/utils/valueSummary";
 import { CustomChordProgressionEditor } from "./CustomChordProgressionEditor";
 import styles from "./CustomChordProgressionsDialog.module.css";
 
@@ -51,10 +58,16 @@ type CustomChordProgressionsDialogProps =
   | CustomChordProgressionsChooseDialogProps
   | CustomChordProgressionsManageDialogProps;
 
-function formatProgressionSummary(progression: ChordProgression) {
-  return getChordProgressionRomanBarLabels(progression).join(
-    CHORD_PROGRESSION_BAR_SEPARATOR,
-  );
+function formatProgressionSummary({
+  barMeters,
+  progression,
+}: SavedChordProgression) {
+  return [
+    formatBarMeters(barMeters),
+    getChordProgressionRomanBarLabels(progression).join(
+      CHORD_PROGRESSION_BAR_SEPARATOR,
+    ),
+  ].join(DISPLAY_VALUE_SEPARATOR);
 }
 
 export function CustomChordProgressionsDialog({
@@ -80,12 +93,14 @@ export function CustomChordProgressionsDialog({
   const removeProgression = useAppStore(
     (state) => state.removeCustomChordProgression,
   );
-  const [isNewOpen, setIsNewOpen] = useState(false);
-  const [newEditorVersion, setNewEditorVersion] = useState(0);
+  // Kept after closing, so the editor stays whole while it animates away.
+  const [editor, setEditor] = useState<{
+    initialName: string;
+    isOpen: boolean;
+    progression?: SavedChordProgression;
+    version: number;
+  }>();
   const [openProgressionId, setOpenProgressionId] = useState<string | null>(
-    null,
-  );
-  const [editProgressionId, setEditProgressionId] = useState<string | null>(
     null,
   );
   const [deleteProgressionId, setDeleteProgressionId] = useState<string | null>(
@@ -99,228 +114,186 @@ export function CustomChordProgressionsDialog({
     [allProgressions],
   );
 
-  const closeRowEditors = () => {
-    setEditProgressionId(null);
+  const openEditor = (progression?: SavedChordProgression) => {
+    setEditor((current) => ({
+      initialName:
+        progression?.name ??
+        createUniqueEntityName(
+          DEFAULT_CHORD_PROGRESSION_NAME,
+          (allProgressions ?? []).map(({ name }) => name),
+        ),
+      isOpen: true,
+      progression,
+      version: (current?.version ?? 0) + 1,
+    }));
     setDeleteProgressionId(null);
   };
 
-  const handleCreate = (
-    name: string,
-    progression: ChordProgression,
-    editingGridPositionCount: number,
-    barMeters: SavedChordProgression["barMeters"],
-  ) => {
-    const id = addProgression({
-      barMeters,
-      editingGridPositionCount,
-      name,
-      progression,
-    });
-    if (!id) return false;
+  const closeEditor = () =>
+    setEditor((current) => current && { ...current, isOpen: false });
 
-    setIsNewOpen(false);
-    setNewEditorVersion((version) => version + 1);
-
-    if (mode === "choose") {
-      onSelect?.({
-        barMeters,
-        editingGridPositionCount,
-        id,
-        name,
-        progression,
-      });
-      onClose();
+  const saveProgression = (input: SavedChordProgressionInput) => {
+    if (editor?.progression) {
+      if (!updateProgression(editor.progression.id, input)) return;
+      closeEditor();
+      return;
     }
 
-    return true;
+    const id = addProgression(input);
+    if (!id) return;
+    closeEditor();
+
+    if (mode === "choose") {
+      onSelect?.({ id, ...input });
+      onClose();
+    }
   };
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} size="wide">
-      <DialogHeader icon={<List />} title="My Progressions" onClose={onClose} />
-      <DialogContent menuRhythm="standard">
-        <DialogContentSection
-          ariaLabel={
-            mode === "choose"
-              ? "Custom progression choices"
-              : "Manage custom progressions"
-          }
-        >
-          <DisclosureList grouped groupGap="section">
-            <DisclosureListGroup>
-              <DisclosureListActionItem
-                ariaLabel="Create a custom progression"
-                icon={<Plus />}
-                isOpen={isNewOpen}
-                keepMounted
-                label="New Progression"
-                onToggle={() => {
-                  setIsNewOpen((current) => !current);
-                  setOpenProgressionId(null);
-                  closeRowEditors();
-                }}
-              >
-                <CustomChordProgressionEditor
-                  key={`new-${newEditorVersion}`}
-                  isNameAvailable={(name) =>
-                    savedChordProgressionNameIsAvailable(
-                      allProgressions ?? [],
-                      name,
-                    )
-                  }
-                  onSave={handleCreate}
+    <>
+      <Dialog isOpen={isOpen} onClose={onClose} size="wide">
+        <DialogHeader
+          icon={<List />}
+          title="My Progressions"
+          onClose={onClose}
+        />
+        <DialogContent menuRhythm="standard">
+          <DialogContentSection
+            ariaLabel={
+              mode === "choose"
+                ? "Custom progression choices"
+                : "Manage custom progressions"
+            }
+          >
+            <DisclosureList grouped groupGap="section">
+              <DisclosureListGroup>
+                <DisclosureListAction
+                  aria-label="Create a custom progression"
+                  icon={<Plus />}
+                  label="New Progression"
+                  onClick={() => {
+                    setOpenProgressionId(null);
+                    openEditor();
+                  }}
                 />
-              </DisclosureListActionItem>
-            </DisclosureListGroup>
+              </DisclosureListGroup>
 
-            {progressions.length > 0 ? (
-              <DisclosureListGroup aria-label="Saved custom progressions">
-                {progressions.map((progression) => {
-                  const selected =
-                    mode === "choose" && selectedId === progression.id;
-                  const isActionsOpen = openProgressionId === progression.id;
-                  const toggleActions = () => {
-                    setOpenProgressionId((current) =>
-                      current === progression.id ? null : progression.id,
-                    );
-                    setIsNewOpen(false);
-                    closeRowEditors();
-                  };
+              {progressions.length > 0 ? (
+                <DisclosureListGroup aria-label="Saved custom progressions">
+                  {progressions.map((progression) => {
+                    const selected =
+                      mode === "choose" && selectedId === progression.id;
+                    const isActionsOpen = openProgressionId === progression.id;
+                    const toggleActions = () => {
+                      setOpenProgressionId((current) =>
+                        current === progression.id ? null : progression.id,
+                      );
+                      setDeleteProgressionId(null);
+                    };
 
-                  return (
-                    <SelectableOverflowRow
-                      key={progression.id}
-                      actionsLabel={`${isActionsOpen ? "Close" : "Open"} actions for ${progression.name}`}
-                      isActionsOpen={isActionsOpen}
-                      label={progression.name}
-                      selected={selected}
-                      selectAriaLabel={
-                        mode === "choose"
-                          ? `Use ${progression.name}`
-                          : `Manage ${progression.name}`
-                      }
-                      selectedAriaLabel={`Current progression: ${progression.name}`}
-                      subtitle={
-                        <span className={styles.summary}>
-                          {formatProgressionSummary(progression.progression)}
-                        </span>
-                      }
-                      onSelect={() => {
-                        if (mode === "manage") {
-                          toggleActions();
-                          return;
+                    return (
+                      <SelectableOverflowRow
+                        key={progression.id}
+                        actionsLabel={`${isActionsOpen ? "Close" : "Open"} actions for ${progression.name}`}
+                        isActionsOpen={isActionsOpen}
+                        label={progression.name}
+                        selected={selected}
+                        selectAriaLabel={
+                          mode === "choose"
+                            ? `Use ${progression.name}`
+                            : `Manage ${progression.name}`
                         }
+                        selectedAriaLabel={`Current progression: ${progression.name}`}
+                        subtitle={
+                          <span className={styles.summary}>
+                            {formatProgressionSummary(progression)}
+                          </span>
+                        }
+                        onSelect={() => {
+                          if (mode === "manage") {
+                            toggleActions();
+                            return;
+                          }
 
-                        onSelect?.(progression);
-                        setOpenProgressionId(null);
-                        closeRowEditors();
-                        onClose();
-                      }}
-                      onToggleActions={toggleActions}
-                    >
-                      <DisclosureList grouped groupGap="section">
-                        <DisclosureListGroup>
-                          <DisclosureListActionItem
-                            ariaLabel={`Edit ${progression.name}`}
-                            icon={<Pencil />}
-                            isOpen={editProgressionId === progression.id}
-                            label="Edit"
-                            onToggle={() => {
-                              setEditProgressionId((current) =>
-                                current === progression.id
-                                  ? null
-                                  : progression.id,
-                              );
-                              setDeleteProgressionId(null);
-                            }}
-                          >
-                            <CustomChordProgressionEditor
-                              key={`${progression.id}-${progression.name}`}
-                              initialBarMeters={progression.barMeters}
-                              initialEditingGridPositionCount={
-                                progression.editingGridPositionCount
-                              }
-                              initialName={progression.name}
-                              initialProgression={progression.progression}
-                              isNameAvailable={(name) =>
-                                savedChordProgressionNameIsAvailable(
-                                  allProgressions ?? [],
-                                  name,
-                                  progression.id,
-                                )
-                              }
-                              onSave={(
-                                name,
-                                nextProgression,
-                                editingGridPositionCount,
-                                barMeters,
-                              ) => {
-                                const wasUpdated = updateProgression(
-                                  progression.id,
-                                  {
-                                    barMeters,
-                                    editingGridPositionCount,
-                                    name,
-                                    progression: nextProgression,
-                                  },
-                                );
-
-                                if (!wasUpdated) {
-                                  return false;
-                                }
-
-                                setEditProgressionId(null);
-                                return true;
+                          onSelect?.(progression);
+                          setOpenProgressionId(null);
+                          setDeleteProgressionId(null);
+                          onClose();
+                        }}
+                        onToggleActions={toggleActions}
+                      >
+                        <DisclosureList grouped groupGap="section">
+                          <DisclosureListGroup>
+                            <DisclosureListAction
+                              aria-label={`Edit ${progression.name}`}
+                              icon={<Pencil />}
+                              label="Edit"
+                              onClick={() => openEditor(progression)}
+                            />
+                          </DisclosureListGroup>
+                          <DisclosureListGroup>
+                            <DisclosureListAction
+                              aria-label={`Duplicate ${progression.name}`}
+                              icon={<Copy />}
+                              label="Duplicate"
+                              preventConcurrentClicks
+                              onClick={() => {
+                                cloneProgression(progression.id);
+                                setOpenProgressionId(null);
+                                setDeleteProgressionId(null);
                               }}
                             />
-                          </DisclosureListActionItem>
-                        </DisclosureListGroup>
-                        <DisclosureListGroup>
-                          <DisclosureListAction
-                            aria-label={`Duplicate ${progression.name}`}
-                            icon={<Copy />}
-                            label="Duplicate"
-                            preventConcurrentClicks
-                            onClick={() => {
-                              cloneProgression(progression.id);
-                              setOpenProgressionId(null);
-                              closeRowEditors();
-                            }}
-                          />
-                          <DisclosureListConfirmAction
-                            actionAriaLabel={`Delete ${progression.name}`}
-                            confirmAriaLabel={`Confirm deleting ${progression.name}. This cannot be undone.`}
-                            confirmButtonLabel="Delete"
-                            confirmLabel={`Delete ${progression.name}?`}
-                            icon={<Trash2 />}
-                            isConfirming={
-                              deleteProgressionId === progression.id
-                            }
-                            label="Delete"
-                            tone="danger"
-                            onCancel={() => setDeleteProgressionId(null)}
-                            onConfirm={() => {
-                              removeProgression(progression.id);
-                              if (selected) onDeleteSelected?.();
-                              setOpenProgressionId(null);
-                              closeRowEditors();
-                            }}
-                            onRequestConfirm={() => {
-                              setDeleteProgressionId(progression.id);
-                              setEditProgressionId(null);
-                            }}
-                          />
-                        </DisclosureListGroup>
-                      </DisclosureList>
-                    </SelectableOverflowRow>
-                  );
-                })}
-              </DisclosureListGroup>
-            ) : null}
-          </DisclosureList>
-        </DialogContentSection>
-      </DialogContent>
-      <DialogCloseFooter onClose={onClose} />
-    </Dialog>
+                            <DisclosureListConfirmAction
+                              actionAriaLabel={`Delete ${progression.name}`}
+                              confirmAriaLabel={`Confirm deleting ${progression.name}. This cannot be undone.`}
+                              confirmButtonLabel="Delete"
+                              confirmLabel={`Delete ${progression.name}?`}
+                              icon={<Trash2 />}
+                              isConfirming={
+                                deleteProgressionId === progression.id
+                              }
+                              label="Delete"
+                              tone="danger"
+                              onCancel={() => setDeleteProgressionId(null)}
+                              onConfirm={() => {
+                                removeProgression(progression.id);
+                                if (selected) onDeleteSelected?.();
+                                setOpenProgressionId(null);
+                                setDeleteProgressionId(null);
+                              }}
+                              onRequestConfirm={() => {
+                                setDeleteProgressionId(progression.id);
+                              }}
+                            />
+                          </DisclosureListGroup>
+                        </DisclosureList>
+                      </SelectableOverflowRow>
+                    );
+                  })}
+                </DisclosureListGroup>
+              ) : null}
+            </DisclosureList>
+          </DialogContentSection>
+        </DialogContent>
+        <DialogCloseFooter onClose={onClose} />
+      </Dialog>
+      {editor ? (
+        <CustomChordProgressionEditor
+          key={editor.version}
+          initialName={editor.initialName}
+          initialProgression={editor.progression}
+          isNameAvailable={(name) =>
+            savedChordProgressionNameIsAvailable(
+              allProgressions ?? [],
+              name,
+              editor.progression?.id,
+            )
+          }
+          isOpen={editor.isOpen}
+          onClose={closeEditor}
+          onSave={saveProgression}
+        />
+      ) : null}
+    </>
   );
 }

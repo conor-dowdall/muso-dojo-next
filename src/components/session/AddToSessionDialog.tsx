@@ -66,6 +66,7 @@ import {
   DEFAULT_PART_NOTE_COLLECTION_KEY,
   DEFAULT_PART_ROOT_NOTE,
 } from "@/utils/session/sessionDefaults";
+import { getMainBarMeter } from "@/utils/music-theory/customChordProgressions";
 import {
   DEFAULT_SESSION_MATERIAL_CREATION_CHORD_LIST_MODE,
   DEFAULT_SESSION_MATERIAL_CREATION_KIND,
@@ -91,6 +92,8 @@ interface AddToSessionDialogProps {
       chordListMode: ChordProgressionChordListMode;
       moduleRequests: PartModuleCreationRequest[];
       replaceSession: boolean;
+      /** The time signature the Session plays in from now on. */
+      sessionMeter: RhythmMeter;
     } & (
       | {
           progression?: never;
@@ -98,7 +101,7 @@ interface AddToSessionDialogProps {
           progressionName?: never;
         }
       | {
-          barMeters?: SavedChordProgression["barMeters"];
+          barMeters: SavedChordProgression["barMeters"];
           progression: ChordProgression;
           progressionKey?: never;
           progressionName: string;
@@ -238,6 +241,7 @@ export function AddToSessionDialog({
     (state) => state.rememberSessionMaterialCreation,
   );
 
+  const effectiveReplaceSession = canReplaceSession && replaceSession;
   const selectedRootNote =
     normalizeRootNoteString(rootNote) ?? DEFAULT_PART_ROOT_NOTE;
   const selectedCustomProgression =
@@ -272,6 +276,14 @@ export function AddToSessionDialog({
     progressionInput,
     selectedCustomProgression?.name,
   );
+  // Nothing else is there to keep its own time, so the Session takes this one.
+  const partsMeter =
+    selectedMode === "chord-progression" &&
+    selectedCustomProgression &&
+    chordListMode === "full-song-order" &&
+    (effectiveReplaceSession || !canReplaceSession)
+      ? getMainBarMeter(selectedCustomProgression.barMeters)
+      : sessionMeter;
   const selectedChordListOption = getChordListOption(chordListMode);
   const selectedNoteCollectionName =
     noteCollection.getDisplayName(noteCollectionKey);
@@ -280,7 +292,6 @@ export function AddToSessionDialog({
     progressionPrefersSwing(progressionInput)
       ? "swing"
       : undefined;
-  const effectiveReplaceSession = canReplaceSession && replaceSession;
   const actionLabel = effectiveReplaceSession
     ? "Replace Parts"
     : selectedMode === "part"
@@ -334,23 +345,24 @@ export function AddToSessionDialog({
       return;
     }
 
-    const progressionSettings =
-      effectiveProgressionSelection.kind === "built-in"
-        ? {
-            progressionKey: effectiveProgressionSelection.progressionKey,
-          }
-        : {
-            barMeters: selectedCustomProgression?.barMeters,
-            progression: selectedProgression,
-            progressionName:
-              selectedCustomProgression?.name ?? "Custom Progression",
-          };
+    const progressionSettings = selectedCustomProgression
+      ? {
+          barMeters: selectedCustomProgression.barMeters,
+          progression: selectedCustomProgression.progression,
+          progressionName: selectedCustomProgression.name,
+        }
+      : {
+          progressionKey:
+            selectedProgressionKey ??
+            DEFAULT_SESSION_MATERIAL_CREATION_PROGRESSION_KEY,
+        };
 
     onAddChordProgression({
       rootNote: selectedRootNote,
       chordListMode,
       moduleRequests: moduleDraft.moduleRequests,
       replaceSession: effectiveReplaceSession,
+      sessionMeter: partsMeter,
       ...progressionSettings,
     });
     rememberSessionMaterial();
@@ -506,7 +518,7 @@ export function AddToSessionDialog({
             instrumentCreationRangeContext={instrumentCreationRangeContext}
             onDraftChange={setModuleDraft}
             canSetPartLength={selectedMode !== "chord-progression"}
-            rhythmMeter={sessionMeter}
+            rhythmMeter={partsMeter}
             rhythmPreferredStarterId={rhythmPreferredStarterId}
           />
         </DialogContentSection>

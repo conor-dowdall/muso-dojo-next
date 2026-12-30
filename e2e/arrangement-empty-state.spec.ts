@@ -3,6 +3,7 @@ import {
   createKeyboardWorkspaceSnapshot,
   expectWorkspacePersisted,
   seedDojoWorkspace,
+  seedDojoWorkspaceOnce,
 } from "./fixtures/dojo";
 import { DEFAULT_SONG_PLAYBACK } from "@/utils/arrangement/arrangementPlayback";
 
@@ -48,47 +49,15 @@ function createTwoSessionArrangement() {
   return snapshot;
 }
 
-test("an empty Arrangement directs the user to add a Part to a Session", async ({
-  page,
-}) => {
-  await page.goto("/dojo");
-  await expect(page.getByRole("heading", { name: "My Session" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Session menu", exact: true }).click();
-  await page.getByRole("button", { name: /^Library/ }).click();
-
-  const library = page.getByRole("dialog");
-  await expect(library.getByRole("heading", { name: "Library" })).toBeVisible();
-
-  await library.getByRole("button", { name: /New Arrangement/ }).click();
-
-  const openLibrary = page.getByRole("button", { name: "Open Library" });
-  await expect(openLibrary).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Add First Section" }),
-  ).toHaveCount(0);
-
-  await openLibrary.click();
-  await expect(
-    page.getByRole("dialog").getByRole("heading", { name: "Library" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Use My Session session" }),
-  ).toBeVisible();
-});
-
-test("an Arrangement without Sessions offers one route through the Library", async ({
-  page,
-}) => {
+test("a song can be built from Chord Progressions alone", async ({ page }) => {
   const snapshot = createKeyboardWorkspaceSnapshot();
-  const arrangementId = "e2e-arrangement";
   snapshot.activeSessionId = null;
-  snapshot.activeWorkspace = { id: arrangementId, kind: "arrangement" };
+  snapshot.activeWorkspace = { id: "e2e-arrangement", kind: "arrangement" };
   snapshot.sessions = {};
   snapshot.arrangements = {
-    [arrangementId]: {
+    "e2e-arrangement": {
       entries: [],
-      id: arrangementId,
+      id: "e2e-arrangement",
       lastModified: "2026-01-01T00:00:00.000Z",
       name: "Browser Arrangement",
       ...DEFAULT_SONG_PLAYBACK,
@@ -97,21 +66,73 @@ test("an Arrangement without Sessions offers one route through the Library", asy
       tempoBpm: 80,
     },
   };
+  await seedDojoWorkspaceOnce(page, snapshot);
+  const dialog = page.getByRole("dialog");
+  const tile = (section: number) =>
+    page.getByRole("button", { name: new RegExp(`^Section ${section}, `) });
 
-  await seedDojoWorkspace(page, snapshot);
-  await page.goto("/dojo");
+  // The first Section chooses the key, and a built-in progression goes in.
+  await page.getByRole("button", { name: "Add First Section" }).click();
+  await dialog.getByRole("button", { name: /^Choose key/ }).click();
+  await dialog.getByRole("button", { name: "G", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Add a chord progression in G" })
+    .click();
+  await dialog.getByRole("button", { name: "Blues Forms" }).click();
+  await dialog.getByRole("button", { name: /^12-Bar Blues G7/ }).click();
+  await expect(tile(1)).toHaveText("112-Bar Blues");
+  await expect(tile(1)).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: /^Settings for Arrangement/ }),
+  ).toContainText("G4/4");
 
-  await expect(
-    page.getByRole("button", { name: "Open Library" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Create Session" }),
-  ).toHaveCount(0);
+  // The second is written on the spot, and follows the song's key.
+  await page.getByRole("button", { name: "Add Section to end" }).click();
+  await expect(dialog.getByRole("button", { name: /^Choose key/ })).toHaveCount(
+    0,
+  );
+  await dialog
+    .getByRole("button", { name: "Add a chord progression in G" })
+    .click();
+  await dialog.getByRole("button", { name: /^My Progressions/ }).click();
+  await page
+    .getByRole("button", { name: "Create a custom progression" })
+    .click();
+  const editor = page.getByRole("dialog", { name: "New Progression" });
+  await editor.getByRole("button", { name: "Use 4 (IV)", exact: true }).click();
+  await editor.getByRole("button", { name: "Save progression" }).click();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(tile(2)).toBeFocused();
+  await expect(tile(2)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("region", { name: / Chart$/ })).toContainText(
+    "C",
+  );
 
-  await page.getByRole("button", { name: "Open Library" }).click();
-  await expect(
-    page.getByRole("dialog").getByRole("button", { name: /New Session/ }),
-  ).toBeVisible();
+  // It is named here, and can take another progression in place.
+  await page.getByRole("button", { name: "Section 2 menu" }).click();
+  await dialog.getByRole("button", { name: /^Rename Section 2/ }).click();
+  await dialog.getByRole("textbox", { name: "Section Name" }).fill("Bridge");
+  await page.keyboard.press("Enter");
+  await expect(tile(2)).toHaveText("2Bridge");
+  await dialog
+    .getByRole("button", { name: "Change Chord Progression for Section 2" })
+    .click();
+  await dialog.getByRole("button", { name: "Blues Forms" }).click();
+  await dialog.getByRole("button", { name: /^Minor Blues/ }).click();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(tile(2)).toHaveText("2Bridge");
+  await expectWorkspacePersisted(page, (saved) => {
+    const song = saved.arrangements["e2e-arrangement"]!;
+    return (
+      song.key === "G" &&
+      song.sections.length === 2 &&
+      song.sections.every(({ source }) => source === undefined) &&
+      song.sections[1]!.name === "Bridge" &&
+      song.sections[1]!.parts.length > 1
+    );
+  });
+  await page.reload();
+  await expect(tile(2)).toHaveText("2Bridge");
 });
 
 test("the first Section replaces the instructional empty state", async ({
@@ -340,7 +361,7 @@ test("dragging a Section reorders it, and Escape puts it back", async ({
     arrangement.sections.push({
       ...structuredClone(section!),
       id,
-      source: { ...section!.source, sessionId: name, sessionName: name },
+      source: { ...section!.source!, sessionId: name, sessionName: name },
     });
     arrangement.entries.push({ ...entry!, id: `entry-${name}`, sectionId: id });
   });
@@ -388,7 +409,7 @@ test("playing keeps every control in place and pauses editing", async ({
   arrangement.entries[0]!.playCount = 2;
   arrangement.ending = {};
   // A source notice above the Sections must hold its place too.
-  snapshot.sessions[arrangement.sections[0]!.source.sessionId]!.lastModified =
+  snapshot.sessions[arrangement.sections[0]!.source!.sessionId]!.lastModified =
     "2026-01-02T00:00:00.000Z";
   await seedDojoWorkspace(page, snapshot);
   await page.goto("/dojo");

@@ -1,31 +1,22 @@
-.picker {
-  display: flex;
-  min-inline-size: 0;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.commonGrid,
-.moreGrid {
+/* Four to a row at any width, so each family of chords keeps its own row. */
+.qualities {
   display: grid;
   min-inline-size: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-1);
 }
 
-.commonGrid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.moreGrid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.qualityChoice {
+.quality {
   min-inline-size: 0;
+  white-space: nowrap;
 }
 
-@container (width >= 30rem) {
-  .moreGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+.quality[data-option-presentation="tile"][data-option-density] {
+  --button-padding-inline: 0;
+}
+
+@container (width < 30rem) {
+  .quality span {
+    font-size: var(--text-xs);
   }
 }

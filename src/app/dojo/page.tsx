@@ -35,6 +35,8 @@ import { useSessionPlaybackReconciliation } from "@/hooks/audio/useSessionPlayba
 import { useWorkspaceAudioTransitionPolicy } from "@/hooks/audio/useWorkspaceAudioTransitionPolicy";
 import { useAppStore, useHydrateAppStore } from "@/stores/appStore";
 import { createChordProgressionParts } from "@/utils/music-part/createChordProgressionParts";
+import { barMetersAreEqual } from "@/utils/rhythm/barMeter";
+import { normalizeSessionBackingBandConfig } from "@/utils/session/sessionBackingBand";
 import { createDefaultMusicPartConfig } from "@/utils/session/createSessionEntities";
 
 interface HydratedSessionProps {
@@ -77,6 +79,9 @@ function HydratedSession({
   const addPart = useAppStore((state) => state.addPart);
   const addParts = useAppStore((state) => state.addParts);
   const replaceParts = useAppStore((state) => state.replaceParts);
+  const setSessionBackingBand = useAppStore(
+    (state) => state.setSessionBackingBand,
+  );
   const activeSessionPartCount = useAppStore((state) =>
     state.activeSessionId
       ? (state.sessions[state.activeSessionId]?.parts.length ?? 0)
@@ -328,6 +333,16 @@ function HydratedSession({
             }
 
             const parts = createChordProgressionParts(settings);
+            const { sessionMeter } = settings;
+
+            if (!barMetersAreEqual(sessionMeter, activeSessionMeter)) {
+              setSessionBackingBand(activeSessionId, {
+                ...normalizeSessionBackingBandConfig(
+                  useAppStore.getState().sessions[activeSessionId]?.backingBand,
+                ),
+                meter: sessionMeter,
+              });
+            }
 
             if (settings.replaceSession) {
               replaceParts(activeSessionId, parts);

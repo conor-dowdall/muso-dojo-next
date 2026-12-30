@@ -10,7 +10,3 @@
 .picker > .choice[data-option-presentation="tile"][data-option-density] {
   --button-padding-inline: 0;
 }
-
-.sameChoice {
-  grid-column: 1 / -1;
-}

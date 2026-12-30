@@ -305,7 +305,7 @@ describe("arrangement app store actions", () => {
     const updatedSession = store.getState().sessions[sessionId]!;
 
     expect(updatedSession.lastModified).not.toBe(
-      capturedSection.source.sessionLastModified,
+      capturedSection.source!.sessionLastModified,
     );
     expect(
       store

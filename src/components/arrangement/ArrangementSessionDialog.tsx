@@ -1,5 +1,6 @@
 "use client";
 
+import { type ReactNode } from "react";
 import { ListMusic, Plus } from "lucide-react";
 import {
   DisclosureListAction,
@@ -12,6 +13,7 @@ import {
   createSessionPartSummary,
   getSessionSubtitle,
 } from "@/components/session/sessionManagementFormatting";
+import { Heading } from "@/components/ui/typography/Heading";
 import { useAppStore } from "@/stores/appStore";
 import { type SessionConfig } from "@/types/session";
 import { getArrangementSectionSourceStatus } from "@/utils/arrangement/arrangementSectionSource";
@@ -31,6 +33,7 @@ function getSubtitle(session: SessionConfig) {
 export function ArrangementSessionDialog({
   arrangementId,
   isOpen,
+  progressionChoice,
   target,
   onAfterClose,
   onChoose,
@@ -39,6 +42,8 @@ export function ArrangementSessionDialog({
 }: {
   arrangementId: string;
   isOpen: boolean;
+  /** The other way to add a Section, without a Session. */
+  progressionChoice?: ReactNode;
   target?: { sectionId: string; sectionLabel: string };
   onAfterClose?: () => void;
   onChoose: (sessionId: string) => void;
@@ -65,7 +70,13 @@ export function ArrangementSessionDialog({
       onAfterClose={onAfterClose}
       onClose={onClose}
     >
+      {progressionChoice}
       <DisclosureListGroup>
+        {progressionChoice ? (
+          <Heading as="h3" size="xs" variant="muted">
+            From a Session
+          </Heading>
+        ) : null}
         {sessionList.length === 0 ? (
           <>
             <Text as="p" size="sm" variant="muted">
@@ -95,7 +106,7 @@ export function ArrangementSessionDialog({
             );
           }
 
-          const selected = section.source.sessionId === session.id;
+          const selected = section.source?.sessionId === session.id;
           const changed =
             selected &&
             getArrangementSectionSourceStatus(section, session) !== "current";

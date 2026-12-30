@@ -5,6 +5,7 @@ import {
 } from "@/types/arrangement";
 import { type SessionConfig } from "@/types/session";
 import {
+  getArrangementSectionSession,
   getArrangementSectionSourceStatus,
   type ArrangementSectionSourceStatus,
 } from "@/utils/arrangement/arrangementSectionSource";
@@ -16,12 +17,17 @@ import { formatValueSummary } from "@/utils/valueSummary";
 
 type SessionRecord = Readonly<Record<string, SessionConfig>>;
 
-/** The live Session name, or the captured one when the Session is gone. */
+/** Its Session's name, kept when the Session is gone, or a name of its own. */
 export function getArrangementSectionTitle(
   section: ArrangementSectionConfig,
   sessions: SessionRecord,
 ) {
-  return sessions[section.source.sessionId]?.name ?? section.source.sessionName;
+  return (
+    getArrangementSectionSession(section, sessions)?.name ??
+    section.source?.sessionName ??
+    section.name ??
+    "Section"
+  );
 }
 
 export function getSectionSourceStatusLabel(
@@ -42,14 +48,14 @@ export function summarizeArrangementSources(
       section.id,
       getArrangementSectionSourceStatus(
         section,
-        sessions[section.source.sessionId],
+        getArrangementSectionSession(section, sessions),
       ),
     ]),
   );
   const changedSessionIds = new Set(
     (arrangement?.sections ?? [])
       .filter(({ id }) => statusBySectionId.get(id) === "changed")
-      .map(({ source }) => source.sessionId),
+      .map(({ source }) => source?.sessionId),
   );
   const entryStatuses = (arrangement?.entries ?? []).map(({ sectionId }) =>
     statusBySectionId.get(sectionId),

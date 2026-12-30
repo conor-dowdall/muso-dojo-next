@@ -5,6 +5,7 @@ import {
   type SessionBackingBandConfig,
 } from "@/types/session";
 import { type AudioPresetId } from "@/audio/types";
+import { type BackingNotesPattern } from "@/utils/music-part/backingNotesPattern";
 import { type RootNote } from "@musodojo/music-theory-data";
 
 export type ArrangementPlaybackMode = "once" | "loop";
@@ -22,7 +23,10 @@ export interface ArrangementSectionSource {
 
 export interface ArrangementSectionConfig {
   id: string;
-  source: ArrangementSectionSource;
+  /** What a Section made from a Chord Progression is called. */
+  name?: string;
+  /** The Session it was copied from. Without one, it was made in the song. */
+  source?: ArrangementSectionSource;
   backingBand: SessionBackingBandConfig;
   /** The key its Parts are written in, to move them into another. */
   key: RootNote;
@@ -34,6 +38,7 @@ export interface ArrangementEntryConfig {
   id: string;
   sectionId: string;
   playCount: number;
+  backingNotesPatternOverride?: BackingNotesPattern;
   keyOverride?: RootNote;
   meterOverride?: RhythmMeter;
   rhythmOverride?: BandRhythmConfig;
@@ -56,6 +61,7 @@ export interface ArrangementConfig {
   id: string;
   name: string;
   lastModified: string;
+  backingNotesPattern: BackingNotesPattern;
   key: RootNote;
   meter: RhythmMeter;
   rhythm: BandRhythmConfig;

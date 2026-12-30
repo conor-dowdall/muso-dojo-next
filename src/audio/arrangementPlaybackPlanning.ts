@@ -110,7 +110,7 @@ function createSectionSteps({
     backingBand: section.backingBand,
     id: `${arrangement.id}:${section.id}`,
     lastModified: arrangement.lastModified,
-    name: section.source.sessionName,
+    name: arrangement.name,
     parts: section.parts,
     tempoBpm,
     workspaceViewMode: "session",

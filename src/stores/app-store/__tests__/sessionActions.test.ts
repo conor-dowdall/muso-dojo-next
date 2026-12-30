@@ -50,6 +50,7 @@ describe("session app store actions", () => {
         audioPresetId: "piano" as const,
         enabled: false,
         octaveOffset: 1,
+        pattern: "every-beat" as const,
       },
       rhythm: {
         mode: "custom" as const,

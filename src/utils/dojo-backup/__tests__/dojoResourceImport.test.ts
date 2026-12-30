@@ -19,7 +19,13 @@ function createCurrentSettings(): DojoSettings {
   return {
     appTheme: "ocean",
     customChordProgressions: [
-      { id: "current-progression", name: "My Changes", progression: changes },
+      {
+        barMeters: [{ beats: 4, beatUnit: 4 }],
+        barPlacements: ["beat"],
+        id: "current-progression",
+        name: "My Changes",
+        progression: changes,
+      },
     ],
     customFretboardTunings: [
       {
@@ -44,13 +50,15 @@ function createBackupSettings(): DojoSettings {
     appTheme: "purple",
     customChordProgressions: [
       {
-        editingGridPositionCount: 5,
+        barMeters: [{ beats: 4, beatUnit: 4 }],
+        barPlacements: ["beat"],
         id: "backup-collision",
         name: "my changes",
         progression: changes,
       },
       {
-        editingGridPositionCount: 6,
+        barMeters: [{ beats: 6, beatUnit: 8 }],
+        barPlacements: ["beat"],
         id: "backup-new",
         name: "Turnaround",
         progression: changes,
@@ -124,7 +132,8 @@ describe("Dojo backup resource import", () => {
     });
     expect(result.dojoSettings.customChordProgressions).toHaveLength(2);
     expect(result.dojoSettings.customChordProgressions?.at(-1)).toMatchObject({
-      editingGridPositionCount: 6,
+      barMeters: [{ beats: 6, beatUnit: 8 }],
+      barPlacements: ["beat"],
       id: "imported-progression-2",
       name: "Turnaround",
     });

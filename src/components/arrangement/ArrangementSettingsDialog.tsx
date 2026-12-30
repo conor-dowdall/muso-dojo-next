@@ -1,8 +1,9 @@
 "use client";
 
-import { Music3, SlidersHorizontal, Timer } from "lucide-react";
+import { Music2, Music3, SlidersHorizontal, Timer } from "lucide-react";
 import { RootNotePicker } from "@/components/music-theory/RootNotePicker";
 import { BarMeterPicker } from "@/components/rhythm/BarMeterPicker";
+import { BackingNotesPatternDisclosureItem } from "@/components/session/BackingNotesPatternDisclosureItem";
 import { BandRhythmDisclosureItem } from "@/components/session/BandRhythmDisclosureItem";
 import { getBandRhythmName } from "@/components/session/backingBandSummaries";
 import { Button } from "@/components/ui/buttons/Button";
@@ -18,6 +19,7 @@ import {
   getArrangementEntryPlayback,
   resolveArrangementEntrySection,
 } from "@/utils/arrangement/arrangementPlayback";
+import { getBackingNotesPatternLabel } from "@/utils/music-part/backingNotesPattern";
 import { formatBarMeter } from "@/utils/rhythm/barMeter";
 import styles from "./ArrangementSettingsDialog.module.css";
 
@@ -25,8 +27,8 @@ const FOLLOWING = "Follows Arrangement";
 const OWN = "This Section Only";
 
 /**
- * The key, time signature and rhythm of the Arrangement or, given a Section,
- * of that Section alone. A Section follows the song until it is given its own.
+ * The key, time signature, rhythm and Backing Notes pattern of the Arrangement
+ * or, given a Section, of that Section alone. A Section follows the song until it is given its own.
  */
 export function ArrangementSettingsDialog({
   arrangementId,
@@ -43,15 +45,20 @@ export function ArrangementSettingsDialog({
   const setKey = useAppStore((state) => state.setArrangementKey);
   const setMeter = useAppStore((state) => state.setArrangementMeter);
   const setRhythm = useAppStore((state) => state.setArrangementRhythm);
+  const setPattern = useAppStore(
+    (state) => state.setArrangementBackingNotesPattern,
+  );
   const setEntryPlayback = useAppStore(
     (state) => state.setArrangementEntryPlayback,
   );
-  const disclosure = useDisclosureList<"key" | "meter" | "rhythm">(null);
+  const disclosure = useDisclosureList<"key" | "meter" | "pattern" | "rhythm">(
+    null,
+  );
   if (!arrangement) return null;
 
   const entry = arrangement.entries.find(({ id }) => id === sectionEntryId);
   const section = entry && resolveArrangementEntrySection(arrangement, entry);
-  const { key, meter, rhythm } = entry
+  const { backingNotesPattern, key, meter, rhythm } = entry
     ? getArrangementEntryPlayback(arrangement, entry)
     : arrangement;
   const updateEntry = (
@@ -129,7 +136,6 @@ export function ArrangementSettingsDialog({
             ) : null}
             <BarMeterPicker
               ariaLabel={`Time signature for this ${entry ? "Section" : "Arrangement"}`}
-              offersSame={false}
               value={entry ? entry.meterOverride : meter}
               onChange={(nextMeter) => {
                 if (!nextMeter) return;
@@ -176,6 +182,41 @@ export function ArrangementSettingsDialog({
             else setRhythm(arrangementId, nextRhythm);
           }}
           onToggle={() => disclosure.toggleChoice("rhythm")}
+        />
+
+        <BackingNotesPatternDisclosureItem
+          follow={
+            entry
+              ? {
+                  isOn: entry.backingNotesPatternOverride === undefined,
+                  choice: (
+                    <FollowButton
+                      isOn={entry.backingNotesPatternOverride === undefined}
+                      value={getBackingNotesPatternLabel(
+                        arrangement.backingNotesPattern,
+                      )}
+                      onSelect={() =>
+                        updateEntry(
+                          { backingNotesPatternOverride: undefined },
+                          entry,
+                        )
+                      }
+                    />
+                  ),
+                }
+              : undefined
+          }
+          icon={<Music2 />}
+          isOpen={disclosure.isOpen("pattern")}
+          label="Backing Notes"
+          pattern={backingNotesPattern}
+          subtitle={describe(entry?.backingNotesPatternOverride)}
+          onChange={(nextPattern) => {
+            if (entry)
+              updateEntry({ backingNotesPatternOverride: nextPattern }, entry);
+            else setPattern(arrangementId, nextPattern);
+          }}
+          onToggle={() => disclosure.toggleChoice("pattern")}
         />
       </DisclosureListGroup>
     </ObjectMenuDialog>

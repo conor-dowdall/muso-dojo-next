@@ -20,6 +20,8 @@ import {
   type PartModuleType,
 } from "@/types/session";
 import { type SavedChordProgression } from "@/types/custom-chord-progression";
+import { type RhythmMeter } from "@/data/rhythmPresets";
+import { DEFAULT_BAR_METER, barMetersAreEqual } from "@/utils/rhythm/barMeter";
 import { progressionPrefersSwing } from "@/utils/music-theory/chordProgressionRhythm";
 import { DEFAULT_PART_ROOT_NOTE } from "@/utils/session/sessionDefaults";
 
@@ -42,8 +44,10 @@ type CreateChordProgressionPartsOptions<
   T extends PartModuleType = PartModuleType,
 > = ChordProgressionCreationSelection & {
   rootNote: string;
-  /** Bars with their own time signature. Used in full song order only. */
+  /** Each bar's time signature. Used in full song order only. */
   barMeters?: SavedChordProgression["barMeters"];
+  /** Bars in the Session's time signature follow it. */
+  sessionMeter?: RhythmMeter;
   chordListMode?: ChordProgressionChordListMode;
   moduleRequests: PartModuleCreationRequest<T>[];
 };
@@ -64,12 +68,14 @@ function createFullProgressionPartReferences(
   progression: ChordProgression | ChordProgressionKey,
   progressionSource: AuthoredChordProgressionConfig["source"],
   progressionInstanceId: string,
-  barMeters: SavedChordProgression["barMeters"] = [],
+  barMeters: SavedChordProgression["barMeters"],
+  sessionMeter: RhythmMeter,
 ): ProgressionPartReference[] {
   const resolved = chordProgression.resolve(rootNote, progression);
 
   return resolved.bars.flatMap((bar, barIndex) => {
-    const barMeter = barMeters[barIndex] ?? undefined;
+    const barMeter = barMeters[barIndex];
+    const differs = barMeter && !barMetersAreEqual(barMeter, sessionMeter);
 
     return bar.segments.map((segment) => {
       const event = resolved.events[segment.eventIndex];
@@ -91,7 +97,7 @@ function createFullProgressionPartReferences(
           rootNote: event.reference.rootNote,
           tonalCenter: rootNote,
         },
-        ...(barMeter ? { barMeter } : {}),
+        ...(differs ? { barMeter } : {}),
         reference: event.reference,
         ...(Math.abs(durationInBars - BAR_DURATION_IN_BARS) > DURATION_EPSILON
           ? { durationInBars }
@@ -148,7 +154,8 @@ export function createChordProgressionParts<
   progression,
   progressionKey,
   progressionName,
-  barMeters,
+  barMeters = [],
+  sessionMeter = DEFAULT_BAR_METER,
   chordListMode = "each-chord-once",
   moduleRequests,
 }: CreateChordProgressionPartsOptions<T>): MusicPartConfig[] {
@@ -171,6 +178,7 @@ export function createChordProgressionParts<
           progressionSource,
           createEntityId(`progression-${progressionIdentity}`),
           barMeters,
+          sessionMeter,
         )
       : createUniqueProgressionPartReferences(
           normalizedRootNote,

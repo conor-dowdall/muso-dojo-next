@@ -106,9 +106,16 @@ describe("normalizeArrangementConfig", () => {
     });
   });
 
-  it("ignores legacy serialized Section names", () => {
+  it("ignores legacy names on Sections copied from a Session", () => {
     const arrangement = normalizeArrangementConfig({
-      sections: [{ id: "section", name: "Legacy Custom Name", parts: [] }],
+      sections: [
+        {
+          id: "section",
+          name: "Legacy Custom Name",
+          parts: [],
+          source: { sessionId: "verse" },
+        },
+      ],
       entries: [{ id: "entry", sectionId: "section" }],
     });
 

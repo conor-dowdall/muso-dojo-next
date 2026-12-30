@@ -32,6 +32,8 @@ function createCompleteSnapshot() {
     openMidiNotes: [38, 45, 50, 54, 57, 62],
   });
   store.getState().addCustomChordProgression({
+    barMeters: [{ beats: 4, beatUnit: 4 }],
+    barPlacements: ["beat"],
     name: "My Changes",
     progression: {
       chords: [

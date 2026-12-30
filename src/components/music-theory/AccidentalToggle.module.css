@@ -1,0 +1,16 @@
+.toggle {
+  display: inline-grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(2, var(--space-10));
+  border: var(--border-width-base) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-control-outline-background);
+}
+
+.half {
+  --button-radius: calc(var(--radius-control) - var(--border-width-base));
+}
+
+.half:not([data-selected="true"]) {
+  color: var(--color-text-muted);
+}

@@ -1,3 +1,4 @@
+import { type BackingNotesPattern } from "@/utils/music-part/backingNotesPattern";
 import { type PartLengthLeader } from "@/utils/music-part/resolvePartBackingBand";
 import {
   type NoteCollectionKey,
@@ -11,7 +12,10 @@ import { type WoodSurfaceId } from "@/data/woodSurfaces";
 import { type DisplayFormatId } from "@/data/displayFormats";
 import { type RememberModuleCreationRequest } from "@/types/instrument-creation-defaults";
 import { type SavedFretboardTuningInput } from "@/types/custom-fretboard-tuning";
-import { type SavedChordProgressionInput } from "@/types/custom-chord-progression";
+import {
+  type ChordProgressionSelection,
+  type SavedChordProgressionInput,
+} from "@/types/custom-chord-progression";
 import {
   type ActiveNotes,
   type ActiveNotesLockSnapshot,
@@ -148,6 +152,10 @@ export interface ArrangementActions {
     arrangementId: string,
     rhythm: BandRhythmConfig,
   ) => void;
+  setArrangementBackingNotesPattern: (
+    arrangementId: string,
+    pattern: BackingNotesPattern,
+  ) => void;
   setArrangementPlaybackMode: (
     arrangementId: string,
     mode: ArrangementPlaybackMode,
@@ -164,6 +172,23 @@ export interface ArrangementActions {
     arrangementId: string,
     sectionId: string,
   ) => string | undefined;
+  /** Adds a Section that needs no Session, in the key given or the song's. */
+  addArrangementSectionFromProgression: (
+    arrangementId: string,
+    selection: ChordProgressionSelection,
+    firstKey?: RootNote,
+  ) => { sectionId: string; entryId: string } | undefined;
+  replaceArrangementSectionProgression: (
+    arrangementId: string,
+    sectionId: string,
+    selection: ChordProgressionSelection,
+  ) => boolean;
+  /** Only for a Section made in the song. Others are named by their Session. */
+  renameArrangementSection: (
+    arrangementId: string,
+    sectionId: string,
+    name: string,
+  ) => void;
   replaceArrangementSectionFromSession: (
     arrangementId: string,
     sectionId: string,
@@ -200,7 +225,10 @@ export interface ArrangementActions {
     entryId: string,
     change: Pick<
       ArrangementEntryConfig,
-      "keyOverride" | "meterOverride" | "rhythmOverride"
+      | "backingNotesPatternOverride"
+      | "keyOverride"
+      | "meterOverride"
+      | "rhythmOverride"
     >,
   ) => void;
   removeArrangementEntry: (arrangementId: string, entryId: string) => void;
@@ -261,6 +289,12 @@ export interface PartActions {
     sessionId: string,
     partId: string,
     leader: PartLengthLeader,
+  ) => void;
+  /** Without a pattern, the Part plays the same as the Session. */
+  setPartBackingNotesPattern: (
+    sessionId: string,
+    partId: string,
+    pattern: BackingNotesPattern | undefined,
   ) => void;
   setPartBandSource: (
     sessionId: string,

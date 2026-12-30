@@ -14,9 +14,6 @@ export const DEFAULT_BAR_METER = {
   beatUnit: 4,
 } as const satisfies RhythmMeter;
 
-/** Shown for a bar without a time signature of its own. */
-export const SAME_BAR_METER_LABEL = "Same as Session";
-
 /** The time signatures offered for a Session, or for a bar that differs. */
 export const barMeterOptions = [
   { beats: 2, beatUnit: 4 },
@@ -67,10 +64,13 @@ function getTempoBeatEighths(sessionMeter: RhythmMeter) {
   return getMeterBeats(sessionMeter).eighths === 3 ? 3 : 2;
 }
 
+/** Halves, thirds and quarters of a beat are all whole numbers of these. */
+const BEAT_PARTS = 12;
+
 /** How many of a bar's own beats a chord lasts, ignoring stored rounding. */
-function snapToWholeBeats(beats: number) {
-  const wholeBeats = Math.round(beats);
-  return Math.abs(beats - wholeBeats) < 0.0001 ? wholeBeats : beats;
+function snapToBeatParts(beats: number) {
+  const snapped = Math.round(beats * BEAT_PARTS) / BEAT_PARTS;
+  return Math.abs(beats - snapped) < 0.0001 ? snapped : beats;
 }
 
 /** How long a bar, or a chord's share of it, lasts in beats of the tempo. */
@@ -80,7 +80,7 @@ export function getBarMeterTempoBeats(
   durationInBars = 1,
 ) {
   const eighths =
-    (snapToWholeBeats(meter.beats * durationInBars) * 8) / meter.beatUnit;
+    (snapToBeatParts(meter.beats * durationInBars) * 8) / meter.beatUnit;
 
   return (
     Math.round((eighths / getTempoBeatEighths(sessionMeter)) * 1_000_000) /
@@ -134,7 +134,7 @@ export function getBarMeterRhythm(
   durationInBars = 1,
 ): FittedRhythm {
   const { count, eighths } = getMeterBeats(meter);
-  const requestedBeats = snapToWholeBeats(count * durationInBars);
+  const requestedBeats = snapToBeatParts(count * durationInBars);
   const beats = Number.isInteger(requestedBeats) ? requestedBeats : count;
 
   return fitRhythmToBeats(

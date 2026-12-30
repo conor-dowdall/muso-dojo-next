@@ -12,6 +12,8 @@ describe("Dojo data app store actions", () => {
       appTheme: "ocean",
       customChordProgressions: [
         {
+          barMeters: [{ beats: 4, beatUnit: 4 }],
+          barPlacements: ["beat"],
           id: "current-progression",
           name: "My Changes",
           progression: {
@@ -35,6 +37,8 @@ describe("Dojo data app store actions", () => {
       appTheme: "purple",
       customChordProgressions: [
         {
+          barMeters: [{ beats: 4, beatUnit: 4 }],
+          barPlacements: ["beat"],
           id: "backup-progression",
           name: "My Changes",
           progression: {
@@ -100,6 +104,8 @@ describe("Dojo data app store actions", () => {
       appTheme: "ocean",
       customChordProgressions: [
         {
+          barMeters: [{ beats: 4, beatUnit: 4 }],
+          barPlacements: ["beat"],
           id: "progression-1",
           name: "My Changes",
           progression: {

@@ -6,11 +6,18 @@ import {
   type ChordProgressionChord,
 } from "@musodojo/music-theory-data";
 import {
+  type ChordPlacement,
   type SavedChordProgression,
   type SavedChordProgressionInput,
 } from "@/types/custom-chord-progression";
 import { type RhythmMeter } from "@/data/rhythmPresets";
-import { normalizeBarMeter } from "@/utils/rhythm/barMeter";
+import {
+  DEFAULT_BAR_METER,
+  barMetersAreEqual,
+  formatBarMeter,
+  normalizeBarMeter,
+} from "@/utils/rhythm/barMeter";
+import { barDivisions } from "@/utils/music-part/partDuration";
 import { isCustomChordProgressionChordCollectionKey } from "@/data/customChordProgressionChordQualities";
 import {
   ensureUniqueIds,
@@ -19,10 +26,35 @@ import {
 } from "@/utils/session/normalizationPrimitives";
 
 export const CUSTOM_CHORD_PROGRESSION_MAX_BARS = 32;
-export const CUSTOM_CHORD_PROGRESSION_MIN_GRID_POSITIONS = 1;
-export const CUSTOM_CHORD_PROGRESSION_MAX_GRID_POSITIONS = 8;
-export const CUSTOM_CHORD_PROGRESSION_MAX_CHORDS_PER_BAR =
-  CUSTOM_CHORD_PROGRESSION_MAX_GRID_POSITIONS;
+export const DEFAULT_CHORD_PROGRESSION_NAME = "My Progression";
+
+/** How many places each beat has. */
+const placesPerBeat = {
+  beat: 1,
+  "half-beat": 2,
+  "third-beat": 3,
+  "quarter-beat": 4,
+} as const satisfies Record<Exclude<ChordPlacement, "bar">, number>;
+
+/** From the longest to the shortest. */
+export const chordPlacements = [
+  "bar",
+  "beat",
+  "half-beat",
+  "third-beat",
+  "quarter-beat",
+] as const satisfies readonly ChordPlacement[];
+
+/**
+ * Before each bar had a time signature, progressions followed their Session and
+ * were written on a grid. Only these grids said more than 4/4 does.
+ */
+const GRID_METERS: Partial<Record<number, RhythmMeter>> = {
+  3: { beats: 3, beatUnit: 4 },
+  5: { beats: 5, beatUnit: 4 },
+  6: { beats: 6, beatUnit: 8 },
+  7: { beats: 7, beatUnit: 4 },
+};
 
 export const customChordProgressionFlatDegrees = flatChordRootDegrees;
 export const customChordProgressionSharpDegrees = sharpChordRootDegrees;
@@ -33,10 +65,12 @@ export type CustomChordProgressionDraftChord = Pick<
 >;
 
 export interface CustomChordProgressionDraftBar {
-  /** The bar's own time signature. Without one it follows the Session. */
-  meter?: RhythmMeter;
   chords: CustomChordProgressionDraftChord[];
+  meter: RhythmMeter;
+  placement: ChordPlacement;
 }
+
+type BarPlaces = Pick<CustomChordProgressionDraftBar, "meter" | "placement">;
 
 const DURATION_EPSILON = 0.000_001;
 function valuesAreClose(left: number, right: number) {
@@ -50,48 +84,79 @@ function durationFitsGrid(durationInBars: number, positionCount: number) {
   );
 }
 
-export function getCustomProgressionCompatiblePositionCounts(
-  bars: readonly CustomChordProgressionDraftBar[],
+function chordsFitPositions(
+  chords: readonly CustomChordProgressionDraftChord[],
+  positionCount: number,
 ) {
-  return Array.from(
-    {
-      length:
-        CUSTOM_CHORD_PROGRESSION_MAX_GRID_POSITIONS -
-        CUSTOM_CHORD_PROGRESSION_MIN_GRID_POSITIONS +
-        1,
-    },
-    (_, index) => CUSTOM_CHORD_PROGRESSION_MIN_GRID_POSITIONS + index,
-  ).filter((positionCount) =>
-    bars.every((bar) =>
-      bar.chords.every((chord) =>
-        durationFitsGrid(chord.durationInBars, positionCount),
-      ),
-    ),
+  return chords.every(({ durationInBars }) =>
+    durationFitsGrid(durationInBars, positionCount),
   );
 }
 
-/** A bar with its own time signature has one position per beat. */
-export function getCustomProgressionBarPositionCount(
-  bar: CustomChordProgressionDraftBar | undefined,
-  editingGridPositionCount: number,
+/** Eighth-note beats are short enough, so they are never divided. */
+export function meterHasPlacement(
+  { beatUnit }: RhythmMeter,
+  placement: ChordPlacement,
 ) {
-  return bar?.meter?.beats ?? editingGridPositionCount;
+  return beatUnit === 4 || placement === "bar" || placement === "beat";
 }
 
-/** Changes a bar's time signature, moving its chords to the nearest beats. */
+/** The places in each beat, or none when a chord lasts the whole bar. */
+export function getPlacesPerBeat({ meter, placement }: BarPlaces) {
+  if (placement === "bar") return 0;
+  return meterHasPlacement(meter, placement) ? placesPerBeat[placement] : 1;
+}
+
+export function getCustomProgressionBarPositionCount(bar: BarPlaces) {
+  return Math.max(1, bar.meter.beats * getPlacesPerBeat(bar));
+}
+
+function chordsFitPlacement(
+  chords: readonly CustomChordProgressionDraftChord[],
+  places: BarPlaces,
+) {
+  return chordsFitPositions(
+    chords,
+    getCustomProgressionBarPositionCount(places),
+  );
+}
+
+/** The longest places that suit a bar's chords, as beats or parts of them. */
+function findPlacement(
+  chords: readonly CustomChordProgressionDraftChord[],
+  meter: RhythmMeter,
+) {
+  return chordPlacements.find(
+    (placement) =>
+      placement !== "bar" &&
+      meterHasPlacement(meter, placement) &&
+      chordsFitPlacement(chords, { meter, placement }),
+  );
+}
+
+/**
+ * Gives a bar another time signature, or other places for its chords. They
+ * keep their beat where they can. Undefined when there are too many of them.
+ */
 export function setCustomProgressionBarMeter(
   bar: CustomChordProgressionDraftBar,
-  meter: RhythmMeter | undefined,
-  editingGridPositionCount: number,
+  meter: RhythmMeter,
+  placement = bar.placement,
 ): CustomChordProgressionDraftBar | undefined {
-  const positionCount = meter?.beats ?? editingGridPositionCount;
+  const next = { meter, placement };
+  const positionCount = getCustomProgressionBarPositionCount(next);
   const chordCount = bar.chords.length;
   if (chordCount > positionCount) return undefined;
 
+  // Beat 3 of 4/4 is beat 3 of 5/4, but the middle of 4/4 is the middle of 6/8.
+  const positionsPerOldBar =
+    meter.beatUnit === bar.meter.beatUnit
+      ? bar.meter.beats * getPlacesPerBeat(next)
+      : positionCount;
   let elapsed = 0;
   let previous = -1;
   const starts = bar.chords.map((chord, index) => {
-    const nearest = Math.round(elapsed * positionCount);
+    const nearest = Math.round(elapsed * positionsPerOldBar);
     elapsed += chord.durationInBars;
     // Leave every later chord a position of its own.
     previous = Math.min(
@@ -102,7 +167,7 @@ export function setCustomProgressionBarMeter(
   });
 
   return {
-    ...(meter ? { meter } : {}),
+    ...next,
     chords: bar.chords.map((chord, index) => ({
       ...chord,
       durationInBars:
@@ -111,44 +176,104 @@ export function setCustomProgressionBarMeter(
   };
 }
 
-export function createCustomProgressionBarMeters(
-  bars: readonly CustomChordProgressionDraftBar[],
-): SavedChordProgression["barMeters"] {
-  return bars.some(({ meter }) => meter)
-    ? bars.map(({ meter }) => meter ?? null)
-    : undefined;
+/**
+ * Gives a bar the time signature of another, and its places too unless that
+ * would move a chord. Undefined when the bar has too many chords.
+ */
+export function matchCustomProgressionBar(
+  bar: CustomChordProgressionDraftBar,
+  { meter, placement }: BarPlaces,
+): CustomChordProgressionDraftBar | undefined {
+  const next = setCustomProgressionBarMeter(bar, meter);
+
+  return next && chordsFitPlacement(next.chords, { meter, placement })
+    ? { ...next, placement }
+    : next;
 }
 
-function normalizeBarMeters(value: unknown, barCount: number) {
-  if (!Array.isArray(value)) return undefined;
+/** The time signature most of the bars are in. */
+export function getMainBarMeter(barMeters: readonly RhythmMeter[]) {
+  const countBars = (meter: RhythmMeter) =>
+    barMeters.filter((candidate) => barMetersAreEqual(candidate, meter)).length;
 
-  const barMeters = Array.from(
-    { length: barCount },
-    (_, index) => normalizeBarMeter(value[index]) ?? null,
+  return barMeters.reduce(
+    (main, meter) => (countBars(meter) > countBars(main) ? meter : main),
+    barMeters[0] ?? DEFAULT_BAR_METER,
   );
-
-  return barMeters.some(Boolean) ? barMeters : undefined;
 }
 
-export function resolveCustomProgressionEditingGridPositionCount(
-  bars: readonly CustomChordProgressionDraftBar[],
-  value?: unknown,
-) {
-  const compatiblePositionCounts = getCustomProgressionCompatiblePositionCounts(
-    bars.filter(({ meter }) => !meter),
+/** Every time signature used, in the order they appear. */
+export function formatBarMeters(barMeters: readonly RhythmMeter[]) {
+  return [...new Set(barMeters.map(formatBarMeter))].join(", ");
+}
+
+function normalizeChordPlacement(value: unknown) {
+  return chordPlacements.find((placement) => placement === value);
+}
+
+/** Each bar's time signature and places, however the progression was saved. */
+function resolveBarPlaces(
+  progression: ChordProgression,
+  {
+    barMeters,
+    barPlacements,
+    editingGridPositionCount,
+  }: Record<string, unknown>,
+): Pick<SavedChordProgression, "barMeters" | "barPlacements"> {
+  const gridMeter =
+    typeof editingGridPositionCount === "number"
+      ? GRID_METERS[editingGridPositionCount]
+      : undefined;
+
+  const bars = getProgressionBarChords(progression).map(
+    (chords, barIndex): BarPlaces => {
+      const savedMeter = Array.isArray(barMeters)
+        ? normalizeBarMeter(barMeters[barIndex])
+        : undefined;
+      const savedPlacement = Array.isArray(barPlacements)
+        ? normalizeChordPlacement(barPlacements[barIndex])
+        : undefined;
+
+      if (savedMeter) {
+        const placement =
+          savedPlacement &&
+          meterHasPlacement(savedMeter, savedPlacement) &&
+          chordsFitPlacement(chords, {
+            meter: savedMeter,
+            placement: savedPlacement,
+          })
+            ? savedPlacement
+            : findPlacement(chords, savedMeter);
+        if (placement) return { meter: savedMeter, placement };
+      }
+
+      // The time signature whose beats, or largest parts of them, suit best.
+      const meters = [
+        ...(gridMeter ? [gridMeter] : []),
+        DEFAULT_BAR_METER,
+        ...([3, 5, 6, 7] as const).map((beats) => ({
+          beats,
+          beatUnit: 4 as const,
+        })),
+      ];
+      const choices = meters.flatMap((meter) => {
+        const placement = findPlacement(chords, meter);
+        return placement ? [{ meter, placement }] : [];
+      });
+
+      return (
+        choices.find(
+          ({ placement }) => placement === "beat" || placement === "half-beat",
+        ) ??
+        choices[0] ?? { meter: DEFAULT_BAR_METER, placement: "beat" }
+      );
+    },
   );
 
-  if (
-    typeof value === "number" &&
-    Number.isInteger(value) &&
-    compatiblePositionCounts.includes(value)
-  ) {
-    return value;
-  }
-
-  return compatiblePositionCounts.includes(4)
-    ? 4
-    : (compatiblePositionCounts[0] ?? 4);
+  return {
+    barMeters: bars.map(({ meter }) => meter),
+    barPlacements: bars.map(({ placement }) => placement),
+  };
 }
 
 export interface CustomProgressionBarPositionSelection {
@@ -157,19 +282,17 @@ export interface CustomProgressionBarPositionSelection {
   inserted: boolean;
 }
 
+/** Finds the chord that starts at a position, or starts a new one there. */
 export function selectCustomProgressionBarPosition(
   bar: CustomChordProgressionDraftBar,
-  positionCount: number,
   positionIndex: number,
 ): CustomProgressionBarPositionSelection | undefined {
+  const positionCount = getCustomProgressionBarPositionCount(bar);
   if (
-    !Number.isInteger(positionCount) ||
-    positionCount < CUSTOM_CHORD_PROGRESSION_MIN_GRID_POSITIONS ||
-    positionCount > CUSTOM_CHORD_PROGRESSION_MAX_GRID_POSITIONS ||
     !Number.isInteger(positionIndex) ||
     positionIndex < 0 ||
     positionIndex >= positionCount ||
-    !getCustomProgressionCompatiblePositionCounts([bar]).includes(positionCount)
+    !chordsFitPositions(bar.chords, positionCount)
   ) {
     return undefined;
   }
@@ -246,29 +369,37 @@ export function removeCustomProgressionDraftChord(
   };
 }
 
+/** The chords in each bar. One that lasts longer is repeated in every bar. */
+function getProgressionBarChords(
+  progression: ChordProgression,
+): CustomChordProgressionDraftChord[][] {
+  return chordProgression.getTiming(progression).bars.map((bar) =>
+    bar.segments.flatMap((segment) => {
+      const chord = progression.chords[segment.eventIndex];
+
+      return chord
+        ? [
+            {
+              chordCollectionKey: chord.chordCollectionKey,
+              degree: chord.degree,
+              durationInBars: segment.durationInBars,
+            },
+          ]
+        : [];
+    }),
+  );
+}
+
 function progressionHasValidBars(progression: ChordProgression) {
-  const timing = chordProgression.getTiming(progression);
+  if (!chordProgression.getTiming(progression).endsOnBarBoundary) return false;
+  const bars = getProgressionBarChords(progression);
 
   return (
-    timing.endsOnBarBoundary &&
-    timing.bars.length >= 1 &&
-    timing.bars.length <= CUSTOM_CHORD_PROGRESSION_MAX_BARS &&
-    timing.bars.every((bar) => {
-      const draftBar = {
-        chords: bar.segments.flatMap((segment) => {
-          const chord = progression.chords[segment.eventIndex];
-
-          return chord
-            ? [{ ...chord, durationInBars: segment.durationInBars }]
-            : [];
-        }),
-      };
-
-      return (
-        draftBar.chords.length <= CUSTOM_CHORD_PROGRESSION_MAX_CHORDS_PER_BAR &&
-        getCustomProgressionCompatiblePositionCounts([draftBar]).length > 0
-      );
-    })
+    bars.length >= 1 &&
+    bars.length <= CUSTOM_CHORD_PROGRESSION_MAX_BARS &&
+    bars.every((chords) =>
+      barDivisions.some((count) => chordsFitPositions(chords, count)),
+    )
   );
 }
 
@@ -281,7 +412,7 @@ function normalizeCustomChordProgressionChord({
 }
 
 export function createCustomProgressionFromBars(
-  bars: readonly CustomChordProgressionDraftBar[],
+  bars: readonly Pick<CustomChordProgressionDraftBar, "chords">[],
 ): ChordProgression | undefined {
   if (
     bars.length < 1 ||
@@ -289,7 +420,6 @@ export function createCustomProgressionFromBars(
     bars.some(
       (bar) =>
         bar.chords.length < 1 ||
-        bar.chords.length > CUSTOM_CHORD_PROGRESSION_MAX_CHORDS_PER_BAR ||
         !valuesAreClose(
           bar.chords.reduce(
             (duration, chord) => duration + chord.durationInBars,
@@ -307,31 +437,18 @@ export function createCustomProgressionFromBars(
   });
 }
 
-export function createCustomProgressionBars(
-  progression: ChordProgression,
-  barMeters: SavedChordProgression["barMeters"] = [],
-): CustomChordProgressionDraftBar[] | undefined {
-  if (!progressionHasValidBars(progression)) {
-    return undefined;
-  }
-
-  const timing = chordProgression.getTiming(progression);
-
-  return timing.bars.map((bar, barIndex) => ({
-    ...(barMeters[barIndex] ? { meter: barMeters[barIndex] } : {}),
-    chords: bar.segments.flatMap((segment) => {
-      const chord = progression.chords[segment.eventIndex];
-
-      return chord
-        ? [
-            {
-              chordCollectionKey: chord.chordCollectionKey,
-              degree: chord.degree,
-              durationInBars: segment.durationInBars,
-            },
-          ]
-        : [];
-    }),
+export function createCustomProgressionBars({
+  barMeters,
+  barPlacements,
+  progression,
+}: Pick<
+  SavedChordProgression,
+  "barMeters" | "barPlacements" | "progression"
+>): CustomChordProgressionDraftBar[] {
+  return getProgressionBarChords(progression).map((chords, barIndex) => ({
+    chords,
+    meter: barMeters[barIndex] ?? DEFAULT_BAR_METER,
+    placement: barPlacements[barIndex] ?? "beat",
   }));
 }
 
@@ -393,18 +510,8 @@ export function normalizeSavedChordProgression(
     return undefined;
   }
 
-  const barMeters = normalizeBarMeters(
-    value.barMeters,
-    chordProgression.getTiming(progression).bars.length,
-  );
-  const bars = createCustomProgressionBars(progression, barMeters);
-
   return {
-    ...(barMeters ? { barMeters } : {}),
-    editingGridPositionCount: resolveCustomProgressionEditingGridPositionCount(
-      bars ?? [],
-      value.editingGridPositionCount,
-    ),
+    ...resolveBarPlaces(progression, value),
     id,
     name: definitionResult.value.name,
     progression,
@@ -460,18 +567,8 @@ export function normalizeSavedChordProgressionInput(
     return undefined;
   }
 
-  const barMeters = normalizeBarMeters(
-    value.barMeters,
-    chordProgression.getTiming(progression).bars.length,
-  );
-  const bars = createCustomProgressionBars(progression, barMeters);
-
   return {
-    ...(barMeters ? { barMeters } : {}),
-    editingGridPositionCount: resolveCustomProgressionEditingGridPositionCount(
-      bars ?? [],
-      value.editingGridPositionCount,
-    ),
+    ...resolveBarPlaces(progression, { ...value }),
     name: definitionResult.value.name,
     progression,
   };

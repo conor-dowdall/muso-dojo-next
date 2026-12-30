@@ -1,6 +1,22 @@
 import { RHYTHM_MAX_BEATS } from "@/data/rhythmPresets";
 
-export const PART_DURATION_CHART_BAR_UNITS = 420;
+/** Every division below goes into this evenly, so a bar's chords fill it. */
+export const PART_DURATION_CHART_BAR_UNITS = 10_080;
+
+/** Chords can start on beats, or on halves, thirds or quarters of them. */
+const MAX_PLACES_PER_BEAT = 4;
+
+/** Every number of equal places that a bar's chords can start on. */
+export const barDivisions: readonly number[] = [
+  ...new Set(
+    Array.from({ length: RHYTHM_MAX_BEATS }, (_, beatIndex) =>
+      Array.from(
+        { length: MAX_PLACES_PER_BEAT },
+        (_, placeIndex) => (beatIndex + 1) * (placeIndex + 1),
+      ),
+    ).flat(),
+  ),
+].toSorted((left, right) => left - right);
 
 const DURATION_EPSILON = 0.000_001;
 const DURATION_PRECISION = 1_000_000;
@@ -13,18 +29,16 @@ function isDefaultBarDuration(value: number) {
   return Math.abs(value - 1) <= DURATION_EPSILON;
 }
 
-/** Bars divide into at most eight, so any other length was not authored here. */
-function isSimpleBarFraction(value: number) {
-  return Array.from({ length: RHYTHM_MAX_BEATS }, (_, index) => index + 1).some(
-    (denominator) => {
-      const numerator = Math.round(value * denominator);
+/** A share of a bar that is not on one of its places was not authored here. */
+function isBarFraction(value: number) {
+  return barDivisions.some((denominator) => {
+    const numerator = Math.round(value * denominator);
 
-      return (
-        numerator > 0 &&
-        Math.abs(value - numerator / denominator) <= DURATION_EPSILON
-      );
-    },
-  );
+    return (
+      numerator > 0 &&
+      Math.abs(value - numerator / denominator) <= DURATION_EPSILON
+    );
+  });
 }
 
 export function getPartDurationChartUnits(durationInBars: number | undefined) {
@@ -52,10 +66,7 @@ export function normalizePartDurationInBars(value: unknown) {
 
   const durationInBars = roundDuration(value);
 
-  if (
-    isDefaultBarDuration(durationInBars) ||
-    !isSimpleBarFraction(durationInBars)
-  ) {
+  if (isDefaultBarDuration(durationInBars) || !isBarFraction(durationInBars)) {
     return undefined;
   }
 

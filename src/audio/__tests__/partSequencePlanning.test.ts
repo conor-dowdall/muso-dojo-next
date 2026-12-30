@@ -293,6 +293,7 @@ describe("createPartSequencePlaybackPlan", () => {
         audioPresetId: "piano",
         enabled: true,
         octaveOffset: 1,
+        pattern: "every-beat",
       },
       rhythm: {
         mode: "custom",
@@ -343,6 +344,7 @@ describe("createPartSequencePlaybackPlan", () => {
         audioPresetId: "plucked-string",
         enabled: false,
         octaveOffset: 0,
+        pattern: "every-beat",
       },
       rhythm: { mode: "off", selection: DEFAULT_RHYTHM_SELECTION },
     };
@@ -375,7 +377,12 @@ describe("createPartSequencePlaybackPlan", () => {
     session.backingBand = {
       countInBars: 2,
       meter: { beats: 3, beatUnit: 4 },
-      looper: { audioPresetId: "piano", enabled: false, octaveOffset: 0 },
+      looper: {
+        audioPresetId: "piano",
+        enabled: false,
+        octaveOffset: 0,
+        pattern: "every-beat",
+      },
       rhythm: { mode: "off", selection: DEFAULT_RHYTHM_SELECTION },
     };
     const request = createSessionPlaybackRequestFromPart(session, "second")!;

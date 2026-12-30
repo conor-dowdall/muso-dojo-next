@@ -358,6 +358,21 @@ export function createPartActions(
         ),
       );
     },
+    setPartBackingNotesPattern: (sessionId, partId, pattern) => {
+      const part = findPartById(get().sessions[sessionId], partId);
+      if (!part || part.backingNotesPattern === pattern) return;
+
+      set((state) =>
+        updateSessionById(state, sessionId, (session) =>
+          updatePartById(session, partId, (current) => {
+            const { backingNotesPattern: _replaced, ...following } = current;
+            return pattern
+              ? { ...following, backingNotesPattern: pattern }
+              : following;
+          }),
+        ),
+      );
+    },
     setPartBandSource: (sessionId, partId, role, source) => {
       const part = findPartById(get().sessions[sessionId], partId);
 

@@ -13,6 +13,7 @@ const backingBand = {
     audioPresetId: "acoustic-bass",
     enabled: true,
     octaveOffset: -1,
+    pattern: "every-beat",
   },
   rhythm: {
     mode: "automatic",

@@ -10,6 +10,9 @@ const musoDojoNoteColors = {
   preset: "musoDojo",
 } as const;
 
+const threeFour = { beats: 3, beatUnit: 4 } as const;
+const fourFour = { beats: 4, beatUnit: 4 } as const;
+
 describe("dojo settings app store actions", () => {
   it("creates, edits, and deletes custom progressions without changing sessions", () => {
     const store = createTestStore();
@@ -24,7 +27,8 @@ describe("dojo settings app store actions", () => {
       ],
     } as const;
     const progressionId = store.getState().addCustomChordProgression({
-      editingGridPositionCount: 6,
+      barMeters: [threeFour],
+      barPlacements: ["beat"],
       name: "My Changes",
       progression,
     });
@@ -32,7 +36,8 @@ describe("dojo settings app store actions", () => {
     expect(progressionId).toMatch(/^progression-/);
     expect(store.getState().dojoSettings.customChordProgressions).toEqual([
       {
-        editingGridPositionCount: 6,
+        barMeters: [threeFour],
+        barPlacements: ["beat"],
         id: progressionId,
         name: "My Changes",
         progression,
@@ -41,7 +46,8 @@ describe("dojo settings app store actions", () => {
 
     expect(
       store.getState().updateCustomChordProgression(progressionId ?? "", {
-        editingGridPositionCount: 7,
+        barMeters: [fourFour],
+        barPlacements: ["beat"],
         name: "My Turnaround",
         progression,
       }),
@@ -50,7 +56,8 @@ describe("dojo settings app store actions", () => {
     expect(
       store.getState().dojoSettings.customChordProgressions?.[0],
     ).toMatchObject({
-      editingGridPositionCount: 7,
+      barMeters: [fourFour],
+      barPlacements: ["beat"],
       name: "My Turnaround",
     });
     expect(store.getState().sessions[sessionId]).toBe(existingSession);
@@ -88,12 +95,16 @@ describe("dojo settings app store actions", () => {
 
     expect(
       store.getState().addCustomChordProgression({
+        barMeters: [fourFour],
+        barPlacements: ["beat"],
         name: "My Changes",
         progression,
       }),
     ).toBeDefined();
     expect(
       store.getState().addCustomChordProgression({
+        barMeters: [fourFour],
+        barPlacements: ["beat"],
         name: " my changes ",
         progression,
       }),
@@ -101,6 +112,8 @@ describe("dojo settings app store actions", () => {
 
     expect(
       store.getState().updateCustomChordProgression("missing", {
+        barMeters: [fourFour],
+        barPlacements: ["beat"],
         name: "Other Changes",
         progression,
       }),
@@ -110,7 +123,8 @@ describe("dojo settings app store actions", () => {
   it("duplicates custom progressions with unique names and independent data", () => {
     const store = createTestStore();
     const progressionId = store.getState().addCustomChordProgression({
-      editingGridPositionCount: 6,
+      barMeters: [threeFour],
+      barPlacements: ["beat"],
       name: "My Changes",
       progression: {
         chords: [
@@ -139,11 +153,11 @@ describe("dojo settings app store actions", () => {
       "My Changes Copy",
       "My Changes Copy 2",
     ]);
-    expect(
-      progressions.map(
-        ({ editingGridPositionCount }) => editingGridPositionCount,
-      ),
-    ).toEqual([6, 6, 6]);
+    expect(progressions.map(({ barMeters }) => barMeters)).toEqual([
+      [threeFour],
+      [threeFour],
+      [threeFour],
+    ]);
     expect(progressions[1]?.progression).toEqual(progressions[0]?.progression);
     expect(progressions[1]?.progression).not.toBe(progressions[0]?.progression);
   });

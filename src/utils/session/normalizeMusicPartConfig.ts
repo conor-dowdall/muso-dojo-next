@@ -5,6 +5,7 @@ import {
   type PartModuleConfig,
 } from "@/types/session";
 import { normalizePartDurationInBars } from "@/utils/music-part/partDuration";
+import { normalizeBackingNotesPattern } from "@/utils/music-part/backingNotesPattern";
 import { normalizeBarMeter } from "@/utils/rhythm/barMeter";
 import { normalizePartBandConfig } from "@/utils/music-part/partBand";
 import { normalizePartModuleConfig } from "@/utils/session/normalizePartModuleConfig";
@@ -103,6 +104,9 @@ export function normalizeMusicPartConfig(
   const showHeader = normalizeOptionalBoolean(value.showHeader, true);
   const durationInBars = normalizePartDurationInBars(value.durationInBars);
   const barMeter = normalizeBarMeter(value.barMeter);
+  const backingNotesPattern = normalizeBackingNotesPattern(
+    value.backingNotesPattern,
+  );
   const automaticRhythmValue = isRecord(value.automaticRhythm)
     ? value.automaticRhythm
     : undefined;
@@ -124,6 +128,7 @@ export function normalizeMusicPartConfig(
     noteCollectionKey: normalizeNoteCollectionKey(value.noteCollectionKey),
     ...(authoredProgression ? { authoredProgression } : {}),
     band,
+    ...(backingNotesPattern ? { backingNotesPattern } : {}),
     automaticRhythm,
     ...(barMeter ? { barMeter } : {}),
     ...(durationInBars !== undefined ? { durationInBars } : {}),

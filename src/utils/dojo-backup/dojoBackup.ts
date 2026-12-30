@@ -132,7 +132,7 @@ function hasArrangementStructure(value: unknown) {
       (section) =>
         typeof section.id === "string" &&
         hasMusicPartArrayStructure(section.parts) &&
-        isRecord(section.source),
+        (isRecord(section.source) || typeof section.name === "string"),
     ) &&
     value.entries.every(
       (entry) =>

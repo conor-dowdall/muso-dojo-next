@@ -117,3 +117,75 @@ test("sets the key, time signature and rhythm for the song, then for one Section
     );
   });
 });
+
+test("chooses when Backing Notes play, for the song and for one Section", async ({
+  page,
+}) => {
+  await seedDojoWorkspace(page, createSongSnapshot());
+  await page.goto("/dojo");
+  const dialog = page.getByRole("dialog");
+  const secondTile = page.getByRole("button", { name: /^Section 2, / });
+
+  await page.getByRole("button", { name: /^Settings for Arrangement/ }).click();
+  await dialog
+    .getByRole("button", { name: "Backing Notes. Current: Every Beat" })
+    .click();
+  await dialog.getByRole("button", { name: /^Strong Beats/ }).click();
+  await page.keyboard.press("Escape");
+
+  await secondTile.click();
+  await page.getByRole("button", { name: /^Settings for Section 2/ }).click();
+  await dialog
+    .getByRole("button", {
+      name: "Backing Notes. Current: Strong Beats. Follows Arrangement",
+    })
+    .click();
+  await dialog.getByRole("button", { name: /^Once per Chord/ }).click();
+  await page.keyboard.press("Escape");
+
+  await expect(secondTile).toHaveText("2Backing NotesBrowser Session");
+  await expectWorkspacePersisted(page, (snapshot) => {
+    const song = snapshot.arrangements[arrangementId]!;
+    return (
+      song.backingNotesPattern === "strong-beats" &&
+      song.entries[0]!.backingNotesPatternOverride === undefined &&
+      song.entries[1]!.backingNotesPatternOverride === "once-per-chord"
+    );
+  });
+});
+
+test("chooses when Backing Notes play in a Session and in one Part", async ({
+  page,
+}) => {
+  await seedDojoWorkspace(page, createKeyboardWorkspaceSnapshot());
+  await page.goto("/dojo");
+  const dialog = page.getByRole("dialog");
+
+  await page
+    .getByRole("button", { name: /^Playback options for Session/ })
+    .click();
+  await dialog
+    .getByRole("button", { name: /^Backing Notes\. Current: Every Beat/ })
+    .click();
+  await dialog.getByRole("button", { name: "Backing Notes settings" }).click();
+  await dialog.getByRole("button", { name: /^Pattern\. Current/ }).click();
+  await dialog.getByRole("button", { name: /^Strong Beats/ }).click();
+  await page.keyboard.press("Escape");
+
+  await page
+    .getByRole("button", { name: /^Playback options for Part/ })
+    .click();
+  await dialog
+    .getByRole("button", {
+      name: "Backing Notes Pattern. Current: Strong Beats. Set by Session",
+    })
+    .click();
+  await dialog.getByRole("button", { name: /^Once per Chord/ }).click();
+  await expectWorkspacePersisted(page, (snapshot) => {
+    const session = snapshot.sessions["e2e-session"]!;
+    return (
+      session.backingBand!.looper.pattern === "strong-beats" &&
+      session.parts[0]!.backingNotesPattern === "once-per-chord"
+    );
+  });
+});

@@ -27,6 +27,10 @@ import {
   normalizeBandRhythm,
   normalizeSessionBackingBandConfig,
 } from "@/utils/session/sessionBackingBand";
+import {
+  DEFAULT_BACKING_NOTES_PATTERN,
+  normalizeBackingNotesPattern,
+} from "@/utils/music-part/backingNotesPattern";
 import { FALLBACK_LAST_MODIFIED } from "@/utils/session/sessionDefaults";
 import { DEFAULT_ARRANGEMENT_NAME } from "@/stores/app-store/entityIds";
 import {
@@ -61,6 +65,8 @@ type SectionWithoutKey = Omit<ArrangementSectionConfig, "key"> &
 function normalizeSection(value: unknown, index: number): SectionWithoutKey {
   const input = convertDrumLengths(isRecord(value) ? value : {});
   const source = isRecord(input.source) ? input.source : {};
+  // Sections have always named a Session, so only one made in a song has a name.
+  const name = isRecord(input.source) ? undefined : normalizeString(input.name);
   const parts = Array.isArray(input.parts)
     ? input.parts
         .map((part, partIndex) => normalizeMusicPartConfig(part, partIndex))
@@ -70,14 +76,22 @@ function normalizeSection(value: unknown, index: number): SectionWithoutKey {
 
   return {
     id: normalizeId(input.id, `section-${index + 1}`),
-    source: {
-      sessionId: normalizeString(source.sessionId) ?? "unavailable-session",
-      sessionName: normalizeString(source.sessionName) ?? "Unavailable Session",
-      sessionLastModified:
-        normalizeString(source.sessionLastModified) ?? FALLBACK_LAST_MODIFIED,
-      sessionTempoBpm: clampInteger(source.sessionTempoBpm, 80, 30, 300),
-      capturedAt: normalizeString(source.capturedAt) ?? FALLBACK_LAST_MODIFIED,
-    },
+    ...(name
+      ? { name }
+      : {
+          source: {
+            sessionId:
+              normalizeString(source.sessionId) ?? "unavailable-session",
+            sessionName:
+              normalizeString(source.sessionName) ?? "Unavailable Session",
+            sessionLastModified:
+              normalizeString(source.sessionLastModified) ??
+              FALLBACK_LAST_MODIFIED,
+            sessionTempoBpm: clampInteger(source.sessionTempoBpm, 80, 30, 300),
+            capturedAt:
+              normalizeString(source.capturedAt) ?? FALLBACK_LAST_MODIFIED,
+          },
+        }),
     backingBand: normalizeSessionBackingBandConfig(input.backingBand),
     ...(key ? { key } : {}),
     parts,
@@ -108,6 +122,9 @@ function normalizeEntry(value: unknown, index: number): ArrangementEntryConfig {
   const tempoOverrideBpm = input.tempoOverrideBpm;
   const keyOverride = normalizeOptionalRootNote(input.keyOverride);
   const meterOverride = normalizeBarMeter(input.meterOverride);
+  const backingNotesPatternOverride = normalizeBackingNotesPattern(
+    input.backingNotesPatternOverride,
+  );
   return {
     id: normalizeId(input.id, `entry-${index + 1}`),
     sectionId: normalizeString(input.sectionId) ?? "",
@@ -117,6 +134,7 @@ function normalizeEntry(value: unknown, index: number): ArrangementEntryConfig {
       MIN_ARRANGEMENT_ENTRY_PLAY_COUNT,
       MAX_ARRANGEMENT_ENTRY_PLAY_COUNT,
     ),
+    ...(backingNotesPatternOverride ? { backingNotesPatternOverride } : {}),
     ...(keyOverride ? { keyOverride } : {}),
     ...(meterOverride ? { meterOverride } : {}),
     ...(isRecord(input.rhythmOverride)
@@ -145,7 +163,13 @@ function adoptSongPlayback(
   if (!first) return { entries: [], song: DEFAULT_SONG_PLAYBACK };
 
   const { meter, rhythm } = first.backingBand;
-  const song = { key: getOpeningKey(first.parts), meter, rhythm };
+  const song = {
+    // These songs were made before Backing Notes had any other pattern.
+    backingNotesPattern: DEFAULT_BACKING_NOTES_PATTERN,
+    key: getOpeningKey(first.parts),
+    meter,
+    rhythm,
+  };
 
   return {
     entries: entries.map((entry) => {
@@ -187,6 +211,9 @@ export function normalizeArrangementConfig(
     ? {
         entries: savedEntries,
         song: {
+          backingNotesPattern:
+            normalizeBackingNotesPattern(input.backingNotesPattern) ??
+            DEFAULT_BACKING_NOTES_PATTERN,
           key: savedKey,
           meter: normalizeBarMeter(input.meter) ?? DEFAULT_BAR_METER,
           rhythm: normalizeBandRhythm(input.rhythm),

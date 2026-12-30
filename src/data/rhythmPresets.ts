@@ -630,9 +630,10 @@ export function isRhythmGroupingValidForBeats(
   return getRhythmGroupingOptions(beats).includes(grouping);
 }
 
-function getRhythmBeatGroups(
+/** The groups of beats that a bar is felt in, such as 4+3 for seven. */
+export function getRhythmBeatGroups(
   beats: number,
-  grouping: RhythmGrouping,
+  grouping: RhythmGrouping = "auto",
 ): readonly number[] {
   if (grouping !== "auto" && isRhythmGroupingValidForBeats(beats, grouping)) {
     return rhythmBeatGroupsByGrouping[grouping];

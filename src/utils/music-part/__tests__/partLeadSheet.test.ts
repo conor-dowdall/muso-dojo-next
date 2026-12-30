@@ -1,3 +1,4 @@
+import { PART_DURATION_CHART_BAR_UNITS } from "@/utils/music-part/partDuration";
 import { describe, expect, it } from "vitest";
 import { getPartLeadSheetSummary } from "@/utils/music-part/partLeadSheet";
 import {
@@ -76,7 +77,7 @@ describe("getPartLeadSheetSummary", () => {
     );
 
     expect(summary).toMatchObject({
-      chartSpanUnits: 210,
+      chartSpanUnits: PART_DURATION_CHART_BAR_UNITS / 2,
       identityLabel: "C",
       isPartialBar: true,
       meterLabel: "4/4",
@@ -86,7 +87,7 @@ describe("getPartLeadSheetSummary", () => {
 
   it("uses a full chart span for ordinary Parts", () => {
     expect(getPartLeadSheetSummary(createPart())).toMatchObject({
-      chartSpanUnits: 420,
+      chartSpanUnits: PART_DURATION_CHART_BAR_UNITS,
       isPartialBar: false,
     });
   });

@@ -21,13 +21,14 @@ import {
 } from "@/components/session/backingBandSummaries";
 import { getAutomaticRhythmSelection } from "@/utils/rhythm/automaticRhythm";
 import { type PartBandRole, type PartBandSourceConfig } from "@/types/session";
+import { PartBackingNotesPatternItem } from "./PartBackingNotesPatternItem";
 import { PartLengthDisclosureItem } from "./PartLengthDisclosureItem";
 import {
   type MusicPartContextValue,
   useOptionalMusicPart,
 } from "./MusicPartContext";
 
-type PlaybackChoice = "backingNotes" | "length" | "rhythm";
+type PlaybackChoice = "backingNotes" | "length" | "pattern" | "rhythm";
 
 export type PartPlaybackDialogModel = Pick<
   MusicPartContextValue,
@@ -144,6 +145,16 @@ function ResolvedPartPlaybackDialog({
             onChoose={chooseSource}
             onToggle={() => toggleChoice("backingNotes")}
           />
+          {part.sessionId ? (
+            <PartBackingNotesPatternItem
+              isOpen={isChoiceOpen("pattern")}
+              partId={part.partId}
+              sessionBackingBand={part.sessionBackingBand}
+              sessionId={part.sessionId}
+              source={part.band.backingNotes}
+              onToggle={() => toggleChoice("pattern")}
+            />
+          ) : null}
           <BandSourceDisclosure
             icon={<Drum />}
             isOpen={isChoiceOpen("rhythm")}

@@ -1,0 +1,24 @@
+.degrees {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.degree {
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+.degree[data-option-presentation="tile"][data-option-density] {
+  --button-control-size: var(--control-size-lg);
+  --button-label-gap: var(--space-0_5);
+  --button-padding-block: 0;
+  --button-padding-inline: 0;
+}
+
+@container (width >= 30rem) {
+  .degrees {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}

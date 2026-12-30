@@ -19,14 +19,16 @@ function getSourceSessionStatusCounts(
   const unavailableSessionIds = new Set<string>();
 
   arrangement.sections.forEach((section) => {
-    const session = sessions[section.source.sessionId];
+    if (!section.source) return;
+    const { sessionId } = section.source;
+    const session = sessions[sessionId];
     if (!session) {
-      unavailableSessionIds.add(section.source.sessionId);
+      unavailableSessionIds.add(sessionId);
       return;
     }
 
     if (getArrangementSectionSourceStatus(section, session) !== "current") {
-      changedSessionIds.add(section.source.sessionId);
+      changedSessionIds.add(sessionId);
     }
   });
 
@@ -42,7 +44,7 @@ export function countArrangementsUsingSession(
 ) {
   return arrangements.filter((arrangement) =>
     arrangement.sections.some(
-      (section) => section.source.sessionId === sessionId,
+      (section) => section.source?.sessionId === sessionId,
     ),
   ).length;
 }

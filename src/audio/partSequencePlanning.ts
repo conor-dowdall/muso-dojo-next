@@ -7,6 +7,7 @@ import {
   resolvePartBackingBand,
   type ResolvedPartBackingBand,
 } from "@/utils/music-part/resolvePartBackingBand";
+import { getBackingNoteOffsets } from "@/utils/music-part/backingNotesPattern";
 import { createSessionBarPlan } from "@/utils/music-part/sessionBarPlan";
 import {
   createRhythmPattern,
@@ -25,7 +26,10 @@ import {
   createExercisePlaybackRequest,
   getExercisePlaybackCycleDurationBeats,
 } from "./exercisePlaybackRequest";
-import { type ExercisePlaybackRequest } from "./exercisePlaybackCoordinator";
+import {
+  type ExercisePlaybackEvent,
+  type ExercisePlaybackRequest,
+} from "./exercisePlaybackCoordinator";
 import { type RhythmPlaybackRequest } from "./rhythmPlaybackCoordinator";
 import { type BeatTransportCountIn } from "./beatTransportCoordinator";
 import { type EndingPlaybackRequest } from "./endingPlaybackCoordinator";
@@ -131,20 +135,41 @@ export interface PartSequenceStartOptions {
   countIn: BeatTransportCountIn;
 }
 
+/** Holds each of the chord's notes in turn until the next one is due. */
+function createPatternEvents(
+  offsets: readonly number[],
+  steps: Parameters<typeof createExercisePlaybackRequest>[0]["steps"],
+  durationBeats: number,
+): ExercisePlaybackEvent[] {
+  return offsets.flatMap((offsetBeats, index) => {
+    const stepIndex = index % steps.length;
+    return (steps[stepIndex]?.notes ?? []).map(({ midi }) => ({
+      durationBeats: (offsets[index + 1] ?? durationBeats) - offsetBeats,
+      midi,
+      offsetBeats,
+      stepIndex,
+    }));
+  });
+}
+
 function createExerciseRequest({
   automaticLooper,
   module,
   part,
   resolvedBand,
+  startInBar,
   tempoBpm,
 }: {
   automaticLooper?: SessionBackingBandConfig["looper"];
   module: ExerciseLooperPartModuleConfig | undefined;
   part: MusicPartConfig;
   resolvedBand: ResolvedPartBackingBand;
+  startInBar: number;
   tempoBpm: number;
 }) {
-  const { beatLength, durationBeats, lengthLeader } = resolvedBand;
+  const { barRhythm, beatLength, durationBeats, lengthLeader } = resolvedBand;
+  const pattern =
+    automaticLooper && (part.backingNotesPattern ?? automaticLooper.pattern);
   const { sequence } = createPlayableExercise({
     end: module?.end,
     noteCollectionKey: part.noteCollectionKey,
@@ -153,7 +178,7 @@ function createExerciseRequest({
     rootNote: part.rootNote,
     start: module?.start,
   });
-  const request = createExercisePlaybackRequest({
+  const beatRequest = createExercisePlaybackRequest({
     audioPresetId: module?.audioPresetId ?? automaticLooper?.audioPresetId,
     beatLength,
     countInBeats: 0,
@@ -165,6 +190,21 @@ function createExerciseRequest({
     subdivision: module?.subdivision ?? DEFAULT_EXERCISE_SUBDIVISION,
     tempoBpm,
   });
+  const request =
+    !pattern || pattern === "every-beat"
+      ? beatRequest
+      : {
+          ...beatRequest,
+          events: createPatternEvents(
+            getBackingNoteOffsets(pattern, {
+              barRhythm,
+              durationBeats,
+              startInBar,
+            }),
+            sequence.steps,
+            durationBeats,
+          ),
+        };
 
   return getExercisePlaybackCycleDurationBeats(request.events) > 0
     ? request
@@ -175,6 +215,7 @@ function createExerciseRequestsForPart(
   part: MusicPartConfig,
   tempoBpm: number,
   resolvedBand: ResolvedPartBackingBand,
+  startInBar: number,
 ) {
   if (!resolvedBand.backingNotes.enabled) {
     return [];
@@ -186,6 +227,7 @@ function createExerciseRequestsForPart(
     module,
     part,
     resolvedBand,
+    startInBar,
     tempoBpm,
   });
 
@@ -383,8 +425,19 @@ export function createPartSequencePlaybackPlan(
   >();
   const authoredResolvedBands = new Map<string, ResolvedPartBackingBand>();
 
+  const barPlan = createSessionBarPlan(session.parts, backingBand);
+  const barStarts = new Map(
+    barPlan.layout === "authored"
+      ? barPlan.entries.flatMap(({ segments }) =>
+          segments.map(
+            ({ part, timelineEntry: { barNumber, startInBars } }) =>
+              [part.id, startInBars - (barNumber - 1)] as const,
+          ),
+        )
+      : [],
+  );
+
   if (mode === "session" || mode === "session-from-part") {
-    const barPlan = createSessionBarPlan(session.parts, backingBand);
     if (barPlan.layout === "authored") {
       let activeRun:
         { request: RhythmPlaybackRequest; rhythm: FittedRhythm } | undefined;
@@ -457,6 +510,7 @@ export function createPartSequencePlaybackPlan(
       part,
       tempoBpm,
       resolvedBand,
+      barStarts.get(part.id) ?? 0,
     );
     const continuousBarRhythm = continuousBarRhythms.get(part.id);
     const rhythmRequests = continuousBarRhythm

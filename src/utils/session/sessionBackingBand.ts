@@ -18,6 +18,10 @@ import {
   type BandRhythmConfig,
   type SessionBackingBandConfig,
 } from "@/types/session";
+import {
+  DEFAULT_BACKING_NOTES_PATTERN,
+  normalizeBackingNotesPattern,
+} from "@/utils/music-part/backingNotesPattern";
 import { isRecord } from "./normalizationPrimitives";
 
 export const DEFAULT_SESSION_BACKING_BAND_COUNT_IN_BARS = 1;
@@ -36,6 +40,7 @@ export function createDefaultSessionBackingBandConfig(): SessionBackingBandConfi
       audioPresetId: DEFAULT_SESSION_BACKING_BAND_AUDIO_PRESET_ID,
       enabled: true,
       octaveOffset: DEFAULT_EXERCISE_OCTAVE_OFFSET,
+      pattern: DEFAULT_BACKING_NOTES_PATTERN,
     },
     meter: DEFAULT_BAR_METER,
     rhythm: DEFAULT_BAND_RHYTHM,
@@ -102,6 +107,8 @@ export function normalizeSessionBackingBandConfig(
           ? looper.enabled
           : defaults.looper.enabled,
       octaveOffset,
+      pattern:
+        normalizeBackingNotesPattern(looper.pattern) ?? defaults.looper.pattern,
     },
     meter: normalizeBarMeter(input.meter) ?? defaults.meter,
     rhythm: normalizeBandRhythm(input.rhythm),

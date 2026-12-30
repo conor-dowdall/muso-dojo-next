@@ -10,14 +10,19 @@ import {
 import { type MusicPartConfig } from "@/types/session";
 import { transposeNote } from "@/utils/music-theory/transposeNote";
 import { normalizeOptionalRootNote } from "@/utils/session/normalizationPrimitives";
+import { DEFAULT_BACKING_NOTES_PATTERN } from "@/utils/music-part/backingNotesPattern";
 import { DEFAULT_BAR_METER } from "@/utils/rhythm/barMeter";
 import { DEFAULT_BAND_RHYTHM } from "@/utils/session/sessionBackingBand";
 import { DEFAULT_PART_ROOT_NOTE } from "@/utils/session/sessionDefaults";
 
-export type SongPlayback = Pick<ArrangementConfig, "key" | "meter" | "rhythm">;
+export type SongPlayback = Pick<
+  ArrangementConfig,
+  "backingNotesPattern" | "key" | "meter" | "rhythm"
+>;
 
 /** Until the first Section brings its own. */
 export const DEFAULT_SONG_PLAYBACK: SongPlayback = {
+  backingNotesPattern: DEFAULT_BACKING_NOTES_PATTERN,
   key: DEFAULT_PART_ROOT_NOTE,
   meter: DEFAULT_BAR_METER,
   rhythm: DEFAULT_BAND_RHYTHM,
@@ -113,10 +118,12 @@ export function transposeKey(
 
 /** What a Section plays with: its own choices over the song's. */
 export function getArrangementEntryPlayback(
-  arrangement: Pick<ArrangementConfig, "key" | "meter" | "rhythm" | "tempoBpm">,
+  arrangement: SongPlayback & Pick<ArrangementConfig, "tempoBpm">,
   entry: ArrangementEntryConfig,
 ) {
   return {
+    backingNotesPattern:
+      entry.backingNotesPatternOverride ?? arrangement.backingNotesPattern,
     key: entry.keyOverride ?? arrangement.key,
     meter: entry.meterOverride ?? arrangement.meter,
     rhythm: entry.rhythmOverride ?? arrangement.rhythm,
@@ -124,7 +131,7 @@ export function getArrangementEntryPlayback(
   };
 }
 
-/** A Section as it is charted and played, in its key, time and rhythm. */
+/** A Section as it is charted and played, with its own choices or the song's. */
 export function resolveArrangementEntrySection(
   arrangement: ArrangementConfig,
   entry: ArrangementEntryConfig,
@@ -132,13 +139,17 @@ export function resolveArrangementEntrySection(
   const section = arrangement.sections.find(({ id }) => id === entry.sectionId);
   if (!section) return undefined;
 
-  const { key, meter, rhythm } = getArrangementEntryPlayback(
-    arrangement,
-    entry,
-  );
+  const { backingNotesPattern, key, meter, rhythm } =
+    getArrangementEntryPlayback(arrangement, entry);
+  const { backingBand } = section;
   return {
     ...section,
-    backingBand: { ...section.backingBand, meter, rhythm },
+    backingBand: {
+      ...backingBand,
+      looper: { ...backingBand.looper, pattern: backingNotesPattern },
+      meter,
+      rhythm,
+    },
     key,
     parts:
       key === section.key

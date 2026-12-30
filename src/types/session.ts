@@ -39,6 +39,7 @@ import {
   type RhythmSelection,
 } from "@/utils/rhythm/rhythmConfig";
 import { type SessionWorkspaceViewMode } from "@/types/session-view";
+import { type BackingNotesPattern } from "@/utils/music-part/backingNotesPattern";
 import {
   type ActiveWorkspaceRef,
   type ArrangementConfig,
@@ -91,6 +92,7 @@ export interface SessionBackingBandConfig {
     audioPresetId: AudioPresetId;
     enabled: boolean;
     octaveOffset: number;
+    pattern: BackingNotesPattern;
   };
   /** How long a bar is, unless a bar has its own time signature. */
   meter: RhythmMeter;
@@ -283,6 +285,11 @@ export interface MusicPartConfig {
   authoredProgression?: AuthoredChordProgressionConfig;
   /** Explicit source selection for each Practice Band role. */
   band?: PartBandConfig;
+  /**
+   * When the band's Backing Notes play in this Part. Without one, it is the same
+   * as the Session.
+   */
+  backingNotesPattern?: BackingNotesPattern;
   /** Fallback feel used when no Rhythm module owns the band. */
   automaticRhythm?: AutomaticRhythmConfig;
   /**

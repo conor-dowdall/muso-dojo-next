@@ -40,6 +40,8 @@ function createReplacementSnapshot() {
     appTheme: "purple",
     customChordProgressions: [
       {
+        barMeters: [{ beats: 4, beatUnit: 4 }],
+        barPlacements: ["beat"],
         id: "progression-1",
         name: "Restored Progression",
         progression: {
