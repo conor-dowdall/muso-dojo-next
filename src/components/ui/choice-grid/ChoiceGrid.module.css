@@ -1,5 +1,6 @@
 .tokenGrid,
-.cardGrid {
+.cardGrid,
+.columnGrid {
   display: grid;
   min-inline-size: 0;
   gap: var(--dialog-menu-row-gap, var(--space-2));
@@ -7,6 +8,10 @@
 
 .tokenGrid {
   justify-content: center;
+}
+
+.columnGrid {
+  grid-template-columns: repeat(var(--choice-columns), minmax(0, 1fr));
 }
 
 .numericTokenGrid {
@@ -17,6 +22,35 @@
   --option-button-tile-size: var(--control-size-lg);
 
   white-space: nowrap;
+}
+
+/* For short names, such as notes, in columns a phone makes narrow. */
+.narrowTokenChoice[data-option-presentation="tile"][data-option-density] {
+  --button-padding-inline: 0;
+}
+
+/* For names too long for a narrow tile, in two lines without growing it. */
+.wrappingTokenChoice {
+  overflow-wrap: normal;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.wrappingTokenChoice[data-option-presentation="tile"][data-option-density] {
+  --button-padding-block: 0;
+  --button-padding-inline: var(--space-px);
+}
+
+@media (width < 36rem) {
+  .wrappingTokenChoice * {
+    font-size: var(--text-sm);
+  }
+}
+
+/* The choice in force, where it was made somewhere else. */
+.tokenChoice[data-inherited] {
+  background-color: var(--color-inherited-background);
+  color: var(--color-inherited-text);
 }
 
 .squareTokenChoice {

@@ -1,0 +1,17 @@
+@container (width < 30rem) {
+  .suffix {
+    display: block;
+    margin-block-start: var(--space-0_5);
+  }
+
+  .joiner {
+    display: none;
+  }
+}
+
+/* The narrowest phones, where "add9" is a little wider than its column. */
+@container (width < 19rem) {
+  .suffix {
+    font-size: var(--text-2xs);
+  }
+}

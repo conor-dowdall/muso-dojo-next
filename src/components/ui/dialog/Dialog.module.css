@@ -168,6 +168,11 @@
   scrollbar-width: thin;
 }
 
+/* All the height a dialog can have, whatever is in it. */
+.content[data-keeps-height] {
+  flex-basis: 100dvb;
+}
+
 .content[data-menu-rhythm] {
   container-type: inline-size;
 }

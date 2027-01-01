@@ -1,0 +1,21 @@
+.switch {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: var(--border-width-base) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-control-outline-background);
+}
+
+/* The border is part of its height, so it is as tall as the choices below. */
+.half[data-size] {
+  --button-padding-inline: var(--space-1);
+  --button-control-size: calc(
+    var(--control-size-md) - (var(--border-width-base) * 2)
+  );
+  --button-radius: calc(var(--radius-control) - var(--border-width-base));
+}
+
+.half:not([data-selected="true"]) {
+  color: var(--color-text-muted);
+}

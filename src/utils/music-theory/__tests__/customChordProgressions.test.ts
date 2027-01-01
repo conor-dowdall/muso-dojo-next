@@ -217,7 +217,7 @@ describe("customChordProgressions", () => {
         chords: [
           {
             degree: "1",
-            chordCollectionKey: "major9",
+            chordCollectionKey: "ionian",
             durationInBars: 1,
           },
         ],

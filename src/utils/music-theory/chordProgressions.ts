@@ -30,6 +30,18 @@ export function getChordProgressionRomanBarLabels(
     .map((symbols) => symbols.join(" "));
 }
 
+/** Its numerals, unless that is what the progression is called. */
+export function getBuiltInProgressionSubtitle(
+  progressionKey: ChordProgressionKey,
+) {
+  const numerals = getChordProgressionRomanBarLabels(progressionKey).join(
+    CHORD_PROGRESSION_BAR_SEPARATOR,
+  );
+  return numerals === chordProgressionDefinitions[progressionKey].name
+    ? undefined
+    : numerals;
+}
+
 export function getChordProgressionDisplaySummary(
   rootNote: RootNote,
   progressionOrKey: ChordProgressionInput,

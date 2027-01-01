@@ -182,6 +182,7 @@ export interface SelectableOverflowRowProps {
   selected: boolean;
   selectAriaLabel: string;
   selectedAriaLabel: string;
+  selectedPreviewKind?: SelectableActionRowProps["selectedPreviewKind"];
   selectedSelectBehavior?: SelectableActionRowProps["selectedSelectBehavior"];
   subtitle?: ReactNode;
 }
@@ -203,6 +204,7 @@ export function SelectableOverflowRow({
   selected,
   selectAriaLabel,
   selectedAriaLabel,
+  selectedPreviewKind,
   selectedSelectBehavior,
   subtitle,
 }: SelectableOverflowRowProps) {
@@ -218,6 +220,7 @@ export function SelectableOverflowRow({
       selectAriaLabel={selectAriaLabel}
       selectedAriaLabel={selectedAriaLabel}
       selectedPreviewLabel={currentLabel}
+      selectedPreviewKind={selectedPreviewKind}
       selectedSelectBehavior={selectedSelectBehavior}
       subtitle={subtitle}
       onAction={onToggleActions}

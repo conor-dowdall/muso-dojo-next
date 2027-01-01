@@ -1,0 +1,22 @@
+.families {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-3);
+}
+
+/* As tall as its name and, for study, its intervals, and no taller. */
+.chordType {
+  --option-button-tile-size: var(--control-size-lg);
+
+  min-inline-size: 0;
+  text-wrap: balance;
+}
+
+.chordType[data-option-presentation="tile"][data-option-density] {
+  --button-padding-block: var(--space-1);
+  --button-padding-inline: var(--space-px);
+}
+
+.chordType[data-option-density="compact"] {
+  --option-button-tile-size: var(--control-size-md);
+}

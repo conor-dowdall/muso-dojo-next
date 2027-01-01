@@ -1,6 +1,5 @@
 "use client";
 
-import { type RootNote } from "@musodojo/music-theory-data";
 import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
@@ -21,7 +20,6 @@ import {
 } from "@/types/custom-chord-progression";
 import {
   CHORD_PROGRESSION_BAR_SEPARATOR,
-  getChordProgressionDisplaySummary,
   getChordProgressionRomanBarLabels,
 } from "@/utils/music-theory/chordProgressions";
 import {
@@ -36,25 +34,23 @@ import styles from "./CustomChordProgressionList.module.css";
 interface CustomChordProgressionListProps {
   /** Off where they are only some of the rows in a group. */
   grouped?: boolean;
-  /** Shows the chords in this key, rather than as Roman numerals. */
-  rootNote?: RootNote;
   selectedId?: string;
+  selectedPreviewKind?: SelectableOverflowRowProps["selectedPreviewKind"];
   selectedSelectBehavior?: SelectableOverflowRowProps["selectedSelectBehavior"];
   onDeleteSelected?: () => void;
   /** Without it, choosing a progression opens its actions instead. */
   onSelect?: (progression: SavedChordProgression) => void;
 }
 
-function formatProgressionSummary(
-  { barMeters, progression }: SavedChordProgression,
-  rootNote: RootNote | undefined,
-) {
-  const bars = rootNote
-    ? getChordProgressionDisplaySummary(rootNote, progression).chordNames
-    : getChordProgressionRomanBarLabels(progression);
+function formatProgressionSummary({
+  barMeters,
+  progression,
+}: SavedChordProgression) {
   return [
     formatBarMeters(barMeters),
-    bars.join(CHORD_PROGRESSION_BAR_SEPARATOR),
+    getChordProgressionRomanBarLabels(progression).join(
+      CHORD_PROGRESSION_BAR_SEPARATOR,
+    ),
   ].join(DISPLAY_VALUE_SEPARATOR);
 }
 
@@ -64,8 +60,8 @@ function formatProgressionSummary(
  */
 export function CustomChordProgressionList({
   grouped = true,
-  rootNote,
   selectedId,
+  selectedPreviewKind,
   selectedSelectBehavior,
   onDeleteSelected,
   onSelect,
@@ -166,6 +162,7 @@ export function CustomChordProgressionList({
         isActionsOpen={isActionsOpen}
         label={progression.name}
         selected={selected}
+        selectedPreviewKind={selectedPreviewKind}
         selectedSelectBehavior={selectedSelectBehavior}
         selectAriaLabel={
           onSelect ? `Use ${progression.name}` : `Manage ${progression.name}`
@@ -173,7 +170,7 @@ export function CustomChordProgressionList({
         selectedAriaLabel={`Current progression: ${progression.name}`}
         subtitle={
           <span className={styles.summary}>
-            {formatProgressionSummary(progression, rootNote)}
+            {formatProgressionSummary(progression)}
           </span>
         }
         onSelect={() => {

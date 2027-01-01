@@ -13,6 +13,7 @@ import {
   DialogFooterActionGroup,
   DialogHeader,
 } from "@/components/ui/dialog/Dialog";
+import { useDragReorder } from "@/hooks/interaction/useDragReorder";
 import { NamedLibraryItemField } from "@/components/ui/named-library-item/NamedLibraryItemField";
 import { Heading } from "@/components/ui/typography/Heading";
 import {
@@ -30,11 +31,8 @@ import {
   type CustomChordProgressionDraftBar,
 } from "@/utils/music-theory/customChordProgressions";
 import { DEFAULT_BAR_METER, barMetersAreEqual } from "@/utils/rhythm/barMeter";
-import { type Accidental } from "./AccidentalToggle";
-import {
-  ChordProgressionBarEditor,
-  type BarPanel,
-} from "./ChordProgressionBarEditor";
+import { ChordProgressionBarEditor } from "./ChordProgressionBarEditor";
+import { ChordProgressionBarMenu } from "./ChordProgressionBarMenu";
 import styles from "./CustomChordProgressionEditor.module.css";
 
 interface CustomChordProgressionEditorProps {
@@ -79,14 +77,18 @@ export function CustomChordProgressionEditor({
   );
   const [name, setName] = useState(initialName);
   const [bars, setBars] = useState(initialBars);
-  // One panel is open at a time. A new progression starts with its first chord.
-  const [openPanel, setOpenPanel] = useState<
-    (BarPanel & { barIndex: number }) | undefined
-  >(isNew ? { barIndex: 0, kind: "chord", positionIndex: 0 } : undefined);
-  const [accidental, setAccidental] = useState<Accidental>("flat");
+  // One place is open at a time, and none to begin with.
+  const [openPlace, setOpenPlace] = useState<{
+    barIndex: number;
+    positionIndex: number;
+  }>();
+  // Kept after closing, so the menu stays whole while it animates away.
+  const [menu, setMenu] = useState({ barIndex: 0, isOpen: false });
+  const [isShowingMoreChords, setIsShowingMoreChords] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
-  const newestBarRef = useRef<HTMLElement>(null);
+  const barListRef = useRef<HTMLOListElement>(null);
+  const newestBarRef = useRef<HTMLLIElement>(null);
   const keepEditingRef = useRef<HTMLButtonElement>(null);
   const [addedBarCount, setAddedBarCount] = useState(0);
 
@@ -123,25 +125,38 @@ export function CustomChordProgressionEditor({
 
   const changeBars = (
     nextBars: CustomChordProgressionDraftBar[],
-    nextPanel?: typeof openPanel,
+    nextPlace?: typeof openPlace,
   ) => {
     setBars(nextBars);
-    setOpenPanel(nextPanel);
+    setOpenPlace(nextPlace);
   };
 
   const changeBar = (
     barIndex: number,
     nextBar: CustomChordProgressionDraftBar,
-  ) => changeBars(bars.with(barIndex, nextBar), openPanel);
+    nextPlace?: typeof openPlace,
+  ) => changeBars(bars.with(barIndex, nextBar), nextPlace);
+
+  const moveBar = (from: number, to: number) => {
+    const bar = bars[from];
+    if (bar) changeBars(bars.toSpliced(from, 1).toSpliced(to, 0, bar));
+  };
 
   const addBar = () => {
-    changeBars([...bars, createTonicBar(bars.at(-1))], {
-      barIndex: bars.length,
-      kind: "chord",
-      positionIndex: 0,
-    });
+    changeBars([...bars, createTonicBar(bars.at(-1))]);
     setAddedBarCount((count) => count + 1);
   };
+
+  const closeMenu = () => setMenu({ ...menu, isOpen: false });
+  const menuIndex = Math.min(menu.barIndex, bars.length - 1);
+  const openMenuIndex = menu.isOpen ? menuIndex : undefined;
+  const menuBar = bars[menuIndex]!;
+  const usedForAll = bars.map((bar) => matchCustomProgressionBar(bar, menuBar));
+  const reorder = useDragReorder({
+    enabled: bars.length > 1,
+    listRef: barListRef,
+    onReorder: (barIndex, to) => moveBar(Number(barIndex), to),
+  });
 
   const requestClose = () => {
     // Asking twice goes back to editing. Only the Discard button discards.
@@ -200,104 +215,64 @@ export function CustomChordProgressionEditor({
           <Heading as="h3" size="xs" variant="muted">
             Bars
           </Heading>
-          <div className={styles.barList}>
-            {bars.map((bar, barIndex) => {
-              const usedForAll = bars.map((candidate) =>
-                matchCustomProgressionBar(candidate, bar),
-              );
-
-              return (
-                <ChordProgressionBarEditor
-                  key={barIndex}
-                  accidental={accidental}
-                  bar={bar}
-                  barCount={bars.length}
-                  barIndex={barIndex}
-                  barRef={
-                    barIndex === bars.length - 1 ? newestBarRef : undefined
-                  }
-                  canDuplicate={canAddBar}
-                  canUseForAllBars={
-                    usedForAll.every((candidate) => candidate !== undefined) &&
-                    bars.some(
-                      (candidate, index) =>
-                        candidate.placement !== usedForAll[index]?.placement ||
-                        !barMetersAreEqual(candidate.meter, bar.meter),
-                    )
-                  }
-                  meterChanges={
-                    !barMetersAreEqual(bar.meter, bars[barIndex - 1]?.meter)
-                  }
-                  panel={
-                    openPanel?.barIndex === barIndex ? openPanel : undefined
-                  }
-                  onAccidentalChange={setAccidental}
-                  onChange={(nextBar) => changeBar(barIndex, nextBar)}
-                  onChooseChord={(
+          <ol ref={barListRef} className={styles.barList} {...reorder}>
+            {bars.map((bar, barIndex) => (
+              <ChordProgressionBarEditor
+                key={barIndex}
+                bar={bar}
+                barIndex={barIndex}
+                barRef={barIndex === bars.length - 1 ? newestBarRef : undefined}
+                isMenuOpen={barIndex === openMenuIndex}
+                isShowingMoreChords={isShowingMoreChords}
+                meterChanges={
+                  !barMetersAreEqual(bar.meter, bars[barIndex - 1]?.meter)
+                }
+                openPosition={
+                  openPlace?.barIndex === barIndex
+                    ? openPlace.positionIndex
+                    : undefined
+                }
+                onChooseChord={(positionIndex, degree, chordCollectionKey) => {
+                  const selection = selectCustomProgressionBarPosition(
+                    bar,
                     positionIndex,
-                    degree,
-                    chordCollectionKey,
-                  ) => {
-                    const selection = selectCustomProgressionBarPosition(
-                      bar,
-                      positionIndex,
-                    );
-                    if (!selection) return;
+                  );
+                  if (!selection) return;
 
-                    changeBar(barIndex, {
+                  changeBar(
+                    barIndex,
+                    {
                       ...selection.bar,
                       chords: selection.bar.chords.map((chord, chordIndex) =>
                         chordIndex === selection.chordIndex
                           ? { ...chord, chordCollectionKey, degree }
                           : chord,
                       ),
-                    });
-                  }}
-                  onDuplicate={() =>
-                    changeBars(bars.toSpliced(barIndex + 1, 0, bar))
-                  }
-                  onMove={(direction) =>
-                    changeBars(
-                      bars
-                        .toSpliced(barIndex, 1)
-                        .toSpliced(barIndex + direction, 0, bar),
-                    )
-                  }
-                  onPanelChange={(panel) => {
-                    setOpenPanel(panel && { ...panel, barIndex });
-                    // Show the chord in the spelling it was written with.
-                    if (panel?.kind !== "chord") return;
-                    const selection = selectCustomProgressionBarPosition(
-                      bar,
-                      panel.positionIndex,
-                    );
-                    const degree =
-                      selection && !selection.inserted
-                        ? bar.chords[selection.chordIndex]?.degree
-                        : undefined;
-                    if (degree?.startsWith("♯")) setAccidental("sharp");
-                    else if (degree?.startsWith("♭")) setAccidental("flat");
-                  }}
-                  onRemove={() => changeBars(bars.toSpliced(barIndex, 1))}
-                  onRemoveChord={(chordIndex) =>
-                    changeBars(
-                      bars.with(
-                        barIndex,
-                        removeCustomProgressionDraftChord(bar, chordIndex) ??
-                          bar,
-                      ),
-                    )
-                  }
-                  onUseForAllBars={() =>
-                    changeBars(
-                      usedForAll.filter((candidate) => candidate !== undefined),
-                      openPanel,
-                    )
-                  }
-                />
-              );
-            })}
-          </div>
+                    },
+                    openPlace,
+                  );
+                }}
+                onOpenMenu={() => {
+                  setOpenPlace(undefined);
+                  setMenu({ barIndex, isOpen: true });
+                }}
+                onOpenPositionChange={(positionIndex) =>
+                  setOpenPlace(
+                    positionIndex === undefined
+                      ? undefined
+                      : { barIndex, positionIndex },
+                  )
+                }
+                onRemoveChord={(chordIndex) =>
+                  changeBar(
+                    barIndex,
+                    removeCustomProgressionDraftChord(bar, chordIndex) ?? bar,
+                  )
+                }
+                onShowMoreChordsChange={setIsShowingMoreChords}
+              />
+            ))}
+          </ol>
         </DialogContentSection>
       </DialogContent>
       <DialogFooter>
@@ -348,6 +323,38 @@ export function CustomChordProgressionEditor({
           </DialogFooterActionGroup>
         </DialogFooterActionBar>
       </DialogFooter>
+      <ChordProgressionBarMenu
+        bar={menuBar}
+        barCount={bars.length}
+        barIndex={menuIndex}
+        canDuplicate={canAddBar}
+        canUseForAllBars={
+          usedForAll.every((bar) => bar !== undefined) &&
+          bars.some(
+            ({ meter, placement }, index) =>
+              placement !== usedForAll[index]?.placement ||
+              !barMetersAreEqual(meter, menuBar.meter),
+          )
+        }
+        isOpen={menu.isOpen}
+        onChange={(nextBar) => changeBar(menuIndex, nextBar)}
+        onClose={closeMenu}
+        onDuplicate={() => {
+          changeBars(bars.toSpliced(menuIndex + 1, 0, menuBar));
+          closeMenu();
+        }}
+        onMove={(direction) => {
+          moveBar(menuIndex, menuIndex + direction);
+          setMenu({ ...menu, barIndex: menuIndex + direction });
+        }}
+        onRemove={() => {
+          changeBars(bars.toSpliced(menuIndex, 1));
+          closeMenu();
+        }}
+        onUseForAllBars={() =>
+          changeBars(usedForAll.filter((bar) => bar !== undefined))
+        }
+      />
     </Dialog>
   );
 }

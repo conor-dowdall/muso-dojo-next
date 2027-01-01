@@ -505,7 +505,6 @@ export function WorkspaceLibraryDialog({ onClose }: { onClose: () => void }) {
       />
       <CustomChordProgressionsDialog
         isOpen={openResource === "progressions"}
-        mode="manage"
         onClose={() => setOpenResource(null)}
       />
       {pendingResourceBackup && resourceImportCatalog ? (

@@ -9,23 +9,24 @@ test("writes a riff in eighths and shows it in the Chart", async ({ page }) => {
   await page.getByRole("button", { name: /^Chord Progression/ }).click();
   await page.getByRole("button", { name: /Fretboard module/ }).click();
   await page.getByRole("button", { name: /^Choose chord progression/ }).click();
-  await page.getByRole("button", { name: /My Progressions/ }).click();
 
   await page
     .getByRole("button", { name: "Create a custom progression" })
     .click();
   const editor = page.getByRole("dialog", { name: "New Progression" });
-  await editor
-    .getByRole("button", {
-      name: "Time signature for bar 1. Current: 4/4",
-    })
-    .click();
-  await editor.getByRole("button", { name: "3/8", exact: true }).click();
-  await editor.getByRole("button", { name: "Duplicate bar 1" }).click();
-  await editor
-    .getByRole("button", { name: "Time signature for bar 2. Current: 3/8" })
-    .click();
-  await editor.getByRole("button", { name: "4/8", exact: true }).click();
+  const openMenu = (bar: number, meter: string) =>
+    editor
+      .getByRole("button", { name: `Bar ${bar} menu. Time signature ${meter}` })
+      .click();
+  const firstBar = page.getByRole("dialog", { name: "Bar 1" });
+  await openMenu(1, "4/4");
+  await firstBar.getByRole("button", { name: "3/8", exact: true }).click();
+  await firstBar.getByRole("button", { name: "Duplicate bar 1" }).click();
+  await expect(firstBar).toBeHidden();
+  await openMenu(2, "3/8");
+  const secondBar = page.getByRole("dialog", { name: "Bar 2" });
+  await secondBar.getByRole("button", { name: "4/8", exact: true }).click();
+  await secondBar.getByRole("button", { name: "Close", exact: true }).click();
   await expect(
     editor.getByRole("group", { name: "Chords in bar 2" }).getByRole("button"),
   ).toHaveCount(4);
@@ -55,9 +56,9 @@ test("writes a riff in eighths and shows it in the Chart", async ({ page }) => {
 
   await chart.getByRole("button", { name: /2 Beats/ }).click();
   await page
-    .getByRole("button", { name: /Playback options for Part 02/ })
+    .getByRole("button", { name: /Playback options for Part 2/ })
     .click();
-  const playback = page.getByRole("dialog", { name: "Playback for Part 02" });
+  const playback = page.getByRole("dialog", { name: "Playback for Part 2" });
   await playback
     .getByRole("button", {
       name: "Part Length. Current: 4/8, set by This Part",
@@ -85,6 +86,9 @@ test("keeps a progression open until it is saved or discarded", async ({
     .getByRole("button", { name: "Create a custom progression" })
     .click();
   const editor = page.getByRole("dialog", { name: "New Progression" });
+  await editor
+    .getByRole("button", { name: "Edit I on beat 1 of bar 1" })
+    .click();
   await editor.getByRole("button", { name: "Use 4 (IV)" }).click();
   await editor
     .getByRole("button", { name: "Add a chord on beat 4 of bar 1" })
@@ -101,10 +105,37 @@ test("keeps a progression open until it is saved or discarded", async ({
   await library.getByRole("button", { name: "Manage My Progression" }).click();
   await library.getByRole("button", { name: "Edit My Progression" }).click();
   const edit = page.getByRole("dialog", { name: "Edit Progression" });
-  await expect(
-    edit.getByRole("button", { name: "Remove bar 1" }),
-  ).toBeDisabled();
+  // The only bar can be duplicated, but not removed.
+  await edit.getByRole("button", { name: /^Bar 1 menu/ }).click();
+  const menu = page.getByRole("dialog", { name: "Bar 1" });
+  await expect(menu.getByRole("button", { name: /^Duplicate/ })).toBeEnabled();
+  await expect(menu.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
+  await menu.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(menu).toBeHidden();
+
+  // A new bar arrives closed, and can be dragged into place.
   await edit.getByRole("button", { name: "Add Bar" }).click();
+  await expect(
+    edit.getByRole("group", { name: "Chord", exact: true }),
+  ).toHaveCount(0);
+  const firstChord = (bar: number) =>
+    edit.getByRole("button", {
+      name: new RegExp(`^Edit .* on beat 1 of bar ${bar}$`),
+    });
+  await expect(firstChord(2)).toHaveText("1I");
+  const from = (await firstChord(2).boundingBox())!;
+  const to = (await firstChord(1).boundingBox())!;
+  const x = from.x + from.width / 2;
+  await page.mouse.move(x, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(firstChord(1)).toHaveText("1I");
+  await expect(firstChord(2)).toHaveText("4IV");
+  // Letting go is not a press, so no chord opens.
+  await expect(
+    edit.getByRole("group", { name: "Chord", exact: true }),
+  ).toHaveCount(0);
   await edit.getByRole("button", { name: "Close dialog" }).click();
   await edit.getByRole("button", { name: "Discard changes" }).click();
   await expect(edit).toBeHidden();

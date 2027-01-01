@@ -4,9 +4,9 @@ import { PracticeBandReadout } from "@/components/session/PracticeBandTransport"
 
 const readout = {
   barAccessibleLabel: "2",
-  barNumberLabel: "02",
+  barNumberLabel: "2",
   barTotalAccessibleLabel: "8",
-  barTotalLabel: "08",
+  barTotalLabel: "8",
   countLabel: "8 Bars",
   identityAccessibleLabel: "C major",
   identityLabel: "C",

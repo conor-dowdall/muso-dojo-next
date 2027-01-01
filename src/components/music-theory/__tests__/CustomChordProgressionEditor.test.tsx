@@ -25,11 +25,17 @@ const saved: SavedChordProgression = {
 };
 
 beforeEach(() => {
-  // jsdom has neither of these.
+  // jsdom has none of these.
   HTMLDialogElement.prototype.showModal = function showModal() {
     this.open = true;
   };
+  HTMLDialogElement.prototype.close = function close() {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
   Element.prototype.scrollIntoView = vi.fn();
+  // Dialogs close at once, rather than wait for an animation that never ends.
+  window.matchMedia = vi.fn().mockReturnValue({ matches: true });
   Object.defineProperty(window, "scheduler", {
     configurable: true,
     value: { yield: () => Promise.resolve() },
@@ -75,19 +81,21 @@ describe("CustomChordProgressionEditor", () => {
         button.getAttribute("aria-label"),
       );
 
+    await choose("Edit I on beat 1 of bar 1");
     await choose("Use Minor chord");
     await choose("Use 6 (vi)");
     await choose("Add a chord on beat 3 of bar 1");
     // A type alone adds nothing yet.
     await choose("Use Dominant 7 chord");
     await screen.findByRole("button", { name: "Use 5 (V7)" });
-    expect(getChords()).toHaveLength(12);
+    expect(getChords()).toHaveLength(17);
     expect(getChords().every((name) => name?.endsWith("7)"))).toBe(true);
     screen.getByRole("button", { name: "Add a chord on beat 3 of bar 1" });
     await choose("Use ♭7 (♭VII7)");
     await screen.findByRole("button", {
       name: "Edit ♭VII7 on beat 3 of bar 1",
     });
+    await choose("More Chords");
     await choose("Use Major 6 chord");
     await screen.findByRole("button", {
       name: "Edit ♭VII6 on beat 3 of bar 1",
@@ -124,24 +132,53 @@ describe("CustomChordProgressionEditor", () => {
   it("respells an altered chord without changing its type", async () => {
     const { choose } = openEditor();
 
-    await choose("Use ♭7 (♭VII)");
-    await choose("Use sharps");
-    await screen.findByRole("button", { name: "Edit ♯VI on beat 1 of bar 1" });
+    await choose("Edit I on beat 1 of bar 1");
+    await choose("More Chords");
+    await choose("Use Minor 7 chord");
+    await choose("Use ♭7 (♭viim7)");
+    await choose("Use ♯6 (♯vim7)");
+    await screen.findByRole("button", {
+      name: "Edit ♯vim7 on beat 1 of bar 1",
+    });
+  });
+
+  it("keeps the other chords out once shown, and names one in use", async () => {
+    const { choose } = openEditor();
+    const isShown = () =>
+      screen.queryByRole("button", { name: "Use Dominant 13 chord" }) !== null;
+
+    await choose("Edit I on beat 1 of bar 1");
+    await screen.findByRole("button", { name: "More Chords" });
+    expect(isShown()).toBe(false);
+    await choose("More Chords");
+    await choose("Use Dominant 13 chord");
+    await choose("Add a chord on beat 3 of bar 1");
+    await screen.findByRole("button", {
+      name: "Add a chord on beat 3 of bar 1",
+      expanded: true,
+    });
+    expect(isShown()).toBe(true);
+
+    await choose("Edit I13 on beat 1 of bar 1");
+    await choose("More Chords");
+    await screen.findByRole("button", {
+      name: "More Chords, Dominant 13 selected",
+    });
+    expect(isShown()).toBe(false);
   });
 
   it("carries a time signature on to new bars, or to all of them", async () => {
     const { choose, onSave } = openEditor(saved);
 
-    await choose("Time signature for bar 2. Current: 4/4");
+    await choose("Bar 2 menu. Time signature 4/4");
     await choose("3/4");
     await choose("Add Bar");
+    // A new bar is there to look at first.
+    await choose("Bar 3 menu. Time signature 3/4");
+    expect(screen.queryByRole("group", { name: "Chord" })).toBeNull();
+    await choose(/^Use for All Bars/);
     await screen.findByRole("button", {
-      name: "Time signature for bar 3. Current: 3/4",
-    });
-    await choose("Time signature for bar 3. Current: 3/4");
-    await choose("Use for All Bars");
-    await screen.findByRole("button", {
-      name: "Time signature for bar 1. Current: 3/4",
+      name: "Bar 1 menu. Time signature 3/4",
     });
     await choose("Save progression");
 
@@ -154,6 +191,30 @@ describe("CustomChordProgressionEditor", () => {
     );
   });
 
+  it("moves, duplicates and removes a bar from its menu", async () => {
+    const { choose } = openEditor(saved);
+    const expectBars = (chords: string) =>
+      waitFor(() =>
+        expect(
+          screen
+            .getAllByRole("button", { name: /^Edit / })
+            .map((button) => button.textContent)
+            .join(" "),
+        ).toBe(chords),
+      );
+
+    await expectBars("1I 5V");
+    await choose("Bar 1 menu. Time signature 4/4");
+    await choose("Move bar 1 later");
+    await expectBars("5V 1I");
+    // The menu stays with the bar it moved.
+    await choose("Duplicate bar 2");
+    await expectBars("5V 1I 1I");
+    await choose("Bar 1 menu. Time signature 4/4");
+    await choose("Remove bar 1");
+    await expectBars("1I 1I");
+  });
+
   it("offers longer and shorter places, and marks the beats", async () => {
     const { choose, onSave } = openEditor(saved);
     const getPlaces = () =>
@@ -164,7 +225,7 @@ describe("CustomChordProgressionEditor", () => {
       waitFor(() => expect(getPlaces().join(" ")).toBe(places));
 
     await expectPlaces("1I / / /");
-    await choose("Time signature for bar 1. Current: 4/4");
+    await choose("Bar 1 menu. Time signature 4/4");
     await choose("½ Beats");
     await expectPlaces("1I · / · / · / ·");
     await choose("⅓ Beats");
@@ -180,7 +241,7 @@ describe("CustomChordProgressionEditor", () => {
     ).toBe(true);
     await choose("Bars");
     await expectPlaces("1I");
-    await choose("Use for All Bars");
+    await choose(/^Use for All Bars/);
     await choose("Save progression");
 
     await waitFor(() =>
@@ -216,6 +277,7 @@ describe("CustomChordProgressionEditor", () => {
   it("asks before closing on unsaved changes", async () => {
     const { choose, onClose } = openEditor(saved);
 
+    await choose("Bar 2 menu. Time signature 4/4");
     await choose("Remove bar 2");
     await choose("Close dialog");
     expect(onClose).not.toHaveBeenCalled();

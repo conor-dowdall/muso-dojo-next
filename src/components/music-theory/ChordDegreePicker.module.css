@@ -1,10 +1,3 @@
-.degrees {
-  display: grid;
-  min-inline-size: 0;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-1);
-}
-
 .degree {
   min-inline-size: 0;
   white-space: nowrap;
@@ -17,8 +10,9 @@
   --button-padding-inline: 0;
 }
 
-@container (width >= 30rem) {
-  .degrees {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+/* A phone gives a chord's suffix its own line, and keeps its room without one. */
+@container (width < 30rem) {
+  .degree[data-option-presentation="tile"][data-option-density] {
+    --button-control-size: var(--space-14);
   }
 }

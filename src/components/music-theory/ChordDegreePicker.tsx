@@ -3,43 +3,53 @@ import {
   type ChordRootDegree,
 } from "@musodojo/music-theory-data";
 import { OptionButton } from "@/components/ui/buttons/OptionButton";
-import { getChordRomanSymbol } from "@/data/customChordProgressionChordQualities";
+import { ChoiceGrid } from "@/components/ui/choice-grid/ChoiceGrid";
+import { getChordRomanSymbol } from "@/data/chordTypes";
 import {
   customChordProgressionFlatDegrees,
   customChordProgressionSharpDegrees,
 } from "@/utils/music-theory/customChordProgressions";
-import { type Accidental } from "./AccidentalToggle";
+import { ChordSymbol } from "./ChordSymbol";
 import styles from "./ChordDegreePicker.module.css";
 
-export function getChordDegrees(accidental: Accidental) {
-  return accidental === "flat"
-    ? customChordProgressionFlatDegrees
-    : customChordProgressionSharpDegrees;
-}
+const scaleSteps = [1, 2, 3, 4, 5, 6, 7] as const;
+
+const offeredDegrees = [
+  ...customChordProgressionSharpDegrees,
+  ...customChordProgressionFlatDegrees,
+];
+
+/** A column for each step, as RootNoteGrid has one for each letter. */
+const gridDegrees = ["♯", "", "♭"].flatMap((accidental) =>
+  scaleSteps.flatMap((step) => {
+    const degree = offeredDegrees.find(
+      (offered) => offered === `${accidental}${step}`,
+    );
+    return degree ? { degree, step } : [];
+  }),
+);
 
 /**
- * All twelve degrees in order, none more at home in the key than another. Each
- * shows the chord it gives in the chosen type.
+ * Every degree a chord can be built on, as its number and the chord it gives.
+ * Steps a semitone apart have no sharp or flat between them, as on a piano.
  */
 export function ChordDegreePicker({
-  accidental,
   chordCollectionKey,
   value,
   onChange,
 }: {
-  accidental: Accidental;
   chordCollectionKey: ChordCollectionKey;
   value?: ChordRootDegree;
   onChange: (degree: ChordRootDegree) => void;
 }) {
   return (
-    <div aria-label="Chord" className={styles.degrees} role="group">
-      {getChordDegrees(accidental).map((degree, index) => {
+    <ChoiceGrid ariaLabel="Chord" columns={scaleSteps.length}>
+      {gridDegrees.map(({ degree, step }) => {
         const symbol = getChordRomanSymbol(degree, chordCollectionKey);
 
         return (
           <OptionButton
-            key={index}
+            key={degree}
             aria-label={`Use ${degree} (${symbol})`}
             className={styles.degree}
             density="compact"
@@ -47,11 +57,12 @@ export function ChordDegreePicker({
             labelProps={{ titleSize: "lg", titleWeight: "semibold" }}
             presentation="tile"
             selected={value === degree}
-            subtitle={symbol}
+            style={{ gridColumn: step }}
+            subtitle={<ChordSymbol symbol={symbol} />}
             onClick={() => onChange(degree)}
           />
         );
       })}
-    </div>
+    </ChoiceGrid>
   );
 }

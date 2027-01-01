@@ -37,7 +37,7 @@ export function ChartBoxContent({
   subtitle,
 }: {
   name: ReactNode;
-  subtitle?: string;
+  subtitle?: ReactNode;
 }) {
   return (
     <span className={styles.content}>

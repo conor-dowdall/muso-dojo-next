@@ -33,10 +33,10 @@ test("creates Session material and moves through session views", async ({
   await page.getByRole("button", { name: "Use Chart view" }).click();
   await expect(page.getByRole("region", { name: "Chart View" })).toBeVisible();
   await page
-    .getByRole("button", { name: /Playback options for Part 01/ })
+    .getByRole("button", { name: /Playback options for Part 1/ })
     .click();
   const partPlaybackDialog = page.getByRole("dialog", {
-    name: "Playback for Part 01",
+    name: "Playback for Part 1",
   });
   await expect(partPlaybackDialog).toBeVisible();
   await expect(

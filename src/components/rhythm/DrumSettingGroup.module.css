@@ -1,0 +1,5 @@
+/* Comes into view with the space below it. */
+.details {
+  min-inline-size: 0;
+  scroll-margin-block-end: var(--space-4);
+}

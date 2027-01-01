@@ -278,6 +278,8 @@ type DialogMenuRhythm = "standard" | "compact";
 interface DialogContentProps {
   children: ReactNode;
   className?: string;
+  /** For contents that a switch replaces, so that switching moves nothing. */
+  keepsHeight?: boolean;
   layout?: DialogContentLayout;
   menuRhythm?: DialogMenuRhythm;
 }
@@ -289,12 +291,14 @@ interface DialogContentProps {
 export function DialogContent({
   children,
   className = "",
+  keepsHeight = false,
   layout = "plain",
   menuRhythm,
 }: DialogContentProps) {
   return (
     <div
       className={cx(styles.content, className)}
+      data-keeps-height={keepsHeight ? true : undefined}
       data-layout={layout === "plain" ? undefined : layout}
       data-menu-rhythm={menuRhythm}
     >

@@ -1,0 +1,8 @@
+/* Following is faint, here as on the choice it brings with it. */
+.follow[data-selected="true"][data-size] {
+  --button-border-current-color: var(--color-border);
+  --button-border-extra-width: var(--border-width-none);
+  --button-selected-background: var(--color-inherited-background);
+
+  color: var(--color-inherited-text);
+}

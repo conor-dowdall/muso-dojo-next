@@ -1,24 +1,16 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import {
   chordProgression,
   chordProgressions,
-  noteCollection,
   normalizeRootNoteString,
   type ChordProgression,
   type ChordProgressionKey,
   type NoteCollectionKey,
   type RootNote,
 } from "@musodojo/music-theory-data";
-import {
-  LayoutPanelTop,
-  ListChecks,
-  ListMusic,
-  Music3,
-  Orbit,
-  Plus,
-} from "lucide-react";
+import { ListMusic, Orbit, Plus } from "lucide-react";
 import {
   DialogContent,
   DialogContentSection,
@@ -32,7 +24,6 @@ import { CheckOptionButton } from "@/components/ui/buttons/CheckOptionButton";
 import { Heading } from "@/components/ui/typography/Heading";
 import {
   DisclosureList,
-  DisclosureListChoice,
   DisclosureListItem,
   useDisclosureList,
 } from "@/components/ui/disclosure-list/DisclosureList";
@@ -43,15 +34,16 @@ import {
 } from "@/components/part-module-creation/ModuleCreationList";
 import { createRememberModuleCreationRequest } from "@/components/part-module-creation/moduleCreationDraft";
 import { ChordProgressionPicker } from "@/components/music-theory/ChordProgressionPicker";
-import { CustomChordProgressionsDialog } from "@/components/music-theory/CustomChordProgressionsDialog";
+import { ChoiceSwitch } from "@/components/ui/choice-switch/ChoiceSwitch";
 import { NoteCollectionPicker } from "@/components/music-theory/NoteCollectionPicker";
-import { AddToSessionRootNoteItem } from "@/components/session/AddToSessionRootNoteItem";
+import { RootNoteGrid } from "@/components/music-theory/RootNoteGrid";
+import { SettingGroup } from "@/components/ui/setting-group/SettingGroup";
+import { getNoteCollectionTitle } from "@/data/chordTypes";
 import { useAppStore } from "@/stores/appStore";
 import { getChordProgressionDisplayLabels } from "@/utils/music-theory/chordProgressions";
 import { type RhythmMeter } from "@/data/rhythmPresets";
 import { DEFAULT_BAR_METER } from "@/utils/rhythm/barMeter";
 import { progressionPrefersSwing } from "@/utils/music-theory/chordProgressionRhythm";
-import { DISPLAY_VALUE_SEPARATOR } from "@/utils/valueSummary";
 import localStyles from "./AddToSessionDialog.module.css";
 import {
   type ChordProgressionChordListMode,
@@ -73,7 +65,7 @@ import {
   DEFAULT_SESSION_MATERIAL_CREATION_PROGRESSION_KEY,
 } from "@/utils/session/sessionMaterialCreationDefaults";
 
-type SessionChoice = "key" | "collection" | "progression" | "chord-list";
+type SessionChoice = "collection" | "progression";
 
 interface AddToSessionDialogProps {
   /** The time signature new Parts play in. */
@@ -111,42 +103,26 @@ interface AddToSessionDialogProps {
   onClose: () => void;
 }
 
-const sessionAddOptions = [
-  {
-    icon: <LayoutPanelTop />,
-    id: "part",
-    title: "Part",
-    subtitle: `One Part${DISPLAY_VALUE_SEPARATOR}Root Note and Chord or Scale`,
-  },
-  {
-    icon: <ListMusic />,
-    id: "chord-progression",
-    title: "Chord Progression",
-    subtitle: `Two or More Parts${DISPLAY_VALUE_SEPARATOR}Tonal Center and Progression`,
-  },
+const materialChoices = [
+  { label: "Part", value: "part" },
+  { label: "Chord Progression", value: "chord-progression" },
 ] as const satisfies readonly {
-  icon: ReactNode;
-  id: SessionMaterialCreationKind;
-  title: string;
-  subtitle: string;
+  label: string;
+  value: SessionMaterialCreationKind;
 }[];
 
-const chordListOptions = [
-  {
-    id: "full-song-order",
-    title: "Full Progression",
-    subtitle: "Every Chord in Song Order",
-  },
-  {
-    id: "each-chord-once",
-    title: "Each Chord Once",
-    subtitle: "One Part per Unique Chord",
-  },
+const chordListChoices = [
+  { label: "Full Progression", value: "full-song-order" },
+  { label: "Each Chord Once", value: "each-chord-once" },
 ] as const satisfies readonly {
-  id: ChordProgressionChordListMode;
-  title: string;
-  subtitle: string;
+  label: string;
+  value: ChordProgressionChordListMode;
 }[];
+
+const chordListNotes = {
+  "full-song-order": "Every Chord in Song Order",
+  "each-chord-once": "One Part per Unique Chord",
+} as const satisfies Record<ChordProgressionChordListMode, string>;
 
 function getDefaultProgressionSelection(): ChordProgressionSelection {
   return {
@@ -179,12 +155,6 @@ const emptyModuleDraft = {
   moduleRequests: [],
 } satisfies ModuleCreationListDraft;
 const emptyCustomChordProgressions: readonly SavedChordProgression[] = [];
-
-function getChordListOption(mode: ChordProgressionChordListMode) {
-  return (
-    chordListOptions.find((option) => option.id === mode) ?? chordListOptions[0]
-  );
-}
 
 export function AddToSessionDialog({
   canReplaceSession = true,
@@ -229,8 +199,6 @@ export function AddToSessionDialog({
         DEFAULT_SESSION_MATERIAL_CREATION_CHORD_LIST_MODE,
     );
   const [replaceSession, setReplaceSession] = useState(false);
-  const [isCustomProgressionsOpen, setIsCustomProgressionsOpen] =
-    useState(false);
   const [moduleDraft, setModuleDraft] =
     useState<ModuleCreationListDraft>(emptyModuleDraft);
   const sessionDisclosure = useDisclosureList<SessionChoice>();
@@ -284,9 +252,8 @@ export function AddToSessionDialog({
     (effectiveReplaceSession || !canReplaceSession)
       ? getMainBarMeter(selectedCustomProgression.barMeters)
       : sessionMeter;
-  const selectedChordListOption = getChordListOption(chordListMode);
-  const selectedNoteCollectionName =
-    noteCollection.getDisplayName(noteCollectionKey);
+  const selectedNoteCollectionName = getNoteCollectionTitle(noteCollectionKey);
+  const rootNoteLabel = selectedMode === "part" ? "Root Note" : "Key";
   const rhythmPreferredStarterId =
     selectedMode === "chord-progression" &&
     progressionPrefersSwing(progressionInput)
@@ -301,11 +268,6 @@ export function AddToSessionDialog({
   const handleModeSelect = (mode: SessionMaterialCreationKind) => {
     setSelectedMode(mode);
     sessionDisclosure.closeAll();
-  };
-
-  const handleRootNoteSelect = (nextRootNote: RootNote) => {
-    setRootNote(nextRootNote);
-    sessionDisclosure.closeChoice("key");
   };
 
   const handleNoteCollectionSelect = (
@@ -374,130 +336,84 @@ export function AddToSessionDialog({
     <>
       <DialogHeader icon={<Plus />} title="Add to Session" onClose={onClose} />
       <DialogContent layout="stack" menuRhythm="standard">
-        <DialogContentSection ariaLabel="Choose what to add" menuGroup>
-          <DisclosureList>
-            {sessionAddOptions.map((option) => (
-              <DisclosureListChoice
-                key={option.id}
-                icon={option.icon}
-                label={option.title}
-                selected={selectedMode === option.id}
-                subtitle={option.subtitle}
-                onClick={() => handleModeSelect(option.id)}
-              />
-            ))}
-          </DisclosureList>
-        </DialogContentSection>
+        <ChoiceSwitch
+          ariaLabel="What to add"
+          choices={materialChoices}
+          value={selectedMode}
+          onChange={handleModeSelect}
+        />
 
         <DialogContentSection ariaLabel="Configure" menuGroup>
-          <Heading as="h3" size="xs" variant="muted">
-            Configure
-          </Heading>
+          <SettingGroup label={rootNoteLabel}>
+            <RootNoteGrid
+              ariaLabel={rootNoteLabel}
+              value={selectedRootNote}
+              onChange={setRootNote}
+            />
+          </SettingGroup>
           <DisclosureList>
             {selectedMode === "part" ? (
-              <>
-                <AddToSessionRootNoteItem
-                  icon={<Music3 />}
-                  isOpen={sessionDisclosure.openChoice === "key"}
-                  label="Root Note"
-                  selectedRootNote={selectedRootNote}
-                  value={rootNote}
-                  onChange={handleRootNoteSelect}
-                  onToggle={() => sessionDisclosure.toggleChoice("key")}
+              <DisclosureListItem
+                ariaLabel={`Choose chord or scale, ${selectedNoteCollectionName} selected`}
+                icon={<Orbit />}
+                isOpen={sessionDisclosure.openChoice === "collection"}
+                keepMounted
+                label="Chord or Scale"
+                panelVariant="menu"
+                preview={selectedNoteCollectionName}
+                onToggle={() => sessionDisclosure.toggleChoice("collection")}
+              >
+                <NoteCollectionPicker
+                  value={noteCollectionKey}
+                  onChange={handleNoteCollectionSelect}
                 />
-
-                <DisclosureListItem
-                  ariaLabel={`Choose chord or scale, ${selectedNoteCollectionName} selected`}
-                  icon={<Orbit />}
-                  isOpen={sessionDisclosure.openChoice === "collection"}
-                  keepMounted
-                  label="Chord or Scale"
-                  panelVariant="menu"
-                  preview={selectedNoteCollectionName}
-                  onToggle={() => sessionDisclosure.toggleChoice("collection")}
-                >
-                  <NoteCollectionPicker
-                    value={noteCollectionKey}
-                    onChange={handleNoteCollectionSelect}
-                  />
-                </DisclosureListItem>
-              </>
+              </DisclosureListItem>
             ) : (
-              <>
-                <AddToSessionRootNoteItem
-                  icon={<Music3 />}
-                  isOpen={sessionDisclosure.openChoice === "key"}
-                  label="Tonal Center"
-                  selectedRootNote={selectedRootNote}
-                  value={rootNote}
-                  onChange={handleRootNoteSelect}
-                  onToggle={() => sessionDisclosure.toggleChoice("key")}
+              <DisclosureListItem
+                ariaLabel={`Choose chord progression, ${progressionRomanLabel} gives ${progressionChordLabel}`}
+                icon={<ListMusic />}
+                isOpen={sessionDisclosure.openChoice === "progression"}
+                keepMounted
+                label="Progression"
+                panelVariant="menu"
+                preview={
+                  <span className={localStyles.progressionChordPreview}>
+                    {progressionTitleLabel}
+                  </span>
+                }
+                subtitle={
+                  <span className={localStyles.progressionChordPreview}>
+                    {progressionChordLabel}
+                  </span>
+                }
+                onToggle={() => sessionDisclosure.toggleChoice("progression")}
+              >
+                <ChordProgressionPicker
+                  value={effectiveProgressionSelection}
+                  onChange={(selection) => {
+                    setProgressionSelection(selection);
+                    sessionDisclosure.closeChoice("progression");
+                  }}
+                  onDeleteSelected={() =>
+                    setProgressionSelection(getDefaultProgressionSelection())
+                  }
                 />
-
-                <DisclosureListItem
-                  ariaLabel={`Choose chord progression, ${progressionRomanLabel} gives ${progressionChordLabel}`}
-                  icon={<ListMusic />}
-                  isOpen={sessionDisclosure.openChoice === "progression"}
-                  keepMounted
-                  label="Progression"
-                  panelVariant="menu"
-                  preview={
-                    <span className={localStyles.progressionChordPreview}>
-                      {progressionTitleLabel}
-                    </span>
-                  }
-                  subtitle={
-                    <span className={localStyles.progressionChordPreview}>
-                      {progressionChordLabel}
-                    </span>
-                  }
-                  onToggle={() => sessionDisclosure.toggleChoice("progression")}
-                >
-                  <ChordProgressionPicker
-                    customSelected={
-                      effectiveProgressionSelection.kind === "custom"
-                    }
-                    onManageCustom={() => setIsCustomProgressionsOpen(true)}
-                    rootNote={selectedRootNote}
-                    value={selectedProgressionKey}
-                    onChange={(candidateKey) => {
-                      setProgressionSelection({
-                        kind: "built-in",
-                        progressionKey: candidateKey,
-                      });
-                      sessionDisclosure.closeChoice("progression");
-                    }}
-                  />
-                </DisclosureListItem>
-
-                <DisclosureListItem
-                  ariaLabel={`Choose chords to add, ${selectedChordListOption.title} selected`}
-                  icon={<ListChecks />}
-                  isOpen={sessionDisclosure.openChoice === "chord-list"}
-                  keepMounted
-                  label="Chords to Add"
-                  panelVariant="menu"
-                  preview={selectedChordListOption.title}
-                  onToggle={() => sessionDisclosure.toggleChoice("chord-list")}
-                >
-                  <DisclosureList>
-                    {chordListOptions.map((option) => (
-                      <DisclosureListChoice
-                        key={option.id}
-                        label={option.title}
-                        selected={chordListMode === option.id}
-                        subtitle={option.subtitle}
-                        onClick={() => {
-                          setChordListMode(option.id);
-                          sessionDisclosure.closeChoice("chord-list");
-                        }}
-                      />
-                    ))}
-                  </DisclosureList>
-                </DisclosureListItem>
-              </>
+              </DisclosureListItem>
             )}
           </DisclosureList>
+          {selectedMode === "chord-progression" ? (
+            <SettingGroup
+              label="Chords to Add"
+              note={chordListNotes[chordListMode]}
+            >
+              <ChoiceSwitch
+                ariaLabel="Chords to Add"
+                choices={chordListChoices}
+                value={chordListMode}
+                onChange={setChordListMode}
+              />
+            </SettingGroup>
+          ) : null}
         </DialogContentSection>
 
         <DialogContentSection
@@ -546,26 +462,6 @@ export function AddToSessionDialog({
           </DialogFooterActionGroup>
         </DialogFooterActionBar>
       </DialogFooter>
-      <CustomChordProgressionsDialog
-        isOpen={isCustomProgressionsOpen}
-        mode="choose"
-        selectedId={
-          effectiveProgressionSelection.kind === "custom"
-            ? effectiveProgressionSelection.progressionId
-            : undefined
-        }
-        onClose={() => setIsCustomProgressionsOpen(false)}
-        onDeleteSelected={() =>
-          setProgressionSelection(getDefaultProgressionSelection())
-        }
-        onSelect={(progression) => {
-          setProgressionSelection({
-            kind: "custom",
-            progressionId: progression.id,
-          });
-          sessionDisclosure.closeChoice("progression");
-        }}
-      />
     </>
   );
 }

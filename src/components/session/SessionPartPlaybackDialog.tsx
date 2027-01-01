@@ -75,7 +75,7 @@ export function SessionPartPlaybackDialog({
     <PartPlaybackDialog
       isOpen={isOpen}
       part={model}
-      title={`Playback for Part ${String(partIndex + 1).padStart(2, "0")}`}
+      title={`Playback for Part ${partIndex + 1}`}
       variant="transport"
       onClose={onClose}
     />

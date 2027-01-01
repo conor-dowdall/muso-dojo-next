@@ -2,8 +2,8 @@
 
 import { type CSSProperties, useState } from "react";
 import { Music3 } from "lucide-react";
-import { RootNotePicker } from "@/components/music-theory/RootNotePicker";
-import { Button } from "@/components/ui/buttons/Button";
+import { RootNoteGrid } from "@/components/music-theory/RootNoteGrid";
+import { SettingGroup } from "@/components/ui/setting-group/SettingGroup";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +26,7 @@ import {
   getArrangementFinish,
   type ArrangementFinish,
 } from "./arrangementSectionPresentation";
+import { FollowArrangementButton } from "./FollowArrangementButton";
 import styles from "./ArrangementEndingPanel.module.css";
 
 const finishOptions = [
@@ -119,7 +120,6 @@ function RingingNote({
 }) {
   const setEnding = useAppStore((state) => state.setArrangementEnding);
   const [isNoteDialogOpen, setIsNoteDialogOpen] = useState(false);
-  const songKey = arrangement.key;
   const followsSong = arrangement.ending?.rootNote === undefined;
   const { lengthSeconds, rootNote } = ending;
   const closeNoteDialog = () => setIsNoteDialogOpen(false);
@@ -185,34 +185,36 @@ function RingingNote({
         />
       </div>
 
-      <Dialog
-        isOpen={isNoteDialogOpen}
-        size="compact"
-        onClose={closeNoteDialog}
-      >
+      <Dialog isOpen={isNoteDialogOpen} size="wide" onClose={closeNoteDialog}>
         <DialogHeader
           icon={<Music3 />}
           title="Choose Ending Note"
           onClose={closeNoteDialog}
         />
         <DialogContent layout="stack">
-          <Button
-            aria-label={`Follow the Arrangement, ${songKey}`}
-            label={`Follow Arrangement, ${songKey}`}
-            selected={followsSong}
-            size="lg"
-            onClick={() => {
-              update({ rootNote: undefined });
-              closeNoteDialog();
-            }}
-          />
-          <RootNotePicker
-            value={followsSong ? "" : rootNote}
-            onChange={(nextRootNote) => {
-              update({ rootNote: nextRootNote });
-              closeNoteDialog();
-            }}
-          />
+          <SettingGroup
+            actions={
+              <FollowArrangementButton
+                isOn={followsSong}
+                setting="Ending Note"
+                onSelect={() => {
+                  update({ rootNote: undefined });
+                  closeNoteDialog();
+                }}
+              />
+            }
+            label="Note"
+          >
+            <RootNoteGrid
+              ariaLabel="Ending Note"
+              isInherited={followsSong}
+              value={rootNote}
+              onChange={(nextRootNote) => {
+                update({ rootNote: nextRootNote });
+                closeNoteDialog();
+              }}
+            />
+          </SettingGroup>
         </DialogContent>
       </Dialog>
     </>

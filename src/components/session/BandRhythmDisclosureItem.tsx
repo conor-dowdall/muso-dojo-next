@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { Drum, SlidersHorizontal } from "lucide-react";
 import { RhythmCreationPanel } from "@/components/rhythm/RhythmCreationPanel";
 import {
@@ -16,35 +16,27 @@ import {
   getBandRhythmModeLabel,
 } from "./backingBandSummaries";
 
-/** How the drums feel, for a Session, an Arrangement or one of its Sections. */
+/** How a Session's drums feel. */
 export function BandRhythmDisclosureItem({
-  follow,
   isOpen,
   meter,
   parts,
   rhythm,
-  scope,
   subtitle,
   onChange,
   onToggle,
 }: {
-  /** For a Section, which can take the Arrangement's rhythm instead. */
-  follow?: { choice: ReactNode; isOn: boolean; mode: BandRhythmConfig["mode"] };
   isOpen: boolean;
   meter: RhythmMeter;
   parts: readonly MusicPartConfig[];
-  /** While following, the one it would start from. */
   rhythm: BandRhythmConfig;
-  scope: "Arrangement" | "Section" | "Session";
   subtitle?: string;
   onChange: (rhythm: BandRhythmConfig) => void;
   onToggle: () => void;
 }) {
   const [isCustomOpen, setIsCustomOpen] = useState(false);
-  const mode = follow?.isOn ? undefined : rhythm.mode;
-  const preview = getBandRhythmModeLabel(
-    follow?.isOn ? follow.mode : rhythm.mode,
-  );
+  const { mode } = rhythm;
+  const preview = getBandRhythmModeLabel(mode);
   const bandChoosesSummary = getBandChoosesRhythmSummary(parts, meter);
   const choose = (nextMode: BandRhythmConfig["mode"]) => {
     if (nextMode !== "custom") setIsCustomOpen(false);
@@ -63,7 +55,6 @@ export function BandRhythmDisclosureItem({
       onToggle={onToggle}
     >
       <DisclosureList density="compact">
-        {follow?.choice}
         <SelectableActionRow
           label="Band Chooses"
           selected={mode === "automatic"}
@@ -89,7 +80,7 @@ export function BandRhythmDisclosureItem({
           onSelect={() => choose("custom")}
         >
           <RhythmCreationPanel
-            ariaLabel={`${scope} Rhythm settings`}
+            ariaLabel="Session Rhythm settings"
             meter={meter}
             showWood={false}
             value={{ rhythm: rhythm.selection }}

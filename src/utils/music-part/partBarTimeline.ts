@@ -24,8 +24,8 @@ export interface PartBarTimelineEntry {
 export interface PartBarTimeline {
   entries: readonly PartBarTimelineEntry[];
   totalBars: number;
-  totalLabel: string;
   totalAccessibleLabel: string;
+  totalLabel: string;
 }
 
 const BARLINE_TOLERANCE = 0.000_01;
@@ -89,14 +89,6 @@ function formatBarCountLabel(totalBars: number) {
   return totalLabel === "1" ? "1 Bar" : `${totalLabel} Bars`;
 }
 
-function getBarNumberWidth(totalBars: number) {
-  return Math.max(2, String(Math.ceil(totalBars)).length);
-}
-
-function formatBarNumber(barNumber: number, totalBars: number) {
-  return String(barNumber).padStart(getBarNumberWidth(totalBars), "0");
-}
-
 function getSegmentLabel(index: number) {
   return String.fromCharCode("a".charCodeAt(0) + index);
 }
@@ -155,14 +147,11 @@ export function createPartBarTimeline(
   applySegmentLabels(pendingEntries);
 
   const totalBars = roundBarValue(currentPosition);
-  const totalLabel = Number.isInteger(totalBars)
-    ? formatBarNumber(totalBars, totalBars)
-    : formatSimpleFraction(totalBars);
-  const totalAccessibleLabel = formatSimpleFraction(totalBars);
+  const totalLabel = formatSimpleFraction(totalBars);
 
   return {
     entries: pendingEntries.map((entry) => {
-      const barNumberLabel = formatBarNumber(entry.barNumber, totalBars);
+      const barNumberLabel = String(entry.barNumber);
       const barNumberAccessibleLabel = String(entry.barNumber);
       const barLabel = `${barNumberLabel}${entry.segmentLabel ?? ""}`;
       const barAccessibleLabel = `${entry.barNumber}${entry.segmentLabel ?? ""}`;
@@ -173,7 +162,7 @@ export function createPartBarTimeline(
         barNumberAccessibleLabel,
         barNumberLabel,
         barNumber: entry.barNumber,
-        barTotalAccessibleLabel: totalAccessibleLabel,
+        barTotalAccessibleLabel: totalLabel,
         barTotalLabel: totalLabel,
         durationInBars: entry.durationInBars,
         partId: entry.partId,
@@ -181,7 +170,7 @@ export function createPartBarTimeline(
         startInBars: entry.startInBars,
       };
     }),
-    totalAccessibleLabel,
+    totalAccessibleLabel: totalLabel,
     totalBars,
     totalLabel: formatBarCountLabel(totalBars),
   };

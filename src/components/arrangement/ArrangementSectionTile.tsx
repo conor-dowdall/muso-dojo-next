@@ -46,7 +46,7 @@ export function ArrangementSectionTile({
     `plays ${playCount} ${playCount === 1 ? "time" : "times"}`,
     keyOverride ? `in ${keyOverride}` : undefined,
     meterOverride ? `in ${formatBarMeter(meterOverride)}` : undefined,
-    rhythmOverride ? "with its own rhythm" : undefined,
+    rhythmOverride ? "with its own Drums" : undefined,
     backingNotesPatternOverride
       ? "with its own Backing Notes pattern"
       : undefined,
@@ -76,7 +76,7 @@ export function ArrangementSectionTile({
             details={[
               keyOverride,
               meterOverride && formatBarMeter(meterOverride),
-              rhythmOverride && "Rhythm",
+              rhythmOverride && "Drums",
               backingNotesPatternOverride && "Backing Notes",
               tempoOverrideBpm === undefined
                 ? undefined

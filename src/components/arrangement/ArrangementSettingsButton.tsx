@@ -1,4 +1,3 @@
-import { getBandRhythmName } from "@/components/session/backingBandSummaries";
 import { Button } from "@/components/ui/buttons/Button";
 import {
   type ArrangementConfig,
@@ -9,8 +8,8 @@ import { formatBarMeter } from "@/utils/rhythm/barMeter";
 import styles from "./ArrangementSettingsButton.module.css";
 
 /**
- * The key and time signature in force, and the rhythm where there is room for
- * it. As with a Section's tempo, anything it takes from the song is faint.
+ * The key and time signature in force, as the chart shows them. As with a
+ * Section's tempo, anything it takes from the song is faint.
  */
 export function ArrangementSettingsButton({
   arrangement,
@@ -24,7 +23,7 @@ export function ArrangementSettingsButton({
   onOpen: () => void;
 }) {
   const entry = section?.entry;
-  const { key, meter, rhythm } = entry
+  const { key, meter } = entry
     ? getArrangementEntryPlayback(arrangement, entry)
     : arrangement;
   const values = [
@@ -33,11 +32,6 @@ export function ArrangementSettingsButton({
       isInherited: entry && !entry.meterOverride,
       name: "Time signature",
       value: formatBarMeter(meter),
-    },
-    {
-      isInherited: entry && !entry.rhythmOverride,
-      name: "Rhythm",
-      value: getBandRhythmName(rhythm),
     },
   ];
   const description = values
@@ -56,15 +50,11 @@ export function ArrangementSettingsButton({
       disabled={disabled}
       label={
         <span className={styles.values}>
-          {values
-            .filter(
-              ({ isInherited, name }) => name !== "Rhythm" || !isInherited,
-            )
-            .map(({ isInherited, name, value }) => (
-              <span key={name} data-inherited={isInherited || undefined}>
-                {value}
-              </span>
-            ))}
+          {values.map(({ isInherited, name, value }) => (
+            <span key={name} data-inherited={isInherited || undefined}>
+              {value}
+            </span>
+          ))}
         </span>
       }
       size="lg"

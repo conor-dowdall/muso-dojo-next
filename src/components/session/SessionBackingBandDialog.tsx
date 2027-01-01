@@ -206,7 +206,6 @@ export function SessionBackingBandDialog({
           meter={backingBand.meter}
           parts={parts}
           rhythm={backingBand.rhythm}
-          scope="Session"
           subtitle={rhythmCoverage}
           onChange={(rhythm) => update({ ...backingBand, rhythm })}
           onToggle={() => mainDisclosure.toggleChoice("rhythm")}

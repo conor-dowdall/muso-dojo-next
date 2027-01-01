@@ -1,18 +1,29 @@
-.groupList {
-  display: flex;
+.picker {
+  display: grid;
   min-inline-size: 0;
-  flex-direction: column;
-  gap: var(--dialog-menu-section-gap, var(--space-5));
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
 }
 
-.collectionSection {
-  display: flex;
+.group {
+  display: grid;
   min-inline-size: 0;
-  flex-direction: column;
-  gap: var(--dialog-menu-related-group-gap, var(--space-3));
+  gap: var(--space-2);
 }
 
-.collectionSection + .collectionSection {
-  padding-block-start: var(--space-4);
-  border-top: var(--border-width-base) solid var(--color-border-subtle);
+.scales {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.scale {
+  text-wrap: balance;
+}
+
+@container (width < 30rem) {
+  .scales {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

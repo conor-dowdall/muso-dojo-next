@@ -73,11 +73,9 @@ test("a song can be built from Chord Progressions alone", async ({ page }) => {
 
   // The first Section chooses the key, and a built-in progression goes in.
   await page.getByRole("button", { name: "Add First Section" }).click();
-  await dialog.getByRole("button", { name: /^Choose key/ }).click();
   await dialog.getByRole("button", { name: "G", exact: true }).click();
-  await dialog.getByRole("button", { name: "Built-In Progressions" }).click();
   await dialog.getByRole("button", { name: "Blues Forms" }).click();
-  await dialog.getByRole("button", { name: /^12-Bar Blues G7/ }).click();
+  await dialog.getByRole("button", { name: /^12-Bar Blues I7/ }).click();
   await expect(tile(1)).toHaveText("112-Bar Blues");
   await expect(tile(1)).toBeFocused();
   await expect(
@@ -86,13 +84,14 @@ test("a song can be built from Chord Progressions alone", async ({ page }) => {
 
   // The second is written on the spot, and follows the song's key.
   await page.getByRole("button", { name: "Add Section to end" }).click();
-  await expect(dialog.getByRole("button", { name: /^Choose key/ })).toHaveCount(
-    0,
-  );
+  await expect(dialog.getByRole("group", { name: "Key" })).toHaveCount(0);
   await page
     .getByRole("button", { name: "Create a custom progression" })
     .click();
   const editor = page.getByRole("dialog", { name: "New Progression" });
+  await editor
+    .getByRole("button", { name: "Edit I on beat 1 of bar 1" })
+    .click();
   await editor.getByRole("button", { name: "Use 4 (IV)", exact: true }).click();
   await editor.getByRole("button", { name: "Save progression" }).click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
@@ -117,7 +116,6 @@ test("a song can be built from Chord Progressions alone", async ({ page }) => {
       name: "Open actions for My Progression",
     }),
   ).toBeVisible();
-  await dialog.getByRole("button", { name: "Built-In Progressions" }).click();
   await dialog.getByRole("button", { name: "Blues Forms" }).click();
   await dialog.getByRole("button", { name: /^Minor Blues/ }).click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
@@ -160,6 +158,7 @@ test("the first Section replaces the instructional empty state", async ({
   await page.goto("/dojo");
 
   await page.getByRole("button", { name: "Add First Section" }).click();
+  await page.getByRole("button", { name: "Session", exact: true }).click();
   await page.getByRole("button", { name: "Add Browser Session" }).click();
 
   await expect(
@@ -197,6 +196,7 @@ test("Section playback options persist independent tempo overrides", async ({
     .getByRole("button", { name: /New Arrangement/ })
     .click();
   await page.getByRole("button", { name: "Add First Section" }).click();
+  await page.getByRole("button", { name: "Session", exact: true }).click();
   await page.getByRole("button", { name: "Add My Session" }).click();
 
   await expect(
@@ -362,13 +362,16 @@ test("a Section takes any name, and either source can replace the other", async 
   await expect(
     dialog.getByRole("button", { name: "Current Session: Verse" }),
   ).toBeVisible();
-  await dialog.getByRole("button", { name: "Built-In Progressions" }).click();
+  await dialog
+    .getByRole("button", { name: "Chord Progression", exact: true })
+    .click();
   await dialog.getByRole("button", { name: "Blues Forms" }).click();
   await dialog.getByRole("button", { name: /^Minor Blues/ }).click();
   await expect(tile).toHaveText("1Minor Blues");
 
   // And back to a Session, which can then have a name of its own.
   await change();
+  await dialog.getByRole("button", { name: "Session", exact: true }).click();
   await dialog
     .getByRole("button", { name: "Use Chorus for Section 1" })
     .click();

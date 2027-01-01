@@ -76,7 +76,7 @@ describe("createSessionBarPlan", () => {
     expect(plan.entries).toHaveLength(1);
     expect(plan.entries[0]).toMatchObject({
       accessibleLabel: "1",
-      label: "01",
+      label: "1",
       timeSignature: "4/4",
       segments: [
         { part: { id: "a" }, segmentLabel: "a" },
@@ -93,7 +93,7 @@ describe("createSessionBarPlan", () => {
     ]);
 
     expect(plan.layout).toBe("linear");
-    expect(plan.entries.map((entry) => entry.label)).toEqual(["01", "02"]);
+    expect(plan.entries.map((entry) => entry.label)).toEqual(["1", "2"]);
   });
 
   it("plays matching drum modules as one bar", () => {

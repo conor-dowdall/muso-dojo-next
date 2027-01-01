@@ -14,7 +14,7 @@ import {
 import { Button } from "@/components/ui/buttons/Button";
 import { IconButton } from "@/components/ui/buttons/IconButton";
 import { ControlHeader } from "@/components/ui/control-header/ControlHeader";
-import { RootNotePicker } from "@/components/music-theory/RootNotePicker";
+import { RootNoteGrid } from "@/components/music-theory/RootNoteGrid";
 import { NoteCollectionPicker } from "@/components/music-theory/NoteCollectionPicker";
 import styles from "./MusicPartHeader.module.css";
 import { Disc3, Music3, Orbit, Plus } from "lucide-react";
@@ -113,7 +113,7 @@ export function MusicPartHeader({
       <Dialog
         isOpen={dialogMode !== null}
         onClose={() => setDialogMode(null)}
-        size={dialogMode === "root" ? "compact" : "standard"}
+        size="wide"
       >
         <DialogHeader
           icon={dialogMode === "root" ? <Music3 /> : <Orbit />}
@@ -122,10 +122,11 @@ export function MusicPartHeader({
           }
           onClose={() => setDialogMode(null)}
         />
-        <DialogContent>
+        <DialogContent keepsHeight={dialogMode === "collection"}>
           {dialogMode === "root" && (
-            <RootNotePicker
-              value={rootNote}
+            <RootNoteGrid
+              ariaLabel="Root Note"
+              value={normalizeRootNoteString(rootNote)}
               onChange={(nextRootNote) => {
                 musicPart.setRootNote(nextRootNote);
                 setDialogMode(null);

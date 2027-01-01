@@ -227,7 +227,7 @@
     color-scheme: light;
     --color-base: #fbfbfd;
     --color-text: #18181b;
-    --color-text-muted: #6f747d;
+    --color-text-muted: #62676f;
     --color-accent: #334155;
     --color-danger: #dc2626;
     --color-page-gradient: rgb(51 65 85 / 0.06);
@@ -249,7 +249,7 @@
   color-scheme: light;
   --color-base: #fbfbfd;
   --color-text: #18181b;
-  --color-text-muted: #6f747d;
+  --color-text-muted: #62676f;
   --color-accent: #334155;
   --color-danger: #dc2626;
   --color-page-gradient: rgb(51 65 85 / 0.06);
@@ -312,6 +312,9 @@
 
 :root,
 [data-theme] {
+  /* A choice in force that was made somewhere else, such as by the song. */
+  --color-inherited-background: var(--color-surface-hover);
+  --color-inherited-text: var(--color-text-muted);
   --color-chart-item-background: var(--color-panel-background);
   --color-playback-current-background: color-mix(
     in srgb,

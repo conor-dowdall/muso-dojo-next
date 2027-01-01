@@ -1,4 +1,5 @@
 import { OptionButton } from "@/components/ui/buttons/OptionButton";
+import { ChoiceGrid } from "@/components/ui/choice-grid/ChoiceGrid";
 import choiceGridStyles from "@/components/ui/choice-grid/ChoiceGrid.module.css";
 import { type RhythmMeter } from "@/data/rhythmPresets";
 import {
@@ -6,25 +7,31 @@ import {
   barMetersAreEqual,
   formatBarMeter,
 } from "@/utils/rhythm/barMeter";
-import styles from "./BarMeterPicker.module.css";
 
+/** Quarter-note time signatures sit above their eighth-note partners. */
 export function BarMeterPicker({
   ariaLabel,
+  inheritedValue,
   isAvailable = () => true,
   value,
   onChange,
 }: {
   ariaLabel: string;
+  /** Marked faintly while the time signature comes from somewhere else. */
+  inheritedValue?: RhythmMeter;
   isAvailable?: (meter: RhythmMeter) => boolean;
   value: RhythmMeter | undefined;
   onChange: (meter: RhythmMeter) => void;
 }) {
   return (
-    <div aria-label={ariaLabel} className={styles.picker} role="group">
+    <ChoiceGrid ariaLabel={ariaLabel} columns={barMeterOptions.length / 2}>
       {barMeterOptions.map((meter) => (
         <OptionButton
           key={formatBarMeter(meter)}
-          className={`${choiceGridStyles.tokenChoice} ${styles.choice}`}
+          className={`${choiceGridStyles.tokenChoice} ${choiceGridStyles.narrowTokenChoice}`}
+          data-inherited={
+            barMetersAreEqual(inheritedValue, meter) ? true : undefined
+          }
           disabled={!isAvailable(meter)}
           density="compact"
           label={formatBarMeter(meter)}
@@ -33,6 +40,6 @@ export function BarMeterPicker({
           onClick={() => onChange(meter)}
         />
       ))}
-    </div>
+    </ChoiceGrid>
   );
 }

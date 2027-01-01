@@ -95,7 +95,7 @@ test("configures and persists a Band Ending from the end of the song", async ({
   // Choosing to follow the song again releases the note.
   await finish.getByRole("button", { name: /^Change ending note/ }).click();
   await noteDialog
-    .getByRole("button", { name: "Follow the Arrangement, C" })
+    .getByRole("button", { name: "Ending Note: Follow Arrangement" })
     .click();
   await expect(endingTile).toHaveText("C26sEnding");
 
@@ -127,7 +127,10 @@ test("configures and persists a Band Ending from the end of the song", async ({
         await finish.evaluate((element) =>
           [
             element,
-            ...element.querySelectorAll("[role=group] > [aria-pressed]"),
+            // Not the closed note dialog's own choices.
+            ...[
+              ...element.querySelectorAll("[role=group] > [aria-pressed]"),
+            ].filter((item) => !item.closest("dialog")),
           ].map((item) => {
             const { height, width, x, y } = item.getBoundingClientRect();
             return [x, y, width, height].map(Math.round).join(" ");

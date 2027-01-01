@@ -18,7 +18,6 @@ import {
   normalizeBarMeter,
 } from "@/utils/rhythm/barMeter";
 import { barDivisions } from "@/utils/music-part/partDuration";
-import { isCustomChordProgressionChordCollectionKey } from "@/data/customChordProgressionChordQualities";
 import {
   ensureUniqueIds,
   isRecord,
@@ -469,12 +468,7 @@ export function normalizeCustomChordProgression(
     ],
   } satisfies ChordProgression;
 
-  if (
-    !progression.chords.every((chord) =>
-      isCustomChordProgressionChordCollectionKey(chord.chordCollectionKey),
-    ) ||
-    !progressionHasValidBars(progression)
-  ) {
+  if (!progressionHasValidBars(progression)) {
     return undefined;
   }
 

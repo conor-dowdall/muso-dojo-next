@@ -2,99 +2,105 @@
 
 import {
   chordProgressionCategoryGroups,
-  type ChordProgressionKey,
-  type RootNote,
+  chordProgressionDefinitions,
 } from "@musodojo/music-theory-data";
+import { Heading } from "@/components/ui/typography/Heading";
 import {
   DisclosureList,
-  DisclosureListAction,
   DisclosureListChoice,
   DisclosureListGroup,
   DisclosureListItem,
   useDisclosureList,
 } from "@/components/ui/disclosure-list/DisclosureList";
-import { List } from "lucide-react";
-import { getChordProgressionDisplayLabels } from "@/utils/music-theory/chordProgressions";
+import { type SelectableOverflowRowProps } from "@/components/ui/selectable-overflow-row";
+import { type ChordProgressionSelection } from "@/types/custom-chord-progression";
+import { getBuiltInProgressionSubtitle } from "@/utils/music-theory/chordProgressions";
+import { CustomChordProgressionList } from "./CustomChordProgressionList";
 import styles from "./ChordProgressionPicker.module.css";
 
-type ProgressionCategoryGroupChoice = string;
-
-interface ChordProgressionPickerProps {
-  customSelected?: boolean;
-  /** Opens the musician's own. Leave out where they are listed separately. */
-  onManageCustom?: () => void;
-  rootNote: RootNote;
-  value?: ChordProgressionKey;
-  onChange: (progressionKey: ChordProgressionKey) => void;
-}
-
-function getProgressionCategoryGroupChoice(category: string) {
-  return `${category}-progressions`;
-}
-
+/**
+ * A new progression to write, the musician's own, then the built-in ones, for
+ * any dialog that asks for a progression. Their chords are Roman numerals, as a
+ * progression has no key until it is used.
+ */
 export function ChordProgressionPicker({
-  customSelected = false,
-  onManageCustom,
-  rootNote,
+  selectedPreviewKind = "selected",
+  selectedSelectBehavior,
   value,
   onChange,
-}: ChordProgressionPickerProps) {
-  const progressionCategoryGroupDisclosure =
-    useDisclosureList<ProgressionCategoryGroupChoice>();
+  onDeleteSelected,
+}: {
+  /** "Current" where it already plays, and "selected" until it is added. */
+  selectedPreviewKind?: SelectableOverflowRowProps["selectedPreviewKind"];
+  selectedSelectBehavior?: SelectableOverflowRowProps["selectedSelectBehavior"];
+  value?: ChordProgressionSelection;
+  onChange: (selection: ChordProgressionSelection) => void;
+  onDeleteSelected?: () => void;
+}) {
+  const category = useDisclosureList<string>();
+  const selectedKey =
+    value?.kind === "built-in" ? value.progressionKey : undefined;
 
   return (
     <DisclosureList grouped>
-      {onManageCustom ? (
-        <DisclosureListGroup aria-label="Custom progression library">
-          <DisclosureListAction
-            icon={<List />}
-            label="My Progressions"
-            selected={customSelected}
-            subtitle="Choose, create, or edit"
-            onClick={onManageCustom}
-          />
-        </DisclosureListGroup>
-      ) : null}
-      <DisclosureListGroup aria-label="Built-in progressions">
+      <DisclosureListGroup>
+        <Heading as="h3" size="xs" variant="muted">
+          My Progressions
+        </Heading>
+        <CustomChordProgressionList
+          grouped={false}
+          selectedId={
+            value?.kind === "custom" ? value.progressionId : undefined
+          }
+          selectedPreviewKind={selectedPreviewKind}
+          selectedSelectBehavior={selectedSelectBehavior}
+          onDeleteSelected={onDeleteSelected}
+          onSelect={({ id }) => onChange({ kind: "custom", progressionId: id })}
+        />
+      </DisclosureListGroup>
+      <DisclosureListGroup>
+        <Heading as="h3" size="xs" variant="muted">
+          Built-In Progressions
+        </Heading>
         {chordProgressionCategoryGroups.map((group) => {
-          const groupChoice = getProgressionCategoryGroupChoice(group.category);
-          const groupTitle = group.name;
-          const groupContainsSelection =
-            value !== undefined && group.progressionKeys.includes(value);
+          const selectedTitle =
+            selectedKey && group.progressionKeys.includes(selectedKey)
+              ? chordProgressionDefinitions[selectedKey].name
+              : undefined;
 
           return (
             <DisclosureListItem
-              key={groupChoice}
-              ariaLabel={`${groupTitle}${groupContainsSelection ? ", contains selected progression" : ""}`}
-              isOpen={
-                progressionCategoryGroupDisclosure.openChoice === groupChoice
-              }
+              key={group.category}
+              ariaLabel={`${group.name}${selectedTitle ? `, ${selectedTitle} selected` : ""}`}
+              isOpen={category.openChoice === group.category}
               keepMounted
-              label={groupTitle}
+              label={group.name}
               panelVariant="menu"
-              selected={groupContainsSelection}
-              onToggle={() =>
-                progressionCategoryGroupDisclosure.toggleChoice(groupChoice)
-              }
+              selected={selectedTitle !== undefined}
+              subtitle={selectedTitle}
+              onToggle={() => category.toggleChoice(group.category)}
             >
               <DisclosureList>
-                {group.progressionKeys.map((candidateKey) => {
-                  const { chordLabel, titleLabel } =
-                    getChordProgressionDisplayLabels(rootNote, candidateKey);
+                {group.progressionKeys.map((progressionKey) => {
+                  const subtitle =
+                    getBuiltInProgressionSubtitle(progressionKey);
 
                   return (
                     <DisclosureListChoice
-                      key={candidateKey}
-                      label={titleLabel}
-                      selected={value === candidateKey}
+                      key={progressionKey}
+                      label={chordProgressionDefinitions[progressionKey].name}
+                      selected={selectedKey === progressionKey}
+                      selectedPreviewKind={selectedPreviewKind}
                       subtitle={
-                        <span className={styles.chordSubtitle}>
-                          {chordLabel}
-                        </span>
+                        subtitle ? (
+                          <span className={styles.chordSubtitle}>
+                            {subtitle}
+                          </span>
+                        ) : undefined
                       }
                       onClick={() => {
-                        progressionCategoryGroupDisclosure.closeAll();
-                        onChange(candidateKey);
+                        category.closeAll();
+                        onChange({ kind: "built-in", progressionKey });
                       }}
                     />
                   );

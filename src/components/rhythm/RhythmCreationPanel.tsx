@@ -76,6 +76,8 @@ interface RhythmCreationPanelProps {
   meter: RhythmMeter;
   onChange: (value: RhythmModuleCreationDefault) => void;
   value: RhythmModuleCreationDefault;
+  /** Left out where the presets are already in view. */
+  showPresets?: boolean;
   showWood?: boolean;
 }
 
@@ -85,6 +87,7 @@ export function RhythmCreationPanel({
   closeSignal,
   meter,
   onChange,
+  showPresets = true,
   showWood = true,
   value,
 }: RhythmCreationPanelProps) {
@@ -181,7 +184,7 @@ export function RhythmCreationPanel({
   return (
     <section className={creationStyles.section} aria-label={ariaLabel}>
       <DisclosureList>
-        {canSetBeats || countedEighths === 2 ? (
+        {showPresets && (canSetBeats || countedEighths === 2) ? (
           <RhythmPresetDisclosureItem
             beats={beats}
             canSetBeats={canSetBeats}

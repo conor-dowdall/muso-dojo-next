@@ -51,7 +51,7 @@ function createSongSnapshot() {
   return snapshot;
 }
 
-test("sets the key, time signature and rhythm for the song, then for one Section", async ({
+test("sets the key, time signature and drums for the song, then for one Section", async ({
   page,
 }) => {
   await seedDojoWorkspace(page, createSongSnapshot());
@@ -61,19 +61,20 @@ test("sets the key, time signature and rhythm for the song, then for one Section
   });
   const dialog = page.getByRole("dialog");
   const chart = page.getByRole("region", { name: "Browser Session Chart" });
+  const choose = (setting: string, name: string) =>
+    dialog
+      .getByRole("group", { name: setting, exact: true })
+      .getByRole("button", { name, exact: true })
+      .click();
 
-  await expect(songSettings).toHaveText("C4/4Band Chooses");
+  // Every choice is in view, so each takes one press and moves nothing.
+  await expect(songSettings).toHaveText("C4/4");
   await songSettings.click();
-  await dialog.getByRole("button", { name: "Key. Current: C" }).click();
-  await dialog.getByRole("button", { name: "E♭", exact: true }).click();
-  await dialog
-    .getByRole("button", { name: "Time Signature. Current: 4/4" })
-    .click();
-  await dialog.getByRole("button", { name: "3/4", exact: true }).click();
-  await dialog.getByRole("button", { name: /^Rhythm\. Current/ }).click();
-  await dialog.getByRole("button", { name: "Turn Rhythm off" }).click();
+  await choose("Key", "E♭");
+  await choose("Time Signature", "3/4");
+  await choose("Drums", "Off");
   await page.keyboard.press("Escape");
-  await expect(songSettings).toHaveText("E♭3/4No Rhythm");
+  await expect(songSettings).toHaveText("E♭3/4");
   await expect(chart).toContainText("3/4");
   await expect(chart).toContainText("E♭");
 
@@ -84,27 +85,25 @@ test("sets the key, time signature and rhythm for the song, then for one Section
   const sectionSettings = page.getByRole("button", {
     name: /^Settings for Section 2/,
   });
+  const followKey = dialog.getByRole("button", {
+    name: "Key: Follow Arrangement",
+  });
   await sectionSettings.click();
-  await dialog
-    .getByRole("button", { name: "Key. Current: E♭. Follows Arrangement" })
-    .click();
-  await dialog.getByRole("button", { name: "F", exact: true }).click();
+  await expect(followKey).toHaveAttribute("aria-pressed", "true");
+  await choose("Key", "F");
+  await expect(followKey).toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("Escape");
   await expect(secondTile).toHaveText("2FBrowser Session");
   await expect(chart).toContainText("F");
 
   // A new song key carries the key change with it.
   await songSettings.click();
-  await dialog.getByRole("button", { name: "Key. Current: E♭" }).click();
-  await dialog.getByRole("button", { name: "G", exact: true }).click();
+  await choose("Key", "G");
   await page.keyboard.press("Escape");
   await expect(secondTile).toHaveText("2ABrowser Session");
 
   await sectionSettings.click();
-  await dialog
-    .getByRole("button", { name: "Key. Current: A. This Section Only" })
-    .click();
-  await dialog.getByRole("button", { name: "Follow Arrangement, G" }).click();
+  await followKey.click();
   await page.keyboard.press("Escape");
   await expect(secondTile).toHaveText("2Browser Session");
   await expectWorkspacePersisted(page, (snapshot) => {
@@ -118,6 +117,47 @@ test("sets the key, time signature and rhythm for the song, then for one Section
   });
 });
 
+test("names a key in sharps, and customizes the drums from a feel", async ({
+  page,
+}) => {
+  await seedDojoWorkspace(page, createSongSnapshot());
+  await page.goto("/dojo");
+  const songSettings = page.getByRole("button", {
+    name: /^Settings for Arrangement/,
+  });
+  const dialog = page.getByRole("dialog");
+  const press = (name: string) =>
+    dialog.getByRole("button", { name, exact: true }).click();
+
+  await songSettings.click();
+  await press("F♯");
+  await expect(
+    dialog.getByRole("button", { name: "F♯", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+
+  // Custom starts from the feel in use, and brings its settings into view.
+  await press("Swing");
+  await press("Custom");
+  const pattern = dialog.getByRole("button", {
+    name: "Timekeeper Pattern. Current: Swing",
+  });
+  await expect(pattern).toBeInViewport();
+  await dialog.getByRole("button", { name: /^Foundation\. Current/ }).click();
+  await dialog.getByRole("button", { name: /kick pulse/ }).click();
+  await page.keyboard.press("Escape");
+
+  await expect(songSettings).toHaveText("F♯4/4");
+  await expectWorkspacePersisted(page, (snapshot) => {
+    const { key, rhythm } = snapshot.arrangements[arrangementId]!;
+    return (
+      key === "F♯" &&
+      rhythm.mode === "custom" &&
+      rhythm.selection.recipe.groove === "pulse" &&
+      rhythm.selection.recipe.timekeeper.feel === "swing"
+    );
+  });
+});
+
 test("chooses when Backing Notes play, for the song and for one Section", async ({
   page,
 }) => {
@@ -127,20 +167,15 @@ test("chooses when Backing Notes play, for the song and for one Section", async 
   const secondTile = page.getByRole("button", { name: /^Section 2, / });
 
   await page.getByRole("button", { name: /^Settings for Arrangement/ }).click();
-  await dialog
-    .getByRole("button", { name: "Backing Notes. Current: Every Beat" })
-    .click();
-  await dialog.getByRole("button", { name: /^Strong Beats/ }).click();
+  await dialog.getByRole("button", { name: "Strong Beats" }).click();
   await page.keyboard.press("Escape");
 
   await secondTile.click();
   await page.getByRole("button", { name: /^Settings for Section 2/ }).click();
-  await dialog
-    .getByRole("button", {
-      name: "Backing Notes. Current: Strong Beats. Follows Arrangement",
-    })
-    .click();
-  await dialog.getByRole("button", { name: /^Once per Chord/ }).click();
+  await expect(
+    dialog.getByRole("button", { name: "Backing Notes: Follow Arrangement" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button", { name: "Once per Chord" }).click();
   await page.keyboard.press("Escape");
 
   await expect(secondTile).toHaveText("2Backing NotesBrowser Session");

@@ -193,7 +193,7 @@ function SessionChartView({
     <div className={styles.chartView}>
       {playbackTargetPart && playbackTargetSummary ? (
         <ChartPlaybackContext
-          accessibleTarget={`Part ${String(playbackTargetIndex + 1).padStart(2, "0")}, ${playbackTargetSummary.identityAccessibleLabel}`}
+          accessibleTarget={`Part ${playbackTargetIndex + 1}, ${playbackTargetSummary.identityAccessibleLabel}`}
           actionLabel="Part Playback"
           label={playbackTargetSummary.identityLabel}
           showPlaybackIcon={false}
