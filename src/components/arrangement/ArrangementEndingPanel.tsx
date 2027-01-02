@@ -185,7 +185,11 @@ function RingingNote({
         />
       </div>
 
-      <Dialog isOpen={isNoteDialogOpen} size="wide" onClose={closeNoteDialog}>
+      <Dialog
+        isOpen={isNoteDialogOpen}
+        size="standard"
+        onClose={closeNoteDialog}
+      >
         <DialogHeader
           icon={<Music3 />}
           title="Choose Ending Note"

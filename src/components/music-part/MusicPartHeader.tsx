@@ -113,7 +113,7 @@ export function MusicPartHeader({
       <Dialog
         isOpen={dialogMode !== null}
         onClose={() => setDialogMode(null)}
-        size="wide"
+        size={dialogMode === "collection" ? "wide" : "standard"}
       >
         <DialogHeader
           icon={dialogMode === "root" ? <Music3 /> : <Orbit />}
